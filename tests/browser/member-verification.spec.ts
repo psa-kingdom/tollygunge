@@ -7,6 +7,7 @@ test.use({
   },
 });
 let bundle: string;
+let styles: string;
 test.beforeAll(async () => {
   const result = await build({
     stdin: {
@@ -25,12 +26,13 @@ test.beforeAll(async () => {
     },
     bundle: true,
     write: false,
-    loader: { ".css": "empty", ".module.css": "empty" },
+    outfile: "member-verification-fixture.js",
     platform: "browser",
     jsx: "automatic",
     define: { "process.env.NODE_ENV": '"production"' },
   });
-  bundle = result.outputFiles[0].text;
+  bundle = result.outputFiles.find(file => file.path.endsWith(".js"))!.text;
+  styles = result.outputFiles.find(file => file.path.endsWith(".css"))!.text;
 });
 
 const review = {
@@ -92,6 +94,7 @@ async function fixture(
   await page.goto(
     "http://portal.test/" + (options.disabled ? "?disabled" : ""),
   );
+  await page.addStyleTag({ content: styles });
   await page.addScriptTag({ content: bundle });
   return writes;
 }
@@ -107,9 +110,10 @@ test("member detail reviews evidence and approves the exact submission version",
     page.getByRole("link", { name: "View private evidence" }),
   ).toHaveAttribute("href", "/api/documents/document-1");
   expect(writes).toHaveLength(0);
-  await page.getByLabel("Approval note (optional)").fill("Evidence checked");
+  await page.getByRole("button", { name: "Approve account", exact: true }).click();
+  await expect(page.getByRole("textbox")).toHaveCount(0);
   await page
-    .getByRole("button", { name: "Confirm profile verification", exact: true })
+    .getByRole("button", { name: "Confirm account approval", exact: true })
     .click();
   await expect(
     page.getByText("Directory refreshed after approval"),
@@ -119,7 +123,7 @@ test("member detail reviews evidence and approves the exact submission version",
       action: "approve",
       id: "submission-1",
       version: 4,
-      reason: "Evidence checked",
+      reason: "",
     },
   ]);
 });
@@ -131,11 +135,11 @@ test("no submission explains the prerequisite without allowing approval", async 
     .getByRole("button", { name: "Approve profile verification", exact: true })
     .click();
   await expect(
-    page.getByText(/No pending verification submission/),
+    page.getByText(/submitted their profile yet/),
   ).toBeVisible();
   await expect(
     page.getByRole("button", {
-      name: "Confirm profile verification",
+      name: "Confirm account approval",
       exact: true,
     }),
   ).toHaveCount(0);
@@ -149,11 +153,11 @@ test("non-administrator cannot approve from the detail review", async ({
     .getByRole("button", { name: "Approve profile verification", exact: true })
     .click();
   await expect(
-    page.getByText("Only an administrator can approve profile verification."),
+    page.getByText("Only an administrator can approve or reject an application."),
   ).toBeVisible();
   await expect(
     page.getByRole("button", {
-      name: "Confirm profile verification",
+      name: "Confirm account approval",
       exact: true,
     }),
   ).toHaveCount(0);
@@ -165,8 +169,9 @@ test("stale submission stays open and shows the server error", async ({
   await page
     .getByRole("button", { name: "Approve profile verification", exact: true })
     .click();
+  await page.getByRole("button", { name: "Approve account", exact: true }).click();
   await page
-    .getByRole("button", { name: "Confirm profile verification", exact: true })
+    .getByRole("button", { name: "Confirm account approval", exact: true })
     .click();
   await expect(page.getByText("Review changed. Reload.")).toBeVisible();
   await expect(
@@ -183,7 +188,7 @@ test("closing a review makes no approval request", async ({ page }) => {
     .click();
   await expect(
     page.getByRole("button", {
-      name: "Confirm profile verification",
+      name: "Confirm account approval",
       exact: true,
     }),
   ).toHaveCount(0);

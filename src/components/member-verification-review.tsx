@@ -127,8 +127,8 @@ export function MemberVerificationReview({
               <div className={styles.decision}>
                 <h4>Review decision</h4>
                 <p>
-                  Approval verifies the submitted profile. Membership status and
-                  payment verification are managed separately.
+                  Approving a new application verifies the submitted profile and
+                  activates the selected membership plan.
                 </p>
                 {!decision ? (
                   <div className="action-row">
