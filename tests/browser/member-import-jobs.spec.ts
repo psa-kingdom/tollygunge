@@ -65,15 +65,16 @@ test('member import runs independently, reload restores progress and correction 
   await page.getByRole('button', { name: 'Confirm import', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('Accounts created with invitations held.');
   const hold = await db.query(
-    'SELECT m.type FROM public."user" u JOIN tpa.account_invitation_holds h ON h.user_id=u.id JOIN tpa.people p ON p.user_id=u.id JOIN tpa.memberships m ON m.person_id=p.id WHERE u.email=$1 AND h.released_at IS NULL',
+    'SELECT p.accepted,m.id AS membership_id FROM public."user" u JOIN tpa.account_invitation_holds h ON h.user_id=u.id JOIN tpa.people p ON p.user_id=u.id LEFT JOIN tpa.memberships m ON m.person_id=p.id WHERE u.email=$1 AND h.released_at IS NULL',
     [email],
   );
-  expect(hold.rows).toEqual([{ type: 'Free' }]);
-  const imported = await db.query('SELECT p.accepted,m.membership_number FROM public."user" u JOIN tpa.people p ON p.user_id=u.id JOIN tpa.memberships m ON m.person_id=p.id WHERE u.email=$1',[email]);
-  expect(imported.rows[0].membership_number).toBe(prefix + '-held');
-  expect(imported.rows[0].accepted.organization).toBe('Example');
-  expect(imported.rows[0].accepted.addresses.correspondence.city).toBe('Custom City');
-  expect(imported.rows[0].accepted.addresses.correspondence.district).toBe('Custom District');
+  expect(hold.rows).toHaveLength(1);
+  expect(hold.rows[0].membership_id).toBeNull();
+  const imported = hold.rows[0].accepted;
+  expect(imported.importedMembershipNumber).toBe(prefix + '-held');
+  expect(imported.organization).toBe('Example');
+  expect(imported.addresses.correspondence.city).toBe('Custom City');
+  expect(imported.addresses.correspondence.district).toBe('Custom District');
   const template = randomUUID();
   await db.query(
     'INSERT INTO tpa.invitation_templates(id,subject,body,created_by,approved_by,approved_at) VALUES($1,$2,$3,$4,$4,now())',

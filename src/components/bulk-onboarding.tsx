@@ -153,7 +153,7 @@ export function BulkOnboarding() {
       />
       <div className="workspace-import-layout">
       <WorkspacePanel title="Prepare your import" description="Download the template and upload your completed workbook." id="bulk-import-upload">
-      <p>Use the member workbook to include names, membership numbers, contact details and addresses. Name and email are required. The import creates Free accounts and holds invitations for staff review.</p>
+      <p>Use the member workbook to include names, membership numbers, contact details and addresses. Name and email are required. The import creates sign-in accounts and holds invitations for staff review. Assign a membership plan in the Directory.</p>
       <div className="action-row workspace-template-actions">
         <a className="button secondary"
           href="/api/staff/onboarding-import?template=csv&mode=invitation"
