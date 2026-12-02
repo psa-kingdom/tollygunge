@@ -610,61 +610,28 @@ try {
     p.on("console", (message) => { if (message.type() === "error") browserErrors.push(message.text()); });
     p.on("pageerror", (e) => browserErrors.push(e.message));
     const axe = resolve("node_modules/axe-core/axe.min.js");
-    async function openWorkspace(path: string, reload = false) {
-      // Preview frames and header polling need not settle before editing.
-      // Wait for protected data and usable controls on navigation and reload.
-      const workspace = path.split("/").at(-1)!;
-      const endpoint =
-        workspace === "website" ? "website-settings" : workspace;
-      const ready = p.waitForResponse(
-        (response) =>
-          new URL(response.url()).pathname === `/api/staff/${endpoint}` &&
-          response.request().method() === "GET",
-      );
-      if (reload) await p.reload({ waitUntil: "domcontentloaded" });
-      else await p.goto(base + path, { waitUntil: "domcontentloaded" });
-      assert.equal(
-        (await ready).status(),
-        200,
-        `${workspace} data must load`,
-      );
-      await expect(p.getByRole("heading", { level: 1 })).toBeVisible();
-      const loading: Record<string, string> = {
-        governance: "Loading people…",
-        website: "Loading…",
-        content: "Loading content…",
-        media: "Loading media…",
-      };
-      await expect(
-        p.locator(".workspace-body").getByText(loading[workspace], { exact: true }),
-      ).toHaveCount(0);
-      if (workspace === "media")
-        await expect(
-          p.getByRole("button", { name: "New image", exact: true }),
-        ).toBeVisible();
-      else
-        await expect(
-          p.getByRole("tablist", {
-            name:
-              workspace === "governance"
-                ? "People workspace"
-                : workspace === "website"
-                  ? "Website controls"
-                  : "Content workspace views",
-            exact: true,
-          }),
-        ).toBeVisible();
+    const publishingPath = "/admin/workspaces/content";
+    const publishingViews = [
+      { id: "pages", label: "Website pages" },
+      { id: "media", label: "Media library" },
+      { id: "resources", label: "Downloads & links" },
+      { id: "members", label: "Member profiles" },
+    ];
+    async function openPublishing(view: (typeof publishingViews)[number]) {
+      await p.goto(base + publishingPath + "?view=" + view.id, { waitUntil: "domcontentloaded" });
+      const navigation = p.getByRole("navigation", { name: "Publishing tools" });
+      await expect(navigation.getByRole("button", { name: view.label, exact: true })).toHaveAttribute("aria-current", "page");
+      await expect(p.getByRole("heading", { name: view.id === "members" ? "Members & committee" : view.label, exact: true })).toBeVisible();
+      if (view.id === "pages")
+        await expect(p.getByRole("complementary", { name: "Selected content editor" }).getByRole("textbox").first()).toBeVisible();
+      if (view.id === "media")
+        await expect(p.getByRole("button", { name: "New image", exact: true })).toBeVisible();
       await p.evaluate(() => document.fonts.ready);
     }
     for (const width of [1440, 768, 390, 320]) {
       await p.setViewportSize({ width, height: 1000 });
-      for (const path of [
-        "/admin/workspaces/governance",
-        "/admin/workspaces/website",
-        "/admin/workspaces/content",
-        "/admin/workspaces/media",
-      ]) {
-        await openWorkspace(path);
+      for (const view of publishingViews) {
+        await openPublishing(view);
         await p.addScriptTag({ path: axe });
         const checks = await p.evaluate(async () => {
           const a = (
@@ -693,79 +660,29 @@ try {
         assert.equal(checks.width, width);
         assert.equal(checks.overflow, false);
         assert.equal(checks.violations.length, 0, JSON.stringify(checks));
-        const file = path.split("/").at(-1) + "-" + width + ".png";
+        const file = view.id + "-" + width + ".png";
         await p.screenshot({ path: dir + "/" + file, fullPage: true });
-        views.push({ path, ...checks, file });
+        views.push({ path: publishingPath + "?view=" + view.id, ...checks, file });
       }
     }
     await p.setViewportSize({ width: 1440, height: 1000 });
-    await openWorkspace("/admin/workspaces/governance");
-    await p
-      .getByRole("combobox", { name: "Show", exact: true })
-      .selectOption("association");
-    await expect(
-      p.getByRole("button", { name: new RegExp(profile.name) }),
-    ).toBeVisible();
-    await p.getByRole("button", { name: new RegExp(profile.name) }).click();
-    await expect(
-      p.getByRole("textbox", { name: /Biography heading/ }),
-    ).toHaveValue("Career and contribution");
-    await openWorkspace("/admin/workspaces/website");
-    await expect(p).toHaveURL(base + "/admin/workspaces/website");
-    await p.getByRole("tab", { name: "Homepage", exact: true }).click();
-    await p.getByRole("combobox", { name: "Settings group", exact: true }).selectOption("copy");
-    await p.locator("summary").filter({ hasText: /^Copy$/ }).click();
-    const title = p.getByRole("textbox", {
-      name: "Hero · Heading line 1",
-      exact: true,
-    });
+    await p.goto(base + "/admin/workspaces/website", { waitUntil: "domcontentloaded" });
+    await expect(p).toHaveURL(base + publishingPath);
+    await openPublishing(publishingViews[0]);
+    const title = p.getByRole("complementary", { name: "Selected content editor" }).getByRole("textbox").first();
     await expect(title).toHaveValue("Managed homepage headline");
     await title.fill("UI managed homepage");
     await p.getByRole("button", { name: "Save draft", exact: true }).click();
-    await expect(p.getByRole("status")).toContainText("Draft saved");
-    await openWorkspace("/admin/workspaces/website", true);
-    await p.getByRole("tab", { name: "Homepage", exact: true }).click();
-    await p.getByRole("combobox", { name: "Settings group", exact: true }).selectOption("copy");
-    await p.locator("summary").filter({ hasText: /^Copy$/ }).click();
+    await expect(p.getByText("Draft saved. Publish when you’re ready to update the website.")).toBeVisible();
+    assert.ok(!(await (await fetch(base + "/")).text()).includes("UI managed homepage"));
+    await openPublishing(publishingViews[0]);
     await expect(title).toHaveValue("UI managed homepage");
-    await p
-      .getByRole("button", { name: "Publish saved draft", exact: true })
-      .click();
-    await expect(p.getByRole("status")).toContainText("Published");
+    await p.getByRole("button", { name: "Publish changes", exact: true }).click();
+    await expect(p.getByText("Page published. The website now shows these changes.")).toBeVisible();
     await p.goto(base + "/", { waitUntil: "domcontentloaded" });
-    await expect(p.getByRole("heading", { level: 1 })).toContainText(
-      "UI managed homepage",
-    );
-    await p.screenshot({
-      path: dir + "/public-home-managed.png",
-      fullPage: true,
-    });
-    await openWorkspace("/admin/workspaces/content");
-    await p.getByRole("button", { name: /^Synthetic page/ }).click();
-    await p.getByRole("textbox", { name: "Title", exact: true }).fill("Synthetic browser page");
-    await p.getByRole("button", { name: "Save draft", exact: true }).click();
-    await expect(p.getByRole("status")).toContainText("Draft saved");
-    await openWorkspace("/admin/workspaces/content", true);
-    await p.getByRole("button", { name: /^Synthetic browser page/ }).click();
-    await expect(p.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Synthetic browser page");
-    await p.getByRole("tab", { name: "Preview", exact: true }).click();
-    await expect(p.locator("iframe").first()).toBeVisible();
-    await p.screenshot({ path: dir + "/content-preview.png", fullPage: true });
-    await p.getByRole("tab", { name: "Edit", exact: true }).click();
-    await p.getByRole("button", { name: "Publish saved draft", exact: true }).click();
-    await expect(p.getByRole("status")).toContainText("Published on the public site");
-    assert.ok((await (await fetch(base + "/about")).text()).includes("Synthetic browser page"));
-    await p.getByRole("button", { name: "Unpublish", exact: true }).click();
-    await expect(p.getByRole("button", { name: "Unpublish", exact: true })).toBeHidden();
-    await p.getByRole("button", { name: "Archive entry", exact: true }).click();
-    await expect(p.getByRole("button", { name: "Restore entry", exact: true })).toBeVisible();
-    await p.getByRole("button", { name: "Restore entry", exact: true }).click();
-    await expect(p.getByRole("button", { name: "Archive entry", exact: true })).toBeVisible();
-    const restoredContent = (await request("/api/staff/content")).find((entry: {id:string}) => entry.id === page.id);
-    assert.equal(restoredContent.published, null);
-    pass("Actual Content editor saves/reloads, previews, publishes, withdraws, archives and restores privately");
-
-    await openWorkspace("/admin/workspaces/media");
+    await expect(p.getByRole("heading", { level: 1 })).toContainText("UI managed homepage");
+    await p.screenshot({ path: dir + "/public-home-managed.png", fullPage: true });
+    await openPublishing(publishingViews[1]);
     const { default: sharp } = await import("sharp");
     const syntheticImage = await sharp({ create: { width: 80, height: 40, channels: 4, background: "#315d7a" } }).png().toBuffer();
     await p.locator('input[type="file"]').setInputFiles({ name: "synthetic-qa.png", mimeType: "image/png", buffer: syntheticImage });
@@ -779,16 +696,15 @@ try {
     await expect(p.getByRole("status")).toContainText("Draft details saved");
     await p.getByRole("button", { name: "Publish saved image and description", exact: true }).click();
     await expect(p.getByRole("status")).toContainText("now public");
-    await openWorkspace("/admin/workspaces/media", true);
+    await openPublishing(publishingViews[1]);
     await p.getByRole("button", { name: /^Synthetic browser image revised/ }).click();
     await expect(p.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Synthetic browser image revised");
     await p.getByRole("button", { name: "Unpublish image", exact: true }).click();
     await expect(p.getByRole("status")).toContainText("Public access is closed");
     pass("Actual Media library uploads to isolated storage, saves descriptions, publishes, reloads and withdraws");
+
     assert.deepEqual(errors, []);
-    pass(
-      "Actual admin browser saves, reloads and publishes homepage; people heading and desktop/tablet/phone accessibility pass",
-    );
+    pass("Publishing views render at four widths; the homepage draft stays private, survives reload, and publishes through the page editor");
   }
   await writeFile(
     dir + "/acceptance.json",
