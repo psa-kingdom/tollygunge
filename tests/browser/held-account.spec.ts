@@ -106,15 +106,19 @@ test("held account is visible, activates only after release, and retains private
     ).json();
     expect(restored.mode).toBe("approved-accounts");
     expect(restored.results[0].emailStatus).toBe("held");
-    async function openHeldMember() {
+    async function findHeldMember() {
       await page.getByLabel("Search members", {exact:true}).fill(user);
       const searched = page.waitForResponse(response => response.url().includes("/api/staff/members?view=register&q=" + user));
       await page.getByRole("button", {name:"Search register",exact:true}).click();
       expect((await searched).status()).toBe(200);
-      await page.getByRole("row").filter({hasText:user}).getByRole("button", {name:"Open Held browser member details",exact:true}).click();
+      return page.getByRole("row").filter({ hasText: user });
     }
     await page.goto("/admin/workspaces/members");
-    await openHeldMember();
+    const heldMember = await findHeldMember();
+    await heldMember.getByRole("button", {
+      name: "Open Held browser member details",
+      exact: true,
+    }).click();
     const details = page.getByRole("region", { name: "Member details" });
     await expect(
       details.getByText("Required after activation", { exact: true }),
@@ -179,8 +183,12 @@ test("held account is visible, activates only after release, and retains private
     await page.goto('/admin');
     await page.getByRole('link',{name:/Invitations held/}).click();
     await expect(page.getByRole('combobox',{name:'Invitations',exact:true})).toHaveValue('held');
-    await openHeldMember();
-    await page.getByRole('button',{name:'Review this member invitation',exact:true}).click();
+    const invitee = await findHeldMember();
+    await page.getByRole("button", { name: "Send invitations", exact: true }).click();
+    await invitee.getByRole("checkbox", {
+      name: "Select Held browser member",
+      exact: true,
+    }).check();
     await page.getByRole('button',{name:'Review invitations (1)',exact:true}).click();
     const invitationDialog = page.getByRole('dialog', { name: 'Invitation review' });
     await expect(invitationDialog.getByRole('region', { name: 'Invitation recipients' })).toContainText(email);
@@ -235,10 +243,10 @@ test("held account is visible, activates only after release, and retains private
     await expect(page).toHaveURL(/\/member\/events$/);
     await page.goto("/account/profile");
     await page
-      .getByLabel("Professional title", { exact: false })
+      .getByLabel("Designation", { exact: true })
       .fill("Chartered Accountant");
     await page
-      .getByRole("button", { name: "Save private draft", exact: true })
+      .getByRole("button", { name: "Save changes", exact: true })
       .click();
     await expect(
       page.getByText("Draft saved privately. It is not verified.", {
@@ -247,7 +255,7 @@ test("held account is visible, activates only after release, and retains private
     ).toBeVisible();
     await page.reload();
     await expect(
-      page.getByLabel("Professional title", { exact: false }),
+      page.getByLabel("Designation", { exact: true }),
     ).toHaveValue("Chartered Accountant");
     const current = (
       await db.query(

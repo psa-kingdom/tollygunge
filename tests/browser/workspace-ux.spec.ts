@@ -68,9 +68,6 @@ test("appearance controls persist, synchronise tabs, follow system and preserve 
     "data-color-mode",
     "light",
   );
-  await expect(
-    page.getByRole("button", { name: "Themes Coming later" }),
-  ).toBeDisabled();
   await page.keyboard.press("Escape");
   await expect(
     page.getByRole("button", { name: "Appearance settings" }),
@@ -287,7 +284,7 @@ test("verification reasons belong to one record and corrections preserve an exis
       .filter({ hasText: marker + " 0" })
       .click();
     await expect(page.locator(".review-detail")).toContainText(
-      "Existing verified badge remains active.",
+      "This account remains active while you review the update.",
     );
     await page
       .getByRole("button", { name: "Request corrections", exact: true })

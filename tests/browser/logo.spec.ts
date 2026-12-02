@@ -234,15 +234,16 @@ for (const width of [320, 390, 768, 1440]) {
       for (const [name, url] of [
         ["account", "/account/profile"],
         ["admin", "/admin"],
-        ["settings", "/admin/workspaces/website"],
+        ["publishing", "/admin/workspaces/content"],
       ]) {
         await page.goto(url, {waitUntil:"networkidle"});
         await expect(page).toHaveURL(new RegExp(url + "$"));
-        if (name === "settings") {
-          await expect(page.locator(".content-editor-columns")).toBeVisible();
+        if (name === "publishing") {
+          const preview = page.getByRole("region", { name: "Page preview", exact: true });
+          await expect(preview).toBeVisible();
           if (stage === "after")
             await expect(
-              page.frameLocator("iframe").locator("img[data-tpa-logo]").first(),
+              preview.locator("iframe").contentFrame().locator('header img[data-cms-field="shared:logoMediaId"]'),
             ).toHaveJSProperty("naturalWidth", 1139);
         }
         await capture(name);
