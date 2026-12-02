@@ -404,6 +404,7 @@ test(
       await page.getByLabel("Full name", { exact: true }).fill("Browser test");
       await page.getByLabel("Email", { exact: true }).fill(email);
       await page.getByLabel("Password", { exact: true }).fill(password);
+      await page.getByLabel("Membership plan").selectOption("Life");
       await page
         .getByRole("button", { name: "Create account", exact: true })
         .click();
@@ -646,6 +647,7 @@ test("failed saves recover locally, reconnect saves, and stale tabs cannot overw
   await page
     .getByLabel("Password", { exact: true })
     .fill("Persist!1234");
+  await page.getByLabel("Membership plan").selectOption("Life");
   await page
     .getByRole("button", { name: "Create account", exact: true })
     .click();

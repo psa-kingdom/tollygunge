@@ -5,7 +5,7 @@ import { createAuthClient } from "better-auth/react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 const client = createAuthClient();
-export function GoogleSignIn({ enabled, returnTo }: { enabled: boolean; returnTo?: string }) {
+export function GoogleSignIn({ enabled, returnTo, admin = false }: { enabled: boolean; returnTo?: string; admin?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   return (
@@ -19,7 +19,7 @@ export function GoogleSignIn({ enabled, returnTo }: { enabled: boolean; returnTo
           try {
             const result = await client.signIn.social({
               provider: "google",
-              callbackURL: eventReturnPath(returnTo) ?? "/account",
+              callbackURL: admin ? "/admin" : (eventReturnPath(returnTo) ?? "/account"),
             });
             if (result.error) {
               setError("Sign-in could not start. Please try again later.");

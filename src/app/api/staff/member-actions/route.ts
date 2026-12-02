@@ -30,6 +30,7 @@ export async function POST(request: Request) {
           throw new OperationError("This request has changed. Reload the member record.", 409);
 
         const approved = input.decision === "approve";
+        if (approved && input.plan === "Free") throw new OperationError("Free memberships are no longer available.", 409);
         if (approved && !(await client.query("SELECT 1 FROM tpa.membership_plans WHERE code=$1 AND active", [input.plan])).rowCount)
           throw new OperationError("This plan has been deleted. Decline this request and choose an available plan.", 409);
         if (approved && member.status !== "active")
@@ -49,7 +50,7 @@ export async function POST(request: Request) {
       });
     }
     if (input.action === "membership-plan") {
-      if (typeof input.plan !== "string" || !["Free", "Life", "Patron"].includes(input.plan))
+      if (typeof input.plan !== "string" || !["Life", "Patron"].includes(input.plan))
         throw new OperationError("Choose an available membership plan.");
       const personId = input.personId ? uuid(input.personId) : null;
       if (!personId && (typeof input.userId !== "string" || !input.userId || input.userId.length > 200))

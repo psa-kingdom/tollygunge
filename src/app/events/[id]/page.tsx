@@ -1,6 +1,5 @@
 import { eventOrganiserUpis } from "@/lib/organiser-upi";
 import { formatCpeHours } from "@/domain/cpe-hours";
-import { membershipPlans } from "@/lib/membership-plans";
 import { Header } from "@/components/site-shell";
 import styles from "./registration.module.css";
 import { currentActor } from "@/lib/actor";
@@ -39,8 +38,6 @@ export default async function Page({
     )
   ).rows[0];
   if (!event) notFound();
-  const plans = await membershipPlans();
-  const freePlanName = plans.find(plan => plan.code === "Free")?.name ?? "Free";
   const open = bookingLabel(event) === "Registration open";
   const actor = open ? await currentActor() : null;
   const { rows: [attendee] } = actor ? await getDatabase().query(
@@ -142,7 +139,7 @@ export default async function Page({
         {open && event.registration_note && <p className={styles.note}>{event.registration_note}</p>}
         {open && attendee?.booking_status !== "registered" ? (
           <EventRegistrationForm id={id} email={actor?.email} verified={actor?.emailVerified ?? false}
-            profile={profile} upiAccounts={await eventOrganiserUpis(event)} fee={event.fee_paise} studyCircle={studyCircle} freePlanName={freePlanName} />
+            profile={profile} upiAccounts={await eventOrganiserUpis(event)} fee={event.fee_paise} studyCircle={studyCircle} />
         ) : (
           <section className={styles.card}><div className={styles["card-inner"]}>
             {open ? <Link href={`/member/events?eventId=${id}`}>View your booking</Link> : <p>{bookingLabel(event)}</p>}

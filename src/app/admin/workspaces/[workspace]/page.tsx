@@ -63,7 +63,7 @@ export default async function Workspace({
   searchParams: Promise<{ view?: string; id?: string }>;
 }) {
   const actor = await currentActor();
-  if (!actor) redirect("/login");
+  if (!actor) redirect("/login?portal=admin");
   const { workspace } = await params;
   if (workspace === "flyers") notFound();
   if (
@@ -134,6 +134,7 @@ export default async function Workspace({
           <MembersWorkspace
             canManage={hasPermission(actor.roles, "staff:manage")}
             canViewPayments={hasPermission(actor.roles, "payments:manage")}
+            canEmail={hasPermission(actor.roles, "communications:manage")}
           />
         ) : workspace === "payments" ? (
           <PaymentsWorkspace />

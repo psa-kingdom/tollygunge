@@ -1,3 +1,4 @@
+import type { CampaignAudience } from "../domain/communications-ui";
 import { publicUnsubscribeToken } from "./public-newsletter";
 import { sealMail } from "./onboarding-mail";
 import {
@@ -70,8 +71,16 @@ export const campaignEligibility =
 const eligible = campaignEligibility;
 export async function campaignRecipients(
   client: PoolClient,
-  audience: { city: string; profession: string; source?: "public" | "members" },
+  audience: CampaignAudience,
 ): Promise<{ id: string; name: string; email: string; subscriberId?: string }[]> {
+  if (audience.source === "participants")
+    return (await client.query(
+      `SELECT n.id,concat_ws(' ',p.details->>'firstName',p.details->>'lastName') AS name,n.email,n.id AS "subscriberId"
+       FROM tpa.event_participants p JOIN tpa.public_subscribers n ON n.email=p.email
+       LEFT JOIN tpa.email_suppressions s ON s.email=n.email
+       WHERE p.id=ANY($1::uuid[]) AND n.status='confirmed' AND s.email IS NULL
+       ORDER BY n.id`, [audience.participantIds ?? []]
+    )).rows;
   if (audience.source === "public") return (await client.query("SELECT n.id,'' AS name,n.email,n.id AS \"subscriberId\" FROM tpa.public_subscribers n LEFT JOIN tpa.email_suppressions s ON s.email=n.email WHERE n.status='confirmed' AND s.email IS NULL ORDER BY n.id LIMIT 10001")).rows as { id: string; name: string; email: string; subscriberId?: string }[];
   return (
     await client.query(

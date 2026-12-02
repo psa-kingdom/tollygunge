@@ -14,7 +14,7 @@ export default async function EventFinancePage({
   params: Promise<{ eventId: string }>;
 }) {
   const actor = await currentActor();
-  if (!actor) redirect("/login");
+  if (!actor) redirect("/login?portal=admin");
   if (!hasPermission(actor.roles, "finance:read")) notFound();
   const { eventId } = await params;
   if (

@@ -8,9 +8,11 @@ import { PasswordSignIn } from "@/components/password-controls";
 import { currentActor } from "@/lib/actor";
 import { redirect } from "next/navigation";
 import { AuthLayout } from "@/components/auth-layout";
+import styles from "@/components/auth-layout.module.css";
+
 export const dynamic = "force-dynamic";
 export const metadata = {
-  title: "Member sign-in",
+  title: "Sign in",
   robots: { index: false, follow: false },
 };
 export default async function Login({
@@ -20,13 +22,21 @@ export default async function Login({
 }) {
   const query = await searchParams;
   const returnTo = eventReturnPath(query.returnTo);
+  const admin = query.portal === "admin";
   const switching = query.switch === "1";
   const requestedEmail =
     typeof query.email === "string" && query.email.length <= 254
       ? query.email
       : "";
+  const memberQuery = new URLSearchParams();
+  if (returnTo) memberQuery.set("returnTo", returnTo);
+  if (switching) memberQuery.set("switch", "1");
+  if (requestedEmail) memberQuery.set("email", requestedEmail);
+  const adminQuery = new URLSearchParams(memberQuery);
+  adminQuery.set("portal", "admin");
+  const memberLogin = memberQuery.size ? `/login?${memberQuery}` : "/login";
   const actor = await currentActor();
-  if (actor && !switching) redirect(returnTo ?? (actor.roles.length ? "/admin" : "/member/events"));
+  if (actor && !switching) redirect((admin ? undefined : returnTo) ?? (actor.roles.length ? "/admin" : "/member/events"));
   const enabled =
     authConfigured() &&
     Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
@@ -34,9 +44,17 @@ export default async function Login({
     <SiteShell>
       <AuthLayout
         portalReview
-        title={actor && switching ? "Switch accounts" : "Welcome back"}
-        description="Sign in to manage your profile, documents, and TPA activities."
+        title={actor && switching ? "Switch accounts" : admin ? "Admin login" : "Welcome back"}
+        description={admin ? "Sign in with your staff account to access the TPA admin workspace." : "Sign in to manage your profile, documents, and TPA activities."}
       >
+          <nav className={styles.loginTabs} aria-label="Sign-in options">
+            <Link href={memberLogin} aria-current={admin ? undefined : "page"}>
+              Member login
+            </Link>
+            <Link href={`/login?${adminQuery}`} aria-current={admin ? "page" : undefined}>
+              Admin login
+            </Link>
+          </nav>
           {actor && switching && (
             <p className="notice">
               You are currently signed in as <strong>{actor.email}</strong>.
@@ -49,23 +67,23 @@ export default async function Login({
             </p>
           )}
           {process.env.ONBOARDING_ENABLED === "true" ? (
-            <OnboardingSignIn initialEmail={requestedEmail} returnTo={returnTo} />
+            <OnboardingSignIn key={String(admin)} admin={admin} initialEmail={requestedEmail} returnTo={returnTo} />
           ) : (
-            <PasswordSignIn enabled={authConfigured()} returnTo={returnTo} />
+            <PasswordSignIn key={String(admin)} admin={admin} enabled={authConfigured()} returnTo={returnTo} />
           )}
           {enabled && <>
             <div className="auth-divider">or</div>
-            <GoogleSignIn enabled={enabled} returnTo={returnTo} />
+            <GoogleSignIn key={String(admin)} admin={admin} enabled={enabled} returnTo={returnTo} />
           </>}
           {!authConfigured() && process.env.ONBOARDING_ENABLED !== "true" && (
             <p className="notice">
               Sign-in is temporarily unavailable. Please try again later.
             </p>
           )}
-          {process.env.ONBOARDING_ENABLED === "true" && (
+          {!admin && process.env.ONBOARDING_ENABLED === "true" && (
             <p className="auth-switch">New to TPA?{" "}<Link href={returnTo ? "/signup?returnTo="+encodeURIComponent(returnTo) : "/signup"}>Create an account</Link></p>
           )}
-          <p className="auth-policy auth-membership-note">A TPA account is separate from approved membership.</p>
+          {!admin && <p className="auth-policy auth-membership-note">A TPA account is separate from approved membership.</p>}
       </AuthLayout>
     </SiteShell>
   );

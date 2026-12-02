@@ -18,7 +18,8 @@ export type Review = {
   status: string;
   reason: string;
   requirement_version: number;
-  snapshot: { details: Record<string, string> };
+  snapshot: { details: Record<string, string>; plan?: string };
+  requested_plan?: string | null;
   accepted_verified: boolean;
   requirement_fields: VerificationField[];
 };

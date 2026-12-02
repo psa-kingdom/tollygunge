@@ -22,7 +22,7 @@ export async function GET(request: Request) {
 
    CASE WHEN a.outcome='attended' THEN a.checked_in_at END AS checked_in_at,coalesce(a.outcome,'unmarked') AS outcome,coalesce(a.version,0) AS attendance_version,coalesce(a.note,'') AS attendance_note
 
-   FROM tpa.event_registrations r JOIN public."user" u ON u.id=r.user_id LEFT JOIN tpa.people p ON p.user_id=u.id
+   FROM tpa.event_registrations r JOIN tpa.event_registration_contacts u ON u.registration_id=r.id LEFT JOIN tpa.people p ON p.user_id=r.user_id
 
    LEFT JOIN LATERAL (SELECT membership_number FROM tpa.memberships WHERE person_id=p.id ORDER BY (status='active') DESC,id LIMIT 1) m ON true
 

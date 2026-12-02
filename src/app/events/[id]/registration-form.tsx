@@ -30,7 +30,7 @@ const fieldCopy: Record<string, [string, string]> = {
   pin: ["PIN", "6-digit PIN code"],
 };
 
-type RegistrationResult = { payment_status: string; firstRegistration?: boolean; alreadyRegistered?: boolean };
+type RegistrationResult = { payment_status: string; alreadyRegistered?: boolean };
 
 function PaymentQr({ src, payee }: { src: string; payee: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -54,16 +54,17 @@ function PaymentQr({ src, payee }: { src: string; payee: string }) {
   );
 }
 
-export function EventRegistrationForm({ id, email, verified, profile, fee, studyCircle, freePlanName, upiAccounts }: {
+export function EventRegistrationForm({ id, email, verified, profile, fee, studyCircle, upiAccounts }: {
   id: string;
   email?: string;
   verified: boolean;
   profile: Record<string, string>;
   fee: number;
   studyCircle: boolean;
-  freePlanName: string;
   upiAccounts: { id: string; details: { upiId: string; payee: string; organiser: string; qrId: string | null } }[];
 }) {
+  const [announcements, setAnnouncements] = useState(false);
+  const [subscriptionNotice, setSubscriptionNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [registration, setRegistration] = useState<RegistrationResult>();
   const [error, setError] = useState("");
@@ -129,13 +130,13 @@ export function EventRegistrationForm({ id, email, verified, profile, fee, study
         </svg>
         <h2>{registration.alreadyRegistered ? "Already Registered" : "Registration Received"}</h2>
         <p>Thank you for registering with the {studyCircle ? "Tollygunge CA CPE Study Circle" : "Tollygunge Professional Association"}.</p>
-        <p>{registration.payment_status === "paid"
+        <p>{registration.alreadyRegistered ? "Your booking is already on record." : registration.payment_status === "paid"
           ? "Your registration is marked paid. Check your email for the event details."
           : registration.payment_status === "not_required"
             ? "Your seat is confirmed. Check your email for the event details."
             : "Your registration is unpaid. You can pay later."}</p>
-        {registration.firstRegistration && <p>Welcome to TPA! You are on our {freePlanName} membership plan. Check your welcome email for the invitation to set your password and complete your profile.</p>}
-        <p><Link className={styles["booking-link"]} href={verified ? booking : "/login?returnTo=" + encodeURIComponent(booking)}>{verified ? "View your booking" : "Sign in to your member portal"}</Link></p>
+        {verified && <p><Link className={styles["booking-link"]} href={booking}>View your booking</Link></p>}
+        {subscriptionNotice && <p role="status">{subscriptionNotice}</p>}
       </div>
     </section>
   );
@@ -193,6 +194,16 @@ export function EventRegistrationForm({ id, email, verified, profile, fee, study
             }
             const booking = await api<RegistrationResult>(endpoint, payNow ? upload : input);
             try { sessionStorage.removeItem(key); } catch {}
+            if (announcements) {
+              try {
+                const subscription = await api<{ message: string }>("/api/newsletter/subscribe", {
+                  email: contactEmail.trim().toLowerCase(), consent: true,
+                });
+                setSubscriptionNotice(subscription.message);
+              } catch {
+                setSubscriptionNotice("Your booking was saved. The announcement subscription could not be requested.");
+              }
+            }
             setRegistration(booking);
           } catch (failure) {
             setError((failure as Error).message);
@@ -277,7 +288,10 @@ export function EventRegistrationForm({ id, email, verified, profile, fee, study
           )}
 
           <div className={styles["submit-row"]}>
-            {!email && <p className={styles["membership-note"]}>First-time attendees join the {freePlanName} membership plan and receive an invitation to set their password after registering.</p>}
+            {!verified && <label>
+              <input type="checkbox" checked={announcements} onChange={event => setAnnouncements(event.target.checked)} />
+              Send me TPA newsletters and general announcements
+            </label>}
             <button className={styles.submit} disabled={busy || (payNow && !upiAccounts.length)}>{busy ? "Registering…" : "Register"}</button>
             <p className={styles.status} role="status">{error}</p>
           </div>

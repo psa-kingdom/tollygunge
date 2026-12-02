@@ -18,7 +18,7 @@ export async function scheduleEventReminders(pool: Pool, now = new Date(), env =
       ON CONFLICT DO NOTHING`, [now]);
     const rows = (await c.query(`SELECT d.*,row_to_json(e) AS event,row_to_json(r) AS registration,u.email
       FROM tpa.event_reminders d JOIN tpa.events e ON e.id=d.event_id JOIN tpa.event_registrations r ON r.id=d.registration_id
-      JOIN public."user" u ON u.id=r.user_id LEFT JOIN tpa.onboarding_mail m ON m.id=d.mail_id WHERE
+      JOIN tpa.event_registration_contacts u ON u.registration_id=r.id LEFT JOIN tpa.onboarding_mail m ON m.id=d.mail_id WHERE
       (d.status='scheduled' OR (d.status='queued' AND m.status IN ('queued','leased'))) AND
       ((d.status='scheduled' AND d.due_at<=$1) OR e.status<>'published' OR r.status<>'registered'
         OR d.schedule_revision<>e.schedule_revision OR d.booking_revision<>r.booking_revision OR NOT (e.reminders->>'enabled')::boolean
@@ -46,7 +46,7 @@ export async function scheduleEventReminders(pool: Pool, now = new Date(), env =
 async function reminderContext(c: PoolClient, id: string) {
   return (await c.query(`SELECT d.*,row_to_json(e) AS event,row_to_json(r) AS registration,u.email
     FROM tpa.event_reminders d JOIN tpa.events e ON e.id=d.event_id
-    JOIN tpa.event_registrations r ON r.id=d.registration_id JOIN public."user" u ON u.id=r.user_id WHERE d.id=$1`, [id])).rows[0];
+    JOIN tpa.event_registrations r ON r.id=d.registration_id JOIN tpa.event_registration_contacts u ON u.registration_id=r.id WHERE d.id=$1`, [id])).rows[0];
 }
 type Context = Awaited<ReturnType<typeof reminderContext>>;
 function ineligible(d: Context, now: Date, checkAudience: boolean): string | null {

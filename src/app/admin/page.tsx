@@ -15,7 +15,7 @@ export const metadata = {
 
 export default async function Admin() {
   const actor = await currentActor();
-  if (!actor) redirect("/login");
+  if (!actor) redirect("/login?portal=admin");
   if (!actor.roles.length) redirect("/member");
 
   const attention = await attentionFor(actor);

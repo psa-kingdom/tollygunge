@@ -24,9 +24,10 @@ export function Signup({
     name: string;
     email: string;
     password: string;
+    requestedMembershipPlan: string;
   }>();
   async function finish(
-    details: { name: string; email: string; password: string },
+    details: NonNullable<typeof registration>,
     registrationCode?: string,
   ) {
     const result = await client.signUp.email({
@@ -126,6 +127,7 @@ export function Signup({
           name: String(form.get("name")),
           email: String(form.get("email")).trim().toLowerCase(),
           password: String(form.get("password")),
+          requestedMembershipPlan: String(form.get("plan") ?? ""),
         };
         try {
           if (otpRequired) {
@@ -150,7 +152,15 @@ export function Signup({
         <input name="email" type="email" required autoComplete="email" />
       </label>
       <NewPasswordField label="Password" />
-      <p className="auth-policy">Your account includes free TPA membership.</p>
+      <label>
+        Membership plan
+        <select name="plan" required defaultValue="">
+          <option value="" disabled>Choose a plan</option>
+          <option value="Life">Life</option>
+          <option value="Patron">Patron</option>
+        </select>
+      </label>
+      <p className="auth-policy">TPA will review your application before activating your membership.</p>
       <button className="button" disabled={busy}>
         {busy
           ? "Working…"
@@ -226,9 +236,11 @@ export function VerifyEmail({
 export function OnboardingSignIn({
   initialEmail = "",
   returnTo,
+  admin = false,
 }: {
   initialEmail?: string;
   returnTo?: string;
+  admin?: boolean;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false),
@@ -255,7 +267,7 @@ export function OnboardingSignIn({
             }),
           });
           if (!r.ok) throw Error("Check your email and password.");
-          router.push(eventReturnPath(returnTo) ?? "/account");
+          router.push(admin ? "/admin" : (eventReturnPath(returnTo) ?? "/account"));
           router.refresh();
         } catch (e) {
           setMessage(

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ProfilePreview, ProfileInspector } from "./profile-preview";
 import { CopyValue, StatusBadge } from "./portal-values";
 import { api } from "./operations-client";
+import { ParticipantDirectory } from "./participant-directory";
 import { MemberRegister } from "./member-register";
 import { useSearchParams } from "next/navigation";
 import Link from "./navigation-link";
@@ -45,15 +46,18 @@ const empty: Filters = {
 export function MembersWorkspace({
   canManage = false,
   canViewPayments = false,
+  canEmail = false,
 }: {
   canManage?: boolean;
   canViewPayments?: boolean;
+  canEmail?: boolean;
 }) {
   const searchParams = useSearchParams();
   const recordId = searchParams.get("id");
   const requestedView = searchParams.get("view");
   const view =
     recordId || requestedView === "accounts" ? "accounts" : "register";
+  if (searchParams.get("kind") === "participant") return <ParticipantDirectory canEmail={canEmail} />;
   return (
     <>
       {view === "register" ? (

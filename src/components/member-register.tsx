@@ -6,7 +6,7 @@ import { MemberAttendanceHistory } from "./member-attendance-history";
 import { MemberProfileTags, type ProfileTag } from "./member-profile-tags";
 import { MemberVerificationReview } from "./member-verification-review";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useRef } from "react";
 import { api } from "./operations-client";
 import { InvitationReleaseReview } from "./invitation-release-review";
@@ -73,6 +73,7 @@ export function MemberRegister({
 }) {
   const plans = useMembershipPlans();
   const searchParams = useSearchParams();
+  const router = useRouter();
   const [detailTab, setDetailTab] = useState("Member details");
   const [invitationMode, setInvitationMode] = useState(
     Boolean(searchParams.get("invitationReview")),
@@ -396,6 +397,10 @@ export function MemberRegister({
           </div>
         </details>
       </form>
+      <button type="button" className="button secondary" onClick={() =>
+        editorGuard.proceed(() => router.push("/admin/workspaces/members?kind=participant"))}>
+        Participants
+      </button>
       <div className="member-register-resultbar">
         <p>{data ? `${data.total} directory records` : "Loading directory…"}</p>
         {canManage && (

@@ -32,7 +32,7 @@ export async function GET(request: Request) {
 
    assets:(await db.query("SELECT * FROM tpa.event_assets WHERE event_id=$1 AND ($2 OR eligibility<>'finance') ORDER BY uploaded_at DESC",[id,financial])).rows,
 
-   entitlements:(await db.query('SELECT x.*,r.user_id,u.name FROM tpa.event_entitlements x JOIN tpa.event_registrations r ON r.id=x.registration_id JOIN public."user" u ON u.id=r.user_id WHERE r.event_id=$1 ORDER BY x.granted_at DESC',[id])).rows,
+   entitlements:(await db.query('SELECT x.*,r.user_id,u.name FROM tpa.event_entitlements x JOIN tpa.event_registrations r ON r.id=x.registration_id JOIN tpa.event_registration_contacts u ON u.registration_id=r.id WHERE r.event_id=$1 ORDER BY x.granted_at DESC',[id])).rows,
 
    announcements:(await db.query('SELECT * FROM tpa.event_announcements WHERE event_id=$1 ORDER BY id',[id])).rows,
 
@@ -179,7 +179,7 @@ export async function POST(request: Request) {
 
     if(e.status!=='published') throw new OperationError('Announcements require a published event.',409);
 
-    const recipients=(await c.query('SELECT r.id,r.user_id,u.email FROM tpa.event_registrations r JOIN public."user" u ON u.id=r.user_id WHERE r.event_id=$1 AND r.status=\'registered\'',[id])).rows;
+    const recipients=(await c.query('SELECT r.id,r.user_id,u.email FROM tpa.event_registrations r JOIN tpa.event_registration_contacts u ON u.registration_id=r.id WHERE r.event_id=$1 AND r.status=\'registered\'',[id])).rows;
 
     for(const r of recipients) await c.query("INSERT INTO tpa.onboarding_mail(id,dedupe,user_id,recipient,kind,payload,event_id,registration_id) VALUES($1,$2,$3,$4,'event_update',$5,$6,$7) ON CONFLICT(dedupe) DO NOTHING",[randomUUID(),`event-announcement-${a.id}-${r.id}`,r.user_id,r.email,sealMail({subject:a.subject.replace(/[\r\n]/g,' '),text:a.body,html:'<p>'+String(a.body).replace(/[&<>"']/g,(x:string)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]!)).replaceAll('\n','<br>')+'</p>'}),id,r.id]);
 

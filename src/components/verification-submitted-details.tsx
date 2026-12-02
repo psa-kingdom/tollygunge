@@ -8,8 +8,14 @@ export function SubmittedDetails({
   review: Review;
   compact?: boolean;
 }) {
+  const plan = review.status === "pending" ? review.requested_plan ?? review.snapshot.plan : review.snapshot.plan;
   return (
     <div className={compact ? styles.submittedReview : "submitted-sections"}>
+      {plan && (
+        <dl>
+          <div><dt>Membership plan</dt><dd>{plan}</dd></div>
+        </dl>
+      )}
       {verificationSteps.map((step, i) => {
         const entries = Object.entries(review.snapshot.details).filter(
           ([id]) =>

@@ -8,7 +8,7 @@ export default async function StaffLayout({
   children: React.ReactNode;
 }) {
   const actor = await currentActor();
-  if (!actor) redirect("/login");
+  if (!actor) redirect("/login?portal=admin");
   if (!actor.roles.length) redirect("/member");
   return (
     <PortalShell actor={actor}>{children}</PortalShell>

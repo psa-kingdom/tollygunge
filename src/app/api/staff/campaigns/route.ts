@@ -4,6 +4,7 @@ import { record, uuid, version } from "@/domain/operations";
 import { getDatabase } from "@/lib/database";
 import {
   reviewCampaign,
+  campaignRecipients,
   dispatchCampaign,
   cancelDispatch,
   emailReadiness,
@@ -114,6 +115,18 @@ export async function POST(request: Request) {
       );
     if (input.action === "preview") {
       const audience = campaignAudience(input.audience);
+      if (audience.source === "participants") {
+        const client = await getDatabase().connect();
+        try {
+          const eligible = await campaignRecipients(client, audience);
+          const matched = audience.participantIds.length;
+          return { as_of: new Date(), matched, eligible: eligible.length,
+            unsubscribed: matched - eligible.length, unverified: 0, preference_blocked: 0,
+            sample: eligible.slice(0, 20).map(({name,email}) => ({name,email})), audience };
+        } finally {
+          client.release();
+        }
+      }
       if (audience.source === "public") {
         const client = await getDatabase().connect();
         try {

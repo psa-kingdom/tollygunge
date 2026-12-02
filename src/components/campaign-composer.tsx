@@ -10,6 +10,7 @@ import {
   canSaveCampaign,
   emptyCampaign,
   type CampaignEntry,
+  type CampaignAudience,
   type EmailTemplate,
 } from "@/domain/communications-ui";
 import styles from "./communications.module.css";
@@ -48,6 +49,7 @@ export function CampaignComposer({
   initial,
   id,
   initialTemplate,
+  initialAudience,
   onDirtyChange,
   onClose,
   onSaved,
@@ -57,6 +59,7 @@ export function CampaignComposer({
   initial?: CampaignEntry;
   id?: string;
   initialTemplate?: EmailTemplate;
+  initialAudience?: CampaignAudience;
   onDirtyChange?: (dirty: boolean) => void;
   onClose: () => void;
   onSaved: () => Promise<void>;
@@ -72,7 +75,7 @@ export function CampaignComposer({
           subject: initialTemplate.subject,
           body: initialTemplate.body,
         }
-      : emptyCampaign);
+      : initialAudience ? { ...emptyCampaign, audience: initialAudience } : emptyCampaign);
   const [form, setForm] = useState<CampaignEntry>(seed),
     [saved, setSaved] = useState<CampaignEntry>(initial ?? emptyCampaign),
     [step, setStep] = useState(0),
@@ -269,7 +272,7 @@ export function CampaignComposer({
         disabled={busy}
         onClick={() => guard.proceed(onClose)}
       >
-         All email campaigns
+        ← All email campaigns
       </button>
       <header className={styles.composerHeader}>
         <div>
@@ -356,7 +359,9 @@ export function CampaignComposer({
               Choose a subscriber group. Consent and email preferences are
               checked before sending.
             </p>
-            <fieldset disabled={busy}>
+            {form.audience.source === "participants" ? (
+              <p>{form.audience.participantIds?.length ?? 0} selected event participants. Only confirmed subscribers are eligible.</p>
+            ) : <fieldset disabled={busy}>
               <legend className={styles.srOnly}>Audience source</legend>
               <label className={styles.choice}>
                 <input
@@ -435,7 +440,7 @@ export function CampaignComposer({
                   </p>
                 </details>
               )}
-            </fieldset>
+            </fieldset>}
             <button
               className="button secondary"
               disabled={busy}
@@ -483,7 +488,7 @@ export function CampaignComposer({
                 disabled={busy}
                 onClick={() => void audience(true)}
               >
-                Continue to message
+                Continue to message →
               </button>
             </footer>
           </section>
@@ -603,10 +608,10 @@ export function CampaignComposer({
                 disabled={busy}
                 onClick={() => go(0)}
               >
-                 Recipients
+                ← Recipients
               </button>
               <button className="button gold" disabled={busy || !valid}>
-                Save & review
+                Save & review →
               </button>
             </footer>
             {!valid && (
@@ -697,7 +702,7 @@ export function CampaignComposer({
                 disabled={busy}
                 onClick={() => go(1)}
               >
-                 Message
+                ← Message
               </button>
               <button
                 className="button gold"

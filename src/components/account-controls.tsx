@@ -89,7 +89,7 @@ export function AccountControls({
   actor,
   portal = false,
 }: {
-  actor?: { id?: string; name: string; email: string; roles: string[]; plan?: string; profileVerified?: boolean } | null;
+  actor?: { id?: string; name: string; email: string; roles: string[]; plan?: string; membershipActive?: boolean; profileVerified?: boolean } | null;
   portal?: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -186,7 +186,7 @@ export function AccountControls({
                     >
                       {actor.roles?.includes("super_administrator") ? "Super admin" : "Admin"}
                     </span>
-                  ) : actor.plan ? (
+                  ) : actor.plan && actor.membershipActive ? (
                     <span
                       style={{
                         fontSize: 10,
@@ -218,7 +218,7 @@ export function AccountControls({
                         flexShrink: 0,
                       }}
                     >
-                      Member
+                      Account
                     </span>
                   )}
                 </div>

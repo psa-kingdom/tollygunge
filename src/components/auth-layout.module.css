@@ -69,3 +69,34 @@
   .layout :is(a, button, input):focus-visible { outline-color: Highlight; }
   .community { border: 1px solid CanvasText; }
 }
+.layout .loginTabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface-muted);
+}
+.layout .loginTabs a:not(.button) {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius-control) - 4px);
+  color: var(--muted);
+  text-align: center;
+  text-decoration: none;
+  font-size: .875rem;
+  font-weight: 600;
+}
+.layout .loginTabs a:hover { color: var(--ink); }
+.layout .loginTabs a[aria-current="page"] {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--link);
+  font-weight: 700;
+}
+.layout .loginTabs a:focus-visible { outline-offset: 0; }

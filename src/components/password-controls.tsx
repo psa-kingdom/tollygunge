@@ -30,7 +30,7 @@ export function PasswordResetLanding() {
   );
 }
 
-export function PasswordSignIn({ enabled, returnTo }: { enabled: boolean; returnTo?: string }) {
+export function PasswordSignIn({ enabled, returnTo, admin = false }: { enabled: boolean; returnTo?: string; admin?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false),
     [message, setMessage] = useState(""),
@@ -56,7 +56,7 @@ export function PasswordSignIn({ enabled, returnTo }: { enabled: boolean; return
             );
             return;
           }
-          router.replace(eventReturnPath(returnTo) ?? "/account");
+          router.replace(admin ? "/admin" : (eventReturnPath(returnTo) ?? "/account"));
           router.refresh();
         } catch {
           setMessage("Unable to connect. Please try again.");

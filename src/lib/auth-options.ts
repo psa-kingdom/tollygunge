@@ -32,8 +32,7 @@ export function createAuth(
     trustedOrigins: base ? [base.origin, ...(alias ? [alias] : [])] : [],
     user: {
       additionalFields: {
-        requestedMembershipPlan: { type: "string", required: false, input: false },
-        freeSignup: { type: "boolean", required: false, input: false, returned: false },
+        requestedMembershipPlan: { type: "string", required: false },
       },
     },
     hooks: {
@@ -45,6 +44,9 @@ export function createAuth(
             : (String(context.body?.password).length < passwordPolicy.minimum ? "PASSWORD_TOO_SHORT" : "PASSWORD_TOO_LONG"),
           message: credentialError,
         });
+        if (context.path === "/sign-up/email" &&
+            !["Life", "Patron"].includes(context.body?.requestedMembershipPlan))
+          throw new APIError("BAD_REQUEST", { message: "Choose a Life or Patron membership." });
         if (context.path === "/sign-up/email" && signupOtp && env.ONBOARDING_ENABLED === "true") {
           const email = memberEmail(context.body?.email, true);
           if (!env.BETTER_AUTH_SECRET || !await consumeRegistrationCode(database, email, context.body?.registrationCode, env.BETTER_AUTH_SECRET))
@@ -103,8 +105,7 @@ export function createAuth(
                 ...user,
                 email: normalized,
                 ...(publicSignup ? {
-                  freeSignup: true,
-                  requestedMembershipPlan: null,
+                  requestedMembershipPlan: context.body.requestedMembershipPlan,
                   ...(signupOtp && env.ONBOARDING_ENABLED === "true" ? { emailVerified: true } : {}),
                 } : {}),
               },
@@ -140,7 +141,7 @@ export function createAuth(
               'SELECT 1 FROM public."user" WHERE id=$1 AND NOT "emailVerified" AND "requestedMembershipPlan" IS NOT NULL',
               [session.userId],
             );
-            if (awaitingCode.rowCount)
+            if (signupOtp && awaitingCode.rowCount)
               throw new APIError("FORBIDDEN", { message: "Finish entering your registration code on the signup page." });
             const staff = (
               await database.query(
@@ -235,6 +236,7 @@ export function createAuth(
       env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
         ? {
             google: {
+              disableImplicitSignUp: true,
               clientId: env.GOOGLE_CLIENT_ID,
               clientSecret: env.GOOGLE_CLIENT_SECRET,
             },

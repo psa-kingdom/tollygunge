@@ -1,7 +1,12 @@
-import { record, text } from "./operations";
+import { record, text, uuid } from "./operations";
 export function campaignAudience(value: unknown) {
   const input = record(value);
-  if (input.source !== undefined && !["members", "public"].includes(String(input.source))) throw new Error("Choose a valid audience source.");
+  if (input.source !== undefined && !["members", "public", "participants"].includes(String(input.source))) throw new Error("Choose a valid audience source.");
+  if (input.source === "participants") {
+    if (!Array.isArray(input.participantIds) || input.participantIds.length < 1 || input.participantIds.length > 250)
+      throw new Error("Select 1 to 250 event participants.");
+    return { city: "", profession: "", source: "participants" as const, participantIds: [...new Set(input.participantIds.map(uuid))] };
+  }
   if (input.source === "public") {
     if (input.city || input.profession) throw new Error("Public subscribers are selected by newsletter consent, without member profile filters.");
     return { city: "", profession: "", source: "public" as const };

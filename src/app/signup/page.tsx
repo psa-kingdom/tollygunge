@@ -24,7 +24,7 @@ export default async function Page({
         portalReview
         signup
         title="Create your TPA account"
-        description="Create a free account to join TPA and register for public events."
+        description="Choose a membership plan and create your account to apply to TPA."
       >
         {process.env.ONBOARDING_ENABLED === "true" ? (
           <Signup returnTo={returnTo} otpRequired={process.env.TPA_SIGNUP_OTP_REQUIRED !== "false"} />

@@ -297,7 +297,6 @@ export async function POST(r: Request) {
           const inserted = await createInvitedAccount(c, {
             name: row.name,
             email: row.email,
-            freeMembership: true,
           }, { batchId: b.id });
           if (!inserted) {
             results.push({
@@ -310,6 +309,8 @@ export async function POST(r: Request) {
           const user = inserted.accountId;
           const details = row.details;
           const profile = {
+            name: row.name,
+            ...(details.membershipNumber && { importedMembershipNumber: details.membershipNumber }),
             ...(details.firstName && { firstName: details.firstName }),
             ...(details.lastName && { lastName: details.lastName }),
             ...(details.title && { prefix: details.title }),
@@ -324,18 +325,10 @@ export async function POST(r: Request) {
             }),
           };
           await c.query(
-            "UPDATE tpa.people SET accepted=accepted||$2::jsonb,draft=draft||$2::jsonb WHERE user_id=$1",
-            [user, JSON.stringify(profile)],
-          );
-          if (details.membershipNumber) await c.query(
-            "UPDATE tpa.memberships m SET membership_number=$2 FROM tpa.people p WHERE m.person_id=p.id AND p.user_id=$1",
-            [user, details.membershipNumber],
+            "INSERT INTO tpa.people(id,user_id,accepted,draft,contact_email,mobile_normalized) VALUES($1,$2,$3,$3,$4,$5)",
+            [randomUUID(), user, profile, row.email, row.details.phone ?? ""],
           );
 
-          await c.query(
-            "UPDATE tpa.people SET mobile_normalized=$2,accepted=accepted||jsonb_build_object('mobile',$2::text),draft=draft||jsonb_build_object('mobile',$2::text) WHERE user_id=$1",
-            [user, row.details.phone ?? ""],
-          );
           await c.query(
             "INSERT INTO tpa.application_drafts(id,user_id,plan,category,details,requirement_version) VALUES($1,$2,$3,$4,$5,$6)",
             [

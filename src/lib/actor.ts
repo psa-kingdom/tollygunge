@@ -25,13 +25,15 @@ export const currentActor = cache(async function currentActor(requestHeaders?: H
     if (!approved.rowCount) return null;
   }
   let plan: string | undefined;
+  let membershipActive = false;
   let profileVerified: boolean | undefined;
   try {
-    const memRes = await getDatabase().query<{ type: string | null; accepted_verified: boolean }>(
-      "SELECT m.type,p.accepted_verified FROM tpa.people p LEFT JOIN tpa.memberships m ON m.person_id=p.id WHERE p.user_id=$1 AND p.archived_at IS NULL LIMIT 1",
+    const memRes = await getDatabase().query<{ type: string | null; accepted_verified: boolean; membership_active: boolean }>(
+      "SELECT m.type,p.accepted_verified,(m.status='active' AND (m.valid_from IS NULL OR m.valid_from<=current_date) AND (m.valid_until IS NULL OR m.valid_until>=current_date)) AS membership_active FROM tpa.people p LEFT JOIN tpa.memberships m ON m.person_id=p.id WHERE p.user_id=$1 AND p.archived_at IS NULL LIMIT 1",
       [session.user.id],
     );
     profileVerified = memRes.rows[0]?.accepted_verified ?? false;
+    membershipActive = memRes.rows[0]?.membership_active ?? false;
     if (memRes.rows[0]?.type) {
       plan = memRes.rows[0].type;
     } else {
@@ -51,6 +53,7 @@ export const currentActor = cache(async function currentActor(requestHeaders?: H
     emailVerified: session.user.emailVerified,
     roles: rows.map((row) => row.role),
     plan,
+    membershipActive,
     profileVerified,
   };
 });

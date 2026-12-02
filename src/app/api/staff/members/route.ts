@@ -32,6 +32,26 @@ export async function GET(request: Request) {
     )
       throw new OperationError("Check the directory filters.");
     if (params.get("view") === "register") {
+      if (params.get("kind") === "participant") {
+        const query = `%${filters.q.replace(/[\\%_]/g, "\\$&")}%`;
+        return transaction(async (client) => {
+          await client.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY");
+          const filter = "concat_ws(' ',p.details->>'firstName',p.details->>'lastName',p.email,p.details->>'mobile',p.details->>'organization',p.details->>'jobTitle') ILIKE $1";
+          const total = (await client.query(
+            `SELECT count(*)::int AS total FROM tpa.event_participants p WHERE ${filter}`, [query],
+          )).rows[0].total;
+          const rows = (await client.query(
+            `SELECT p.id,concat_ws(' ',p.details->>'firstName',p.details->>'lastName') AS name,p.email,p.details->>'mobile' AS mobile,p.details->>'organization' AS organization,p.details->>'jobTitle' AS job_title,
+               (SELECT count(*)::int FROM tpa.event_registrations r WHERE r.participant_id=p.id) AS registrations,
+               coalesce(n.status='confirmed' AND s.email IS NULL,false) AS subscribed
+             FROM tpa.event_participants p LEFT JOIN tpa.public_subscribers n ON n.email=p.email
+             LEFT JOIN tpa.email_suppressions s ON s.email=p.email
+             WHERE ${filter} ORDER BY lower(concat_ws(' ',p.details->>'firstName',p.details->>'lastName')),p.id LIMIT 25 OFFSET $2`,
+            [query, offset],
+          )).rows;
+          return { rows, total, offset, pageSize: 25 };
+        });
+      }
       if (params.get("records") === "all")
         return combinedMemberDirectory(params, filters, offset, id);
       const state = params.get("status") || "all";

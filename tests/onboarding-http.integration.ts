@@ -20,7 +20,7 @@ test(
       for (const id of accounts) {
         const token = randomBytes(32).toString("hex");
         await db.query(
-          'INSERT INTO public."user"(id,name,email,"emailVerified","freeSignup") VALUES($1,$2,$3,false,true)',
+          `INSERT INTO public."user"(id,name,email,"emailVerified","requestedMembershipPlan") VALUES($1,$2,$3,false,'Life')`,
           [id, "HTTP fixture", id + "@example.invalid"],
         );
         await db.query(
@@ -64,7 +64,7 @@ test(
       };
       let draft = {
         version: 0,
-        plan: "Free",
+        plan: "Life",
         category: "Professional",
         step: 2,
         documentIds: [] as string[],
@@ -344,16 +344,14 @@ test(
       );
       const importedUser=(await db.query('SELECT id FROM public."user" WHERE email=$1',[mail])).rows[0].id;
       assert.equal((await db.query('SELECT count(*)::int n FROM tpa.onboarding_mail WHERE user_id=$1',[importedUser])).rows[0].n,0);
-      const importedPerson=(await db.query("SELECT p.id,m.type,m.status FROM tpa.people p JOIN tpa.memberships m ON m.person_id=p.id WHERE p.user_id=$1",[importedUser])).rows[0];
-      assert.equal(importedPerson.type,"Free");
-      assert.equal(importedPerson.status,"active");
-      const membershipVersion=(await db.query("SELECT version FROM tpa.memberships WHERE person_id=$1",[importedPerson.id])).rows[0].version;
-      const assign={action:"membership-plan",personId:importedPerson.id,version:membershipVersion,plan:"Life"};
+      const importedPerson=(await db.query("SELECT p.id,m.type,m.status FROM tpa.people p LEFT JOIN tpa.memberships m ON m.person_id=p.id WHERE p.user_id=$1",[importedUser])).rows[0];
+      assert.equal(importedPerson.type,null);
+      assert.equal(importedPerson.status,null);
+      const assign={action:"membership-plan",personId:importedPerson.id,version:0,plan:"Life"};
       assert.equal((await request('/api/staff/member-actions',1,assign)).status,403);
       assert.equal((await request('/api/staff/member-actions',0,assign)).status,200);
-      assert.equal((await request('/api/staff/member-actions',0,{...assign,plan:"Free"})).status,409);
+      assert.equal((await request('/api/staff/member-actions',0,{...assign,plan:"Free"})).status,400);
       assert.equal((await db.query("SELECT plan FROM tpa.application_drafts WHERE user_id=$1",[importedUser])).rows[0].plan,"Life");
-      assert.equal((await request('/api/staff/member-actions',0,{...assign,version:membershipVersion+1,plan:"Free"})).status,200);
       const templateState=await get('/api/staff/invitation-templates',0);
       const templateDraft=await (await request('/api/staff/invitation-templates',0,{action:'save',revision:templateState.revision,subject:'Synthetic invitation',body:'Hello {{member_name}}\n{{setup_link}}\nExpires in {{expiry}}.'})).json();
       assert.equal((await request('/api/staff/invitation-templates',0,{action:'approve',id:templateDraft.latest_id,revision:templateDraft.revision})).status,200);

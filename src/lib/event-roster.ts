@@ -44,8 +44,8 @@ export async function eventRoster(
     const result = await db.query(
       `SELECT r.id,r.status,r.version,r.registered_at,r.fee_paise,r.payment_status,r.registration_details,u.name,u.email,p.mobile_normalized,m.membership_number,m.type,
        CASE WHEN a.outcome='attended' THEN a.checked_in_at END AS checked_in_at,coalesce(a.outcome,'unmarked') AS outcome,coalesce(a.version,0) AS attendance_version,coalesce(a.note,'') AS attendance_note
-       FROM tpa.event_registrations r JOIN public."user" u ON u.id=r.user_id
-       LEFT JOIN tpa.people p ON p.user_id=u.id LEFT JOIN tpa.memberships m ON m.person_id=p.id
+       FROM tpa.event_registrations r JOIN tpa.event_registration_contacts u ON u.registration_id=r.id
+       LEFT JOIN tpa.people p ON p.user_id=r.user_id LEFT JOIN tpa.memberships m ON m.person_id=p.id
        LEFT JOIN tpa.event_attendance a ON a.registration_id=r.id
        WHERE r.event_id=$1 ORDER BY u.name,r.id`,
       [eventKey],

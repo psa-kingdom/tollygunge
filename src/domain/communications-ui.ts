@@ -1,7 +1,8 @@
 export type CampaignAudience = {
   city: string;
   profession: string;
-  source?: "members" | "public";
+  source?: "members" | "public" | "participants";
+  participantIds?: string[];
 };
 export type EmailTemplate = {
   id?: string;
@@ -40,6 +41,7 @@ export function campaignState(
   return entry.accepted_count ? "Sent" : "Needs review";
 }
 export function audienceLabel(audience: CampaignAudience) {
+  if (audience.source === "participants") return "Selected event participants";
   return audience.source === "public"
     ? "Newsletter subscribers"
     : "Website accounts";

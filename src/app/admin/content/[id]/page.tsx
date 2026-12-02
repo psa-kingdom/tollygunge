@@ -21,7 +21,7 @@ export default async function Page({
   params: Promise<{ id: string }>;
 }) {
   const actor = await currentActor();
-  if (!actor) redirect("/login");
+  if (!actor) redirect("/login?portal=admin");
   if (!hasPermission(actor.roles, "content:publish")) notFound();
   const { id } = await params;
   try {

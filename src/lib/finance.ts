@@ -20,7 +20,7 @@ export type FinanceActor = { id: string; roles: readonly string[] };
 export async function financeHistory(
   c: PoolClient,
   id: string,
-  actor: string,
+  actor: string | null,
   action: string,
   details: unknown = {},
 ) {
@@ -28,7 +28,7 @@ export async function financeHistory(
     "INSERT INTO tpa.finance_history(entry_id,actor_id,action,details) VALUES($1,$2,$3,$4)",
     [id, actor, action, JSON.stringify(details)],
   );
-  await audit(c, actor, "finance." + action, id);
+  if (actor) await audit(c, actor, "finance." + action, id);
 }
 export function financeWriter(actor: FinanceActor, action?: unknown) {
   const expenses = action === "sheet.save" || action === "sheet.add";
@@ -47,9 +47,9 @@ export async function financeRead(params: URLSearchParams) {
   const db = getDatabase();
   const entries = (
     await db.query(
-      `SELECT f.*,f.entry_date::text AS entry_date,e.title AS event_title,coalesce(u.name,'Legacy import') AS creator_name,rv.name AS reviewer_name,p.id AS proof_id,p.content_type AS proof_type,
- coalesce((SELECT name FROM public."user" WHERE id=r.user_id), f.manual_participant_name) AS participant_name,
- coalesce((SELECT jsonb_agg(jsonb_build_object('action',h.action,'created_at',h.created_at,'actor',hu.name,'details',h.details) ORDER BY h.id) FROM tpa.finance_history h JOIN public."user" hu ON hu.id=h.actor_id WHERE h.entry_id=f.id),'[]') AS history
+      `SELECT f.*,f.entry_date::text AS entry_date,e.title AS event_title,coalesce(u.name,CASE WHEN f.source='member' AND r.participant_id IS NOT NULL THEN 'Event participant' ELSE 'Legacy import' END) AS creator_name,rv.name AS reviewer_name,p.id AS proof_id,p.content_type AS proof_type,
+ coalesce((SELECT name FROM tpa.event_registration_contacts WHERE registration_id=r.id), f.manual_participant_name) AS participant_name,
+ coalesce((SELECT jsonb_agg(jsonb_build_object('action',h.action,'created_at',h.created_at,'actor',hu.name,'details',h.details) ORDER BY h.id) FROM tpa.finance_history h LEFT JOIN public."user" hu ON hu.id=h.actor_id WHERE h.entry_id=f.id),'[]') AS history
  FROM tpa.finance_entries f JOIN tpa.events e ON e.id=f.event_id LEFT JOIN public."user" u ON u.id=f.created_by
  LEFT JOIN public."user" rv ON rv.id=f.reviewed_by LEFT JOIN tpa.finance_proofs p ON p.entry_id=f.id
  LEFT JOIN tpa.event_registrations r ON r.id=f.registration_id
@@ -102,7 +102,7 @@ export async function financeRead(params: URLSearchParams) {
     registrations: eventId
       ? (
           await db.query(
-            `SELECT r.id,r.fee_paise,r.payment_status,r.status,u.name FROM tpa.event_registrations r JOIN public."user" u ON u.id=r.user_id WHERE r.event_id=$1 ORDER BY u.name,r.id`,
+            `SELECT r.id,r.fee_paise,r.payment_status,r.status,u.name FROM tpa.event_registrations r JOIN tpa.event_registration_contacts u ON u.registration_id=r.id WHERE r.event_id=$1 ORDER BY u.name,r.id`,
             [eventId],
           )
         ).rows
@@ -222,7 +222,7 @@ async function requireFinanceReviewer(c: PoolClient, expenses = false) {
 }
 async function registrationTransition(
   c: PoolClient,
-  actor: FinanceActor,
+  actor: FinanceActor | null,
   f: Record<string, unknown>,
   event: { title: string; id: string },
   mailState?: string,
@@ -261,14 +261,14 @@ async function registrationTransition(
       r.fee_paise,
       f.reference,
       f.note,
-      actor.id,
+      actor?.id ?? null,
       r.payment_reference,
       r.payment_note,
     ],
   );
   await c.query(
     `UPDATE tpa.event_registrations SET payment_status=$2,status=CASE WHEN $2='refunded' THEN 'cancelled' ELSE status END,payment_reference=$3,payment_note=$4,payment_updated_by=$5,payment_updated_at=now(),version=version+1 WHERE id=$1`,
-    [r.id, next, f.reference, f.note, actor.id],
+    [r.id, next, f.reference, f.note, actor?.id ?? null],
   );
   await queueEventMail(
     c,
@@ -285,13 +285,14 @@ async function registrationTransition(
 
 export async function recordRegistrationPayment(
   c: PoolClient,
-  actor: FinanceActor,
+  actor: FinanceActor | null,
   payment: {
     eventId: string;
     registrationId: string;
     source: "member" | "admin";
     note: string;
     version?: number;
+    participantId?: string;
   },
 ) {
   const event = await lockOperationalEvent(c, payment.eventId);
@@ -299,7 +300,9 @@ export async function recordRegistrationPayment(
   if (event.status !== "published")
     throw new OperationError("Event is not accepting payments.", 409);
   const member = payment.source === "member";
-  const registration = await memberRegistration(c, event.id, payment.registrationId, member ? actor.id : undefined);
+  const registration = await memberRegistration(c, event.id, payment.registrationId, member ? actor?.id : undefined);
+  if (!actor && (!member || !payment.participantId || registration.participant_id !== payment.participantId))
+    throw new OperationError("Registration not found.", 404);
   if (payment.version !== undefined && payment.version !== registration.version)
     throw new OperationError("Registration changed. Reload before recording payment.", 409);
 
@@ -309,7 +312,7 @@ export async function recordRegistrationPayment(
   await c.query(
     `INSERT INTO tpa.finance_entries(id,event_id,kind,source,registration_id,label,amount_paise,entry_date,method,note,status,created_by,review_note)
      VALUES($1,$2,'receipt',$3,$4,'Participant fee',$5,(now() AT TIME ZONE 'Asia/Kolkata')::date,$6,$7,'approved',$8,$9)`,
-    [id, event.id, payment.source, registration.id, registration.fee_paise, method, payment.note, actor.id,
+    [id, event.id, payment.source, registration.id, registration.fee_paise, method, payment.note, actor?.id ?? null,
       member ? "Payment recorded from the participant's registration proof." : "Payment recorded by event staff."],
   );
   const previous = await c.query(
@@ -318,8 +321,8 @@ export async function recordRegistrationPayment(
     [registration.id],
   );
   for (const entry of previous.rows)
-    await financeHistory(c, entry.id, actor.id, "superseded", { receiptId: id });
-  await financeHistory(c, id, actor.id, action, { registrationId: registration.id, amount: registration.fee_paise, method, note: payment.note });
+    await financeHistory(c, entry.id, actor?.id ?? null, "superseded", { receiptId: id });
+  await financeHistory(c, id, actor?.id ?? null, action, { registrationId: registration.id, amount: registration.fee_paise, method, note: payment.note });
   await registrationTransition(c, actor, {
     kind: "receipt", registration_id: registration.id, amount_paise: registration.fee_paise, reference: "", note: payment.note,
   }, event, member ? "paid_from_proof" : undefined);
@@ -353,7 +356,6 @@ export async function financeMutation(
         "Submission changed. Reload before reviewing.",
         409,
       );
-    const member = f.source === "member";
     const scope = financeReviewScope(actor.roles);
     if (
       !canReviewFinanceEntry(scope, f) ||

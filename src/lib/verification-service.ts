@@ -253,6 +253,14 @@ export async function reviewVerification(
     ).rows[0];
     if (process.env.TPA_SIGNUP_OTP_REQUIRED === "false" && !verified?.emailVerified)
       throw new OperationError("Account email must be verified.");
+    const { rows: [selection] } = await client.query(
+      `SELECT u."requestedMembershipPlan" AS plan,m.type AS current_type
+       FROM public."user" u LEFT JOIN tpa.memberships m ON m.person_id=$1 WHERE u.id=$2`,
+      [r.person_id,r.user_id],
+    );
+    if ((!selection?.current_type || selection.current_type === "Free") &&
+        !["Life","Patron"].includes(selection?.plan))
+      throw new OperationError("Assign a Life or Patron plan before approving this application.", 409);
     const current = await policy(client);
     const updateRequested =
       missingFields(
@@ -272,14 +280,16 @@ export async function reviewVerification(
       ],
     );
     await client.query(
-      `INSERT INTO tpa.memberships(id,person_id,type,status,source)
-       SELECT gen_random_uuid(),$1,u."requestedMembershipPlan",'active','staff'
+      `INSERT INTO tpa.memberships(id,person_id,type,status,source,membership_number)
+       SELECT gen_random_uuid(),$1,u."requestedMembershipPlan",'active','staff',$4
        FROM public."user" u WHERE u.id=$2
        ON CONFLICT(person_id) DO UPDATE
-       SET type=coalesce(tpa.memberships.type,excluded.type),
-           status=CASE WHEN $3 OR tpa.memberships.type='Free' THEN coalesce(tpa.memberships.status,excluded.status) ELSE excluded.status END,
+       SET type=CASE WHEN tpa.memberships.type='Free' AND excluded.type IS NOT NULL
+                     THEN excluded.type ELSE coalesce(tpa.memberships.type,excluded.type) END,
+           status=CASE WHEN tpa.memberships.type='Free' AND excluded.type IS NOT NULL THEN excluded.status
+                       WHEN $3 THEN coalesce(tpa.memberships.status,excluded.status) ELSE excluded.status END,
            version=tpa.memberships.version+1,updated_at=now()`,
-      [r.person_id, r.user_id, person.accepted_verified],
+      [r.person_id, r.user_id, person.accepted_verified, person.accepted.importedMembershipNumber ?? null],
     );
     if (updateRequested) {
       const account = (

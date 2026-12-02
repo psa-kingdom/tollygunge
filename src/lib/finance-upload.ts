@@ -31,7 +31,7 @@ export async function paymentProofForm(request: Request) {
 export async function paymentProofTransaction<T>(
   file: FormDataEntryValue | null,
   required: boolean,
-  save: (client: PoolClient, attach: (entryId: string, ownerId: string) => Promise<void>) => Promise<T>,
+  save: (client: PoolClient, attach: (entryId: string, ownerId: string | null) => Promise<void>) => Promise<T>,
 ) {
   const upload = file instanceof File && file.size > 0 ? file : null;
   if (!upload) {
@@ -50,7 +50,7 @@ export async function paymentProofTransaction<T>(
     throw new OperationError("Private proof storage is unavailable. Please try again later.", 503);
 
   const proofId = randomUUID();
-  let storedBy: string | undefined;
+  let storedBy: string | null | undefined;
   try {
     return await transaction(client => save(client, async (entryId, ownerId) => {
       try {
@@ -65,7 +65,7 @@ export async function paymentProofTransaction<T>(
       );
     }));
   } catch (error) {
-    if (storedBy)
+    if (storedBy !== undefined)
       try {
         await removeFailedUpload(proofId);
       } catch {
