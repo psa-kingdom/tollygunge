@@ -22,7 +22,7 @@ test("public pages have a responsive footer and no page sidebar", async ({
       "Explore",
       "Connect",
     ]);
-    await expect(footer.locator(".footer-group a")).toHaveCount(11);
+    await expect(footer.locator(".footer-group a")).toHaveCount(12);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth + 1,

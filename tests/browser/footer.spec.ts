@@ -4,7 +4,7 @@ test('complete footer exposes grouped working destinations and keyboard navigati
   await page.goto('/');
   const footer=page.locator('footer.footer-complete'),navigation=footer.getByRole('navigation',{name:'Footer',exact:true});
   await expect(navigation.getByRole('heading',{level:2})).toHaveText(['Association','Explore','Connect']);
-  const links=navigation.getByRole('link');await expect(links).toHaveCount(11);
+  const links=navigation.getByRole('link');await expect(links).toHaveCount(12);
   const targets=await links.evaluateAll(elements=>elements.map(e=>e.getAttribute('href')!));
   for(const href of targets){
     const url=new URL(href,'http://localhost');const response=await request.get(url.pathname);expect(response.status(),href).toBe(200);
