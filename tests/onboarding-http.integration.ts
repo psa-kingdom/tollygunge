@@ -432,7 +432,7 @@ test(
 );
 
 test(
-  "returning attendees verify their email before saved registration details are returned",
+  "guest email lookup never returns private registration details",
   { skip: !base || !process.env.TPA_DATABASE_NAME?.startsWith("tpa_onboarding_test_") },
   async () => {
     const db = new Pool(databaseOptions());
@@ -450,25 +450,13 @@ test(
     };
     try {
       await db.query("INSERT INTO tpa.event_participants(email,details) VALUES($1,$2)", [email, details]);
-      await request({ email }, 400);
-      await request({ action: "account", email }, 403);
-      const issued = await request({ action: "request", email }, 200);
-      assert.deepEqual(issued, { sent: true });
-      assert.deepEqual(issued, await request({ action: "request", email: unknown }, 200));
-      const { rows: [job] } = await db.query(
-        "SELECT payload FROM tpa.onboarding_mail WHERE recipient=$1 AND dedupe LIKE 'attendee-code-%'", [email],
-      );
-      const code = openMail(job.payload).text.match(/\b\d{6}\b/)?.[0];
-      assert.ok(code);
-      await request({ action: "verify", email, code: code === "000000" ? "000001" : "000000" }, 400);
-      const verified = await request({ action: "verify", email, code }, 200);
-      assert.equal(verified.found, true);
-      assert.equal(verified.details.mobile, details.mobile);
-      assert.equal(verified.details.address, details.address);
-      await request({ action: "verify", email, code }, 400);
+      for (const address of [email, unknown]) {
+        const response = await request({ email: address }, 403);
+        assert.equal(response.details, undefined);
+        assert.equal((await db.query("SELECT 1 FROM tpa.onboarding_mail WHERE recipient=$1", [address])).rowCount, 0);
+      }
     } finally {
       await db.query("DELETE FROM tpa.onboarding_mail WHERE recipient=$1", [email]);
-      await db.query("DELETE FROM tpa.attendee_lookup_codes WHERE email=$1", [email]);
       await db.query("DELETE FROM tpa.event_participants WHERE email=$1", [email]);
       await db.end();
     }

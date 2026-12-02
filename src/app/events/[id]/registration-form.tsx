@@ -71,8 +71,6 @@ export function EventRegistrationForm({ id, email, verified, profile, fee, study
   const [draft, setDraft] = useState<Record<string, string>>({});
   const key = "tpa-event-registration:" + id;
   const [lookupStatus, setLookupStatus] = useState("");
-  const [lookupCode, setLookupCode] = useState("");
-  const [codeRequested, setCodeRequested] = useState(false);
   const [lookupBusy, setLookupBusy] = useState(false);
   const lookupSequence = useRef(0);
   const edited = useRef(new Set<string>());
@@ -93,29 +91,23 @@ export function EventRegistrationForm({ id, email, verified, profile, fee, study
     return () => cancelAnimationFrame(frame);
   }, [email, key]);
 
-  async function loadSaved(action: "request" | "account" | "verify") {
+  async function loadSaved() {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail) || lookupBusy) return;
     const sequence = ++lookupSequence.current;
     setLookupBusy(true);
     setLookupStatus("");
     try {
       const response = await api<{ found?: boolean; details?: Record<string,string> }>("/api/public/attendee", {
-        action, email: contactEmail, ...(action === "verify" ? { code: lookupCode } : {}),
+        email: contactEmail,
       });
       if (sequence !== lookupSequence.current) return;
-      if (action === "request") {
-        setCodeRequested(true);
-        setLookupStatus("If saved details exist for this email, check your inbox for a code. You can also continue by filling in the form.");
-        return;
-      }
       if (response.found && response.details) {
         const details = response.details;
         setDraft(current => ({
           ...current,
           ...Object.fromEntries(Object.entries(details).filter(([name]) => !edited.current.has(name))),
         }));
-        setCodeRequested(false);
-        setLookupStatus("Saved details loaded. Review them before registering.");
+          setLookupStatus("Saved details loaded. Review them before registering.");
       } else {
         setLookupStatus("No saved event details found. Complete the form below.");
       }
@@ -132,8 +124,6 @@ export function EventRegistrationForm({ id, email, verified, profile, fee, study
       edited.current.clear();
       lookupSequence.current++;
       setLookupBusy(false);
-      setCodeRequested(false);
-      setLookupCode("");
       setLookupStatus("");
       setDraft({ email: value });
       return;
@@ -234,27 +224,16 @@ export function EventRegistrationForm({ id, email, verified, profile, fee, study
           <p className={styles["section-label"]}>Email Address</p>
           <div className={styles.grid} style={{ marginBottom: 8 }}>
             <div className={`${styles.field} ${styles.full}`}>
-              <label htmlFor="contact-email">Email Address<span className={styles.req} aria-hidden="true">*</span>{!email && <span className={styles.hint}>verify your email to load saved details</span>}</label>
+              <label htmlFor="contact-email">Email Address<span className={styles.req} aria-hidden="true">*</span></label>
               <input id="contact-email" name="email" type="email" placeholder="you@example.com" required autoComplete="email"
                 value={email ?? draft.email ?? ""} readOnly={Boolean(email)}
                 onChange={event => update("email", event.target.value)} />
             </div>
           </div>
-          <div className="action-row">
-            <button type="button" className="button secondary"
-              disabled={lookupBusy || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)}
-              onClick={() => void loadSaved(verified ? "account" : "request")}>
-              {verified ? "Load saved details" : codeRequested ? "Resend code" : "Email me a code to load saved details"}
-            </button>
-            {codeRequested && <>
-              <label>Verification code
-                <input value={lookupCode} inputMode="numeric" autoComplete="one-time-code"
-                  maxLength={6} onChange={event => setLookupCode(event.target.value.replace(/\D/g, ""))} />
-              </label>
-              <button type="button" className="button secondary" disabled={lookupBusy || lookupCode.length !== 6}
-                onClick={() => void loadSaved("verify")}>Verify and fill</button>
-            </>}
-          </div>
+          {verified && <div className="action-row">
+            <button type="button" className="button secondary" disabled={lookupBusy}
+              onClick={() => void loadSaved()}>Load saved details</button>
+          </div>}
           <p className={styles["lookup-status"]} role="status">{lookupStatus}</p>
 
           <p className={styles["section-label"]}>Personal Details</p>
