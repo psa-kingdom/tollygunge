@@ -37,7 +37,7 @@ async function identity(options: { staff?: boolean; verified?: boolean; held?: b
   try {
     const response = await client.post(origin + "/api/auth/sign-up/email", {
       headers: { origin },
-      data: { name: "Launch authentication fixture", email, password },
+      data: { name: "Launch authentication fixture", email, password, requestedMembershipPlan: "Life" },
     });
     expect(response.status()).toBe(200);
     const user = (await db.query('SELECT id FROM public."user" WHERE email=$1', [email])).rows[0];

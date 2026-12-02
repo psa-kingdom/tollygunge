@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 const env = {
   ...process.env,
-  ONBOARDING_ENABLED: "true",
+  ONBOARDING_ENABLED: "true", TPA_SIGNUP_OTP_REQUIRED: "false",
   TPA_MAIL_SINK: "true",
   TPA_TEST_URL: process.env.BETTER_AUTH_URL,
 };

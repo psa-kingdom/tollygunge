@@ -46,6 +46,7 @@ test("verification links show their own account for signed-out visitors and an u
           headers: { origin },
           data: {
             name: "Verification link test",
+            requestedMembershipPlan: "Life",
             email,
             password: "Browser!1234",
           },
@@ -237,6 +238,7 @@ test(`invitation activation offers explicit sign-in when another staff account i
           headers: { origin },
           data: {
             name: "Invitation test staff",
+            requestedMembershipPlan: "Life",
             email: staffEmail,
             password: "Browser!1234",
           },
@@ -706,7 +708,7 @@ test("failed saves recover locally, reconnect saves, and stale tabs cannot overw
 
 test("member landing keeps verification review and editing in the application",async({page},info)=>{
  const origin=process.env.TPA_TEST_URL!,email=randomUUID()+"@example.invalid";
- expect((await page.request.post(origin+"/api/auth/sign-up/email",{headers:{origin},data:{name:"Portal state test",email,password:"Browser!1234"}})).ok()).toBeTruthy();
+ expect((await page.request.post(origin+"/api/auth/sign-up/email",{headers:{origin},data:{name:"Portal state test",email,requestedMembershipPlan:"Life",password:"Browser!1234"}})).ok()).toBeTruthy();
  const baseline=await (await page.request.get("/api/member/verification")).json();
  for(const state of [
   {label:"Not verified",verified:false,updateRequested:false,reviews:[]},
