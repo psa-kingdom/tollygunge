@@ -425,7 +425,7 @@ try {
   });
   const html = await (await fetch(base + "/about")).text();
   assert.ok(html.includes("Managed vision heading"));
-  assert.ok(html.includes("/about#section-1"));
+  assert.ok(html.includes('id="section-1"'), "The managed vision section remains a fragment target.");
   assert.ok(html.includes("ASSOCIATION QA"));
   page = await request("/api/staff/content", {
     action: "archive",

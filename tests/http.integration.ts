@@ -192,7 +192,7 @@ test(
         "communications",
         "payments",
       ];
-      const allowed: Record<string, string[]> = {
+      const allowed: Record<(typeof roles)[number], string[]> = {
         super_administrator: workspaces,
         administrator: workspaces,
         membership_reviewer: ["members"],
@@ -200,6 +200,7 @@ test(
         event_operator: ["events"],
         communications_operator: ["communications"],
         finance_operator: ["payments"],
+        finance_approver: ["payments"],
       };
       for (const role of roles) {
         await pool.query("DELETE FROM tpa.staff_roles WHERE user_id=$1", [
