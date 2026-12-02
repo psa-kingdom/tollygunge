@@ -37,7 +37,7 @@ try {
     const body = personBody({name,firstName:"Synthetic",lastName:`Professional ${index+1}`,email,organization:"Synthetic TPA practice",jobTitle:"Chartered Accountant"});
     await pool.query('INSERT INTO public."user"(id,name,email,"emailVerified") VALUES($1,$2,$3,$4)',[user,name,email,index%3!==0]);
     await pool.query('INSERT INTO tpa.people(id,user_id,accepted,draft,contact_email) VALUES($1,$2,$3,$3,$4)',[person,user,body,email]);
-    await pool.query("INSERT INTO tpa.memberships(id,person_id,membership_number,type,status,source) VALUES($1,$2,$3,'Annual',$4,'staff')",[randomUUID(),person,`TPA-QA-${String(index+1).padStart(3,"0")}`,index%4===0?"expired":"active"]);
+    await pool.query("INSERT INTO tpa.memberships(id,person_id,membership_number,type,status,source) VALUES($1,$2,$3,'Life',$4,'staff')",[randomUUID(),person,`TPA-QA-${String(index+1).padStart(3,"0")}`,index%4===0?"expired":"active"]);
     await pool.query('INSERT INTO tpa.account_invitation_holds(user_id) VALUES($1)',[user]);
   }
   await pool.query("COMMIT");
