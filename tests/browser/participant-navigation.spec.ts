@@ -13,7 +13,7 @@ test('historical participants belong to Events and do not show online-only tabs'
  await expect(page.getByText('Past attendance registers')).toBeVisible();
  await expect(page.getByRole('link',{name:'Receipt status',exact:true})).toHaveCount(0);
  await expect(page.getByRole('combobox',{name:'Directory audience'})).toHaveCount(0);
- await expect(page.getByRole('link',{name:'← All events'})).toHaveAttribute('href','/admin/workspaces/events');
+ await expect(page.getByRole('link',{name:'All events'})).toHaveAttribute('href','/admin/workspaces/events');
 });
 test('online task links keep the selected event and source',async({page})=>{
  await open(page,'/admin/workspaces/events?view=participants&eventId=example&tab=payments');
@@ -23,10 +23,9 @@ test('online task links keep the selected event and source',async({page})=>{
  const href=await nav.getByRole('link',{name:label,exact:true}).getAttribute('href');const url=new URL(href!,'http://portal.test');expect(url.searchParams.get('eventId')).toBe('example');expect(url.searchParams.get('source')).toBe('live');
  }
 });
-test('members keeps its own sections with an explicit event shortcut',async({page})=>{
+test('members keeps the directory in its own navigation section',async({page})=>{
  await open(page,'/admin/workspaces/members');
  await expect(page.getByRole('navigation',{name:'Staff navigation'}).getByRole('link',{name:'Members',exact:true})).toHaveAttribute('aria-current','page');
  await expect(page.getByRole('navigation',{name:'Members sections'}).getByRole('link',{name:'Directory',exact:true})).toBeVisible();
- await expect(page.getByRole('link',{name:'Event attendance & participants →'})).toBeVisible();
  await expect(page.getByRole('combobox')).toHaveCount(0);
 });

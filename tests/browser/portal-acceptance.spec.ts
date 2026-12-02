@@ -21,9 +21,7 @@ const adminRoutes = [
     .flatMap((group) => group.items.map((item) => item.href))
     .filter((href) => href !== "/admin"),
   "/admin/workspaces/members?view=accounts",
-  "/admin/workspaces/events?view=participants&tab=registrations",
-  "/admin/workspaces/events?view=participants&tab=payments",
-  "/admin/workspaces/events?view=participants&tab=attendance",
+  "/admin/workspaces/members?kind=participant",
 ];
 const memberRoutes = portalNavigation([]).flatMap((group) =>
   group.items.map((item) => item.href),
@@ -144,7 +142,7 @@ async function geometry(page: Page) {
     const main = document.querySelector("main")!;
     const primary =
       main.querySelector<HTMLElement>(
-        "[data-portal-primary],.workspace-body,.member-account-identity,.member-settings,.content-section,.notice,.member-event-journey,.workspace-steps,.member-form-card,.member-journey,.login-panel",
+        "[aria-labelledby=account-profile-heading],[data-portal-primary],.workspace-body,.member-account-identity,.member-settings,.content-section,.notice,.member-event-journey,.workspace-steps,.member-form-card,.member-journey,.login-panel",
       ) ??
       Array.from(main.children).find(
         (el) => !el.matches("h1,header,a,nav,.portal-page-intro"),
@@ -279,22 +277,14 @@ test("all staff roles retain navigation, direct route, API and preview boundarie
       await page.goto("/admin/workspaces/members");
       const record = await findMembershipRecord(page);
       await expect(record).toBeVisible();
-      await record.hover();
-      const preview = page.getByRole("dialog", { name: /quick preview/ });
-      await expect(preview).toBeVisible();
-      await preview.hover();
-      await expect(
-        preview.getByRole("button", { name: /^Copy .*@/ }).first(),
-      ).toBeVisible();
-      await preview
-        .getByRole("button", { name: "Open full details →" })
-        .click();
-      await expect(page.locator(".portal-inspector")).toBeVisible();
-      await expect(
-        page.getByText("Edit member contact and professional details", {
-          exact: true,
-        }),
-      ).toHaveCount(hasPermission([role], "staff:manage") ? 1 : 0);
+      await record.click();
+      const details = page.getByRole("region", { name: "Member details", exact: true });
+      await expect(details).toBeVisible();
+      await expect(details.getByRole("button", { name: /^Copy .*@/ }).first()).toBeVisible();
+      await expect(details.getByRole("button", {
+        name: "Edit details",
+        exact: true,
+      })).toHaveCount(hasPermission([role], "staff:manage") ? 1 : 0);
     }
     await context.close();
   }
@@ -310,7 +300,7 @@ test("inspector resize and nested dismissal preserve unsaved member edits", asyn
   await first.click();
   const panel = page.locator(".portal-inspector");
   await panel
-    .getByText("Edit member contact and professional details", { exact: true })
+    .getByRole("button", { name: "Edit details", exact: true })
     .click();
   const field = panel.getByLabel("First name", { exact: true });
   await field.fill("Unsaved synthetic change");
@@ -321,7 +311,7 @@ test("inspector resize and nested dismissal preserve unsaved member edits", asyn
   await page.setViewportSize({ width: 1440, height: 1000 });
   await expect(field).toBeFocused();
   await expect(field).toHaveValue("Unsaved synthetic change");
-  expect(await panel.evaluate((el) => el.matches(":modal"))).toBe(false);
+  expect(await panel.evaluate((el) => el.matches(":modal"))).toBe(true);
   await panel
     .getByRole("button", { name: "Close details", exact: true })
     .click();
@@ -480,9 +470,9 @@ test("quick cards fit viewport edges and explicit keyboard close stays dismissed
   page,
 }) => {
   await signInPortal(page, "administrator");
-  await page.goto("/admin/workspaces/members");
+  await page.goto("/admin/workspaces/members?view=accounts");
   const records = page.getByRole("region", {
-    name: "Member register records",
+    name: "Account results",
     exact: true,
   });
   const trigger = records
@@ -604,9 +594,14 @@ test("directory and participant routes retain all staff permission boundaries", 
       const eventsAllowed = hasPermission([role], "events:manage");
       const events = await page.request.get("/api/staff/events");
       expect(events.status()).toBe(eventsAllowed ? 200 : 403);
-      expect((await page.goto("/admin/workspaces/members"))?.status()).toBe(allowed?200:404);
-      expect((await page.goto("/admin/workspaces/events?view=participants&source=live"))?.status()).toBe(eventsAllowed?200:404);
-      if(eventsAllowed)await expect(page.getByRole("navigation",{name:"Event participant sections",exact:true})).toBeVisible();
+      expect((await page.goto("/admin/workspaces/members?kind=participant"))?.status())
+        .toBe(allowed ? 200 : 404);
+      if (allowed) {
+        await expect(page.getByRole("heading", { name: "Participants", exact: true })).toBeVisible();
+        await expect(page.getByRole("button", { name: "Email selected participants" }))
+          .toHaveCount(hasPermission([role], "communications:manage") ? 1 : 0);
+      }
+      expect((await page.goto("/admin/workspaces/events"))?.status()).toBe(eventsAllowed ? 200 : 404);
 
     } finally {
       await context.close();
@@ -614,86 +609,37 @@ test("directory and participant routes retain all staff permission boundaries", 
   }
 });
 
-test("participant tabs preserve event selection and accessible read-only previews (synthetic API responses)", async ({
-  page,
-}) => {
+test("Directory keeps accountless participants separate and honors announcement consent", async ({ page }) => {
   await signInPortal(page, "administrator");
-  const eventId = "11111111-1111-4111-8111-111111111111";
-  await page.route("**/api/staff/events", (route) =>
-    route.fulfill({
-      json: [
-        {
-          id: eventId,
-          title: "TPA professional seminar",
-          starts_at: "2027-01-01T12:00:00Z",
-          status: "published",
-        },
-      ],
-    }),
-  );
-  await page.route("**/api/staff/attendance?**", (route) =>
-    route.fulfill({
-      json: {
-        rows: [
-          {
-            id: "registration-ref-001",
-            name: "Synthetic event guest",
-            email: "guest@example.invalid",
-            mobile: "9876543210",
-            membership_number: null,
-            status: "registered",
-            payment_status: "pending",
-            fee_paise: 50000,
-            outcome: "unmarked",
-            registered_at: "2026-10-01T12:00:00Z",
-            checked_in_at: null,
-            attendance_note: "",
-          },
-        ],
-        total: 1,
-        page: 1,
-        pageSize: 50,
-      },
-    }),
-  );
-  await page.goto("/admin/workspaces/events?view=participants&source=live");
-  await expect(
-    page.getByRole("heading", { name: "Event participants", exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("navigation", {
-      name: "Event participant sections",
-      exact: true,
-    }),
-  ).toBeVisible();
-  await page
-    .getByRole("combobox", { name: "Event", exact: true })
-    .selectOption(eventId);
-  for (const [label, tab] of [
-    ["Registrations", "registrations"],
-    ["Receipt status", "payments"],
-    ["Attendance", "attendance"],
-  ]) {
-    await page.getByRole("link", { name: label, exact: true }).click();
-    await expect(page).toHaveURL(
-      new RegExp("tab=" + tab + "&source=live&eventId=" + eventId),
-    );
-    await expect(
-      page.getByText("No membership recorded", { exact: true }),
-    ).toBeVisible();
-  }
-  await page.getByRole("button", { name: /Synthetic event guest/ }).click();
-  const inspector = page.getByRole("dialog", {
-    name: "Synthetic event guest participant details",
-    exact: true,
-  });
-  await expect(inspector).toBeVisible();
-  await expect(
-    inspector.getByText("Receipt pending", { exact: true }),
-  ).toBeVisible();
-  await expect(inspector.getByText("Verified", { exact: true })).toHaveCount(0);
-  await page.keyboard.press("Escape");
-  await expect(inspector).toHaveCount(0);
+  const subscribed = {
+    id: "11111111-1111-4111-8111-111111111111",
+    name: "Synthetic event guest",
+    email: "guest@example.invalid",
+    mobile: "9876543210",
+    organization: "",
+    job_title: "",
+    registrations: 1,
+    subscribed: true,
+  };
+  await page.route("**/api/staff/members?*kind=participant*", route => route.fulfill({
+    json: { rows: [
+      subscribed,
+      { ...subscribed, id: "22222222-2222-4222-8222-222222222222", name: "Unsubscribed guest", email: "opt-out@example.invalid", subscribed: false },
+    ], total: 2, pageSize: 50 },
+  }));
+  await page.goto("/admin/workspaces/members");
+  await page.getByRole("button", { name: "Participants", exact: true }).click();
+  await expect(page).toHaveURL(/kind=participant/);
+  const table = page.getByRole("table", { name: "Event participants", exact: true });
+  await expect(table.getByRole("row").filter({ hasText: subscribed.email })).toContainText("Subscribed");
+  await expect(table.getByRole("checkbox", {
+    name: "Select Unsubscribed guest (opt-out@example.invalid)", exact: true,
+  })).toBeDisabled();
+  await table.getByRole("checkbox", {
+    name: "Select Synthetic event guest (guest@example.invalid)", exact: true,
+  }).check();
+  await expect(page.getByRole("button", { name: "Email selected participants (1)", exact: true })).toBeEnabled();
+  await expect(table.getByRole("columnheader", { name: "Membership", exact: true })).toHaveCount(0);
 });
 
 test("TPA brand, membership navigation and signup fit all target widths", async ({
@@ -755,98 +701,31 @@ test("TPA brand, membership navigation and signup fit all target widths", async 
   }
 });
 
-test("populated participant tabs reflow at all five widths in both appearances (synthetic API responses)", async ({
-  page,
-}) => {
+test("participant records reflow at all five widths in both appearances", async ({ page }) => {
   await signInPortal(page, "administrator");
-  const eventId = "22222222-2222-4222-8222-222222222222";
-  await page.route("**/api/staff/events", (route) =>
-    route.fulfill({
-      json: [
-        {
-          id: eventId,
-          title:
-            "TPA continuing professional education — detailed event title for reflow",
-          starts_at: "2027-02-01T12:00:00Z",
-          status: "published",
-        },
-      ],
-    }),
-  );
-  await page.route("**/api/staff/attendance?**", (route) =>
-    route.fulfill({
-      json: {
-        rows: [
-          {
-            id: "synthetic-roster-reference",
-            name: "Synthetic professional participant with a deliberately long name",
-            email: "long-professional-participant-address@example.invalid",
-            mobile: "9876543210",
-            membership_number: "TPA-SYNTHETIC-2026-001",
-            status: "registered",
-            payment_status: "paid",
-            fee_paise: 50000,
-            outcome: "attended",
-            registered_at: "2026-10-01T12:00:00Z",
-            checked_in_at: "2026-10-01T14:00:00Z",
-            attendance_note: "Synthetic check-in",
-          },
-        ],
-        total: 1,
-        page: 1,
-        pageSize: 50,
-      },
-    }),
-  );
-  for (const mode of ["light", "dark"]) {
-    await page.addInitScript(
-      (mode) =>
-        localStorage.setItem("tpa-appearance", JSON.stringify({ mode })),
-      mode,
-    );
+  const name = "Synthetic professional participant with a deliberately long name";
+  const email = "long-professional-participant-address@example.invalid";
+  await page.route("**/api/staff/members?*kind=participant*", route => route.fulfill({
+    json: { rows: [{
+      id: "22222222-2222-4222-8222-222222222222",
+      name,
+      email,
+      mobile: "9876543210",
+      organization: "Synthetic professional association",
+      job_title: "Synthetic professional adviser",
+      registrations: 1,
+      subscribed: true,
+    }], total: 1, pageSize: 50 },
+  }));
+  for (const mode of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: mode });
     for (const width of [320, 390, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 932 });
-      for (const tab of ["registrations", "payments", "attendance"]) {
-        await page.goto(
-          `/admin/workspaces/events?view=participants&tab=${tab}&eventId=${eventId}`,
-        );
-        await expect(
-          page.getByRole("region", {
-            name: "Event participant records",
-            exact: true,
-          }),
-        ).toBeVisible();
-        await expect(page.locator("html")).toHaveAttribute(
-          "data-color-mode",
-          mode,
-        );
-        expect(
-          await page.evaluate(
-            () => document.documentElement.scrollWidth <= innerWidth + 1,
-          ),
-        ).toBe(true);
-        const trigger = page.getByRole("button", {
-          name: /^Open Synthetic professional participant/,
-        });
-        await trigger.focus();
-        const card = page.getByRole("dialog", { name: /quick preview/ });
-        await expect(card).toBeVisible();
-        await expect
-          .poll(() =>
-            card.evaluate((el) => {
-              const r = el.getBoundingClientRect();
-              return (
-                r.left >= 0 &&
-                r.top >= 0 &&
-                r.right <= innerWidth + 1 &&
-                r.bottom <= innerHeight + 1
-              );
-            }),
-          )
-          .toBe(true);
-        await page.keyboard.press("Escape");
-        await expect(card).toHaveCount(0);
-      }
+      await page.goto("/admin/workspaces/members?kind=participant");
+      const table = page.getByRole("table", { name: "Event participants", exact: true });
+      await expect(table.getByRole("row").filter({ hasText: name })).toContainText(email);
+      await expect(page.locator("html")).toHaveAttribute("data-color-mode", mode);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     }
   }
 });

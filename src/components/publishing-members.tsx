@@ -263,7 +263,7 @@ export function PublishingMembers({
       ) : data ? (
         <>
           <div
-            className={`${ui.tableWrap} ${styles.memberTable}`}
+            className={ui.tableWrap}
             role="region"
             aria-label="Website member profiles"
             tabIndex={0}

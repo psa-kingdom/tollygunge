@@ -33,7 +33,7 @@ export function PublicFooter({
             src={
               settings.logoMediaId
                 ? `/media/${settings.logoMediaId}`
-                : undefined
+                : preview ? "/design/tpa-logo.png" : undefined
             }
             alt={
               settings.logoMediaId

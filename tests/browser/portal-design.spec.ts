@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { signInPortal } from "../helpers/portal-browser";
+import { portalNavigation } from "../../src/domain/portal-navigation";
 
 // Supply synthetic local accounts; these checks never change business records.
 test.beforeEach(() => {
@@ -21,7 +22,11 @@ async function layoutFits(page: Page) {
     await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
   });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBeTruthy();
-  expect(await page.locator("main h1").evaluate(element => getComputedStyle(element).fontFamily)).not.toContain("Cormorant");
+  const headingFonts = await page.locator("main h1").evaluateAll(elements =>
+    elements.filter(element => element.getBoundingClientRect().width > 2)
+      .map(element => getComputedStyle(element).fontFamily),
+  );
+  expect(headingFonts.every(font => !font.includes("Cormorant"))).toBe(true);
 }
 
 async function primaryActionContrast(page: Page) {
@@ -47,7 +52,7 @@ async function dashboardTextContrast(page: Page) {
     await Promise.all(elements.flatMap(element => element.getAnimations()
       .map(animation => animation.finished.catch(() => undefined))));
   });
-  const ratios = await page.locator('.application-completion strong, .profile-completion :is(strong, p, summary), .service-metrics :is(strong, .metric-label), .attention-row :is(span, small), .member-service-tile :is(h3, p)').evaluateAll(elements => elements.filter(el => (el as HTMLElement).offsetHeight > 0).map(el => {
+  const ratios = await page.locator('.application-completion strong, .profile-completion :is(strong, p, summary), .service-metrics :is(strong, .metric-label), section[aria-label="Needs attention"] strong, .member-service-tile :is(h3, p)').evaluateAll(elements => elements.filter(el => (el as HTMLElement).offsetHeight > 0).map(el => {
     const luminance = (color: string) => {
       const rgb = color.match(/[\d.]+/g)!.slice(0, 3).map(Number).map(channel => {
         const value = channel / 255;
@@ -87,7 +92,7 @@ test("staff workspaces keep compact layouts, usable mobile navigation and keyboa
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: /Search workspace/ })).toBeFocused();
-  const routes = ["/admin", ...["reports","members","verification","onboarding","events","flyers","imports","content","communications","crm","onboarding-email","payments","website","access"].map(slug => "/admin/workspaces/"+slug)];
+  const routes = portalNavigation(["administrator"]).flatMap(group => group.items.map(item => item.href));
   for (const route of routes.filter(route => route !== "/admin")) {
     await page.goto(route);
     await layoutFits(page);
@@ -124,6 +129,8 @@ test("member pages retain their navigation, fit each viewport and support dark a
   expect(await page.locator(".account-menu").evaluate(element => getComputedStyle(element).animationName)).toBe("none");
   await page.keyboard.press("Escape");
   await layoutFits(page);
+  await page.getByLabel("Designation", { exact: true }).fill("Synthetic designation");
+  await expect(page.getByRole("button", { name: "Save changes", exact: true })).toBeEnabled();
   await primaryActionContrast(page);
   await page.screenshot({ path: info.outputPath("member-profile-dark.png"), fullPage: true });
   expect(errors).toEqual([]);
@@ -148,24 +155,19 @@ test("event, flyer and import empty states lead to the correct next task", async
   await signIn(page, "ADMIN");
   await page.route("**/api/staff/events?*", route => route.fulfill({ json: [] }));
   await page.route("**/api/staff/events", route => route.fulfill({ json: [] }));
-  await page.route("**/api/staff/flyers", route => route.fulfill({ json: [] }));
   await page.goto("/admin/workspaces/events");
-  await expect(page.getByRole("heading", { name: "Your events start here", exact: true })).toBeVisible();
-  await expect(page.locator("#event-details")).toHaveCount(0);
-  await primaryActionContrast(page);
-  await page.getByRole("button", { name: "New event", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Create event", exact: true })).toBeVisible();
-  await expect(page.getByLabel("Title", { exact: true })).toBeVisible();
-  expect(await page.getByRole("listbox", { name: "Event payment accounts", exact: true }).evaluate(element => element.closest("fieldset")?.querySelector("legend")?.textContent)).toBe("Fee collection");
-  await page.getByRole("navigation", { name: "Event form sections" }).getByRole("link", { name: "Reminders", exact: true }).click();
-  await expect(page.getByLabel("Send automatic reminders", { exact: true })).toBeInViewport();
+  const search = page.getByRole("searchbox", { name: "Search events", exact: true });
+  await search.fill("No matching synthetic event");
+  await expect(page.getByRole("heading", {
+    name: /^(No matching events|Your next event starts here)$/,
+  })).toBeVisible();
+  await page.getByRole("button", { name: "Create new event", exact: true }).first().click();
+  const editor = page.getByRole("dialog", { name: "Create new event", exact: true });
+  await expect(editor.getByLabel("Event title", { exact: true })).toBeVisible();
+  await expect(editor.getByRole("button", { name: "Create event", exact: true })).toBeVisible();
   await layoutFits(page);
   await page.screenshot({ path: info.outputPath("event-editor.png"), fullPage: true });
-  await page.goto("/admin/workspaces/flyers");
-  await expect(page.getByRole("heading", { name: "Create an event before designing its flyer", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Create an event", exact: true })).toHaveAttribute("href", "/admin/workspaces/events");
-  await expect(page.getByRole("button", { name: "Generate preview", exact: true })).toHaveCount(0);
-  await layoutFits(page);
+  expect((await page.goto("/admin/workspaces/flyers"))?.status()).toBe(404);
   await page.goto("/admin/workspaces/onboarding");
   await expect(page.getByRole("heading", { name: "Prepare your import", exact: true })).toBeVisible();
   await expect(page.getByRole("list", { name: "Workflow progress" }).locator('li[aria-current="step"]')).toHaveText(/Choose workbook/);
@@ -216,31 +218,11 @@ test("workspace subtabs and collapsible sections preserve a usable task hierarch
   await expect(page.getByRole("heading", { name: "Verification history", exact: true })).toBeVisible();
   await layoutFits(page);
   await page.goto("/admin/workspaces/communications");
-  const deliveryDetails = page.getByRole("button", { name: "Delivery details", exact: true });
-  await deliveryDetails.click();
-  const detailsDialog = page.getByRole("dialog", { name: "Delivery details", exact: true });
-  await expect(detailsDialog).toBeVisible();
-  await expect(detailsDialog.getByRole("heading", { name: "Email setup", exact: true })).toBeVisible();
-  await expect(detailsDialog.getByRole("button", { name: "Close", exact: true })).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(detailsDialog).not.toBeVisible();
-  await expect(deliveryDetails).toBeFocused();
-  await deliveryDetails.click();
-  await detailsDialog.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(detailsDialog).not.toBeVisible();
-  const tools = page.getByRole("tablist", { name: "Communication tools", exact: true });
-  for (const name of ["Campaigns", "Email templates", "Member invitations", "Delivery logs", "Shared inbox"]) {
-    const tab = tools.getByRole("tab", { name, exact: true });
-    await tab.click();
-    await expect(tab).toHaveAttribute("aria-selected", "true");
-    const panel = await tab.getAttribute("aria-controls");
-    await expect(page.locator(`#${panel}`)).toBeVisible();
-    if (name === "Campaigns") {
-      const campaign = page.locator(`#${panel}`);
-      await expect(campaign.getByRole("heading", { name: "2. Preview message and audience", exact: true })).toBeHidden();
-      await expect(campaign.getByRole("heading", { name: "3. Review and send", exact: true })).toHaveCount(0);
-      await expect(campaign.getByRole("button", { name: /Preview message & audience/ })).toBeDisabled();
-    }
+  const tools = page.getByRole("navigation", { name: "Communication tools", exact: true });
+  for (const name of ["Email campaigns", "Templates", "Member invitations", "Delivery activity", "Inbox"]) {
+    const navigation = tools.getByRole("button", { name, exact: true });
+    await navigation.click();
+    await expect(navigation).toHaveAttribute("aria-current", "page");
     await layoutFits(page);
   }
   await page.screenshot({ path: info.outputPath("communications-inbox.png"), fullPage: true });
@@ -256,52 +238,72 @@ test("workspace subtabs and collapsible sections preserve a usable task hierarch
 });
 
 
-test("campaign stepper preserves drafts and gates review without sending", async ({ page }, info) => {
-  const actions: string[] = [];
-  let saved = { id: "synthetic-campaign", version: 1, name: "", subject: "", body: "", audience: { city: "", profession: "" }, status: "draft" };
+test("participant campaign preserves its selected recipients and requires confirmation", async ({ page }, info) => {
   await signIn(page, "ADMIN");
+  const participant = {
+    id: "fafd92e3-3267-4b5c-8e79-41ea5a220e37",
+    name: "Synthetic announcement recipient",
+    email: "participant@example.invalid",
+    registrations: 1,
+    subscribed: true,
+  };
+  const expectedAudience = {
+    city: "",
+    profession: "",
+    source: "participants",
+    participantIds: [participant.id],
+  };
+  const calls: string[] = [];
+  let saved: Record<string, unknown> = {};
+  await page.route("**/api/staff/members?*kind=participant*", route => route.fulfill({
+    json: { rows: [participant], total: 1, pageSize: 50 },
+  }));
   await page.route("**/api/staff/campaigns**", async route => {
-    const request = route.request();
-    const body = request.method() === "POST" ? request.postDataJSON() : null;
-    if (body) actions.push(body.action);
-    let response: unknown = { campaigns: [] };
-    if (body?.action === "save") {
-      saved = { ...saved, ...body, version: saved.version + 1 };
-      response = saved;
-    } else if (body?.action === "preview") {
-      response = { matched: 0, eligible: 0, unsubscribed: 0, unverified: 0, preference_blocked: 0, as_of: new Date().toISOString(), sample: [], audience: saved.audience };
-    } else if (request.url().includes("?id=")) {
-      response = { entry: saved, revisions: [], dispatches: [] };
+    const body = route.request().postDataJSON();
+    calls.push(body.action);
+    if (body.action === "preview") {
+      expect(body.audience).toEqual(expectedAudience);
+      await route.fulfill({ json: {
+        matched: 1, eligible: 1, unsubscribed: 0, unverified: 0,
+        preference_blocked: 0, as_of: new Date().toISOString(), sample: [participant],
+      } });
+    } else if (body.action === "save") {
+      expect(body.audience).toEqual(expectedAudience);
+      saved = { ...body, id: "synthetic-campaign", version: 1, status: "draft" };
+      await route.fulfill({ json: saved });
+    } else if (body.action === "review") {
+      expect(body.id).toBe(saved.id);
+      expect(body.version).toBe(saved.version);
+      await route.fulfill({ json: {
+        campaign: saved, eligible: 1, sample: [participant], reviewToken: "synthetic-token",
+        readiness: { enabled: true },
+      } });
+    } else {
+      await route.abort();
+      throw Error("The test must finish before queuing any email.");
     }
-    await route.fulfill({ json: response });
   });
-  await page.goto("/admin/workspaces/communications");
-  await page.getByRole("tab", { name: "Campaigns", exact: true }).click();
-  const campaign = page.locator("#communications-campaigns-panel");
-  const steps = campaign.getByRole("list", { name: "Workflow progress", exact: true });
-  await expect(steps.getByRole("button", { name: /Preview message & audience/ })).toBeDisabled();
-  await campaign.getByLabel("Campaign name", { exact: true }).fill("Synthetic newsletter");
-  await campaign.getByLabel("Campaign subject", { exact: true }).fill("Synthetic subject");
-  await campaign.getByLabel("Campaign message (plain text)", { exact: true }).fill("Synthetic message for wizard navigation checks.");
-  await campaign.getByRole("button", { name: "Save and continue", exact: true }).click();
-  await expect(campaign.getByRole("region", { name: "Message and audience preview", exact: true })).toBeVisible();
-  await expect(campaign.getByLabel("Campaign name", { exact: true })).toBeHidden();
-  await expect(campaign.getByRole("button", { name: "Continue to review", exact: true })).toBeDisabled();
-  await campaign.getByRole("button", { name: "Back to writing", exact: true }).click();
-  await expect(campaign.getByLabel("Campaign name", { exact: true })).toHaveValue("Synthetic newsletter");
-  await steps.getByRole("button", { name: /Preview message & audience/ }).click();
-  await campaign.getByRole("button", { name: "Preview current audience", exact: true }).click();
-  await expect(campaign.getByRole("button", { name: "Continue to review", exact: true })).toBeEnabled();
-  await campaign.getByRole("button", { name: "Continue to review", exact: true }).click();
-  await expect(campaign.getByRole("heading", { name: "3. Review and send", exact: true })).toBeVisible();
-  await expect(campaign.getByRole("region", { name: "Message and audience preview", exact: true })).toBeHidden();
+  await page.goto("/admin/workspaces/members?kind=participant");
+  await page.getByRole("checkbox", { name: /^Select Synthetic announcement recipient/ }).check();
+  await page.getByRole("button", { name: "Email selected participants (1)", exact: true }).click();
+  await page.getByRole("button", { name: /Continue to message/ }).click();
+  const name = page.getByRole("textbox", { name: /^Email name/ });
+  const subject = page.getByRole("textbox", { name: /^Subject line/ });
+  await name.fill("Synthetic announcement");
+  await subject.fill("Synthetic subject");
+  await page.getByRole("textbox", { name: /^Message/ }).fill("Synthetic message for the participant mailing list.");
+  await page.getByRole("button", { name: /Save & review/ }).click();
+  await expect(page.getByRole("heading", { name: "Ready for a final check" })).toBeVisible();
+  const queue = page.getByRole("button", { name: "Confirm & queue email", exact: true });
+  await expect(queue).toBeDisabled();
+  await page.getByRole("checkbox", { name: "I have reviewed this message and its recipients." }).check();
+  await expect(queue).toBeEnabled();
+  await page.getByRole("button", { name: "Edit message", exact: true }).click();
+  await expect(subject).toHaveValue("Synthetic subject");
+  await expect(name).toHaveValue("Synthetic announcement");
+  expect(calls).toEqual(["preview", "save", "review"]);
   await layoutFits(page);
-  await page.screenshot({ path: info.outputPath("campaign-review-step.png"), fullPage: true });
-  await steps.getByRole("button", { name: /Write campaign/ }).click();
-  await campaign.getByLabel("Campaign subject", { exact: true }).fill("Updated subject");
-  await expect(steps.getByRole("button", { name: /Review & send/ })).toBeDisabled();
-  await expect(steps.getByRole("button", { name: /Preview message & audience/ })).toBeDisabled();
-  expect(actions).toEqual(["save", "preview"]);
+  await page.screenshot({ path: info.outputPath("campaign-message-step.png"), fullPage: true });
 });
 
 test("payments and email settings keep forms and empty states aligned", async ({ page }, info) => {
@@ -336,60 +338,21 @@ test("payments and email settings keep forms and empty states aligned", async ({
   await page.screenshot({ path: info.outputPath("email-settings-layout.png"), fullPage: true });
 });
 
-test("website shortcuts explain destinations and content editor separates edit from preview", async ({ page }, info) => {
+test("Publishing opens the page editor with a private preview", async ({ page }, info) => {
   await signIn(page, "ADMIN");
   await page.goto("/admin/workspaces/website");
-  const directory = page.locator(".website-workspace-directory");
-  await expect(directory.getByRole("navigation")).toBeHidden();
-  await directory.locator("summary").click();
-  await expect(directory.getByText(/These shortcuts open separate staff workspaces/)).toBeVisible();
-  await expect(directory.getByRole("link", { name: /Pages and articles/ })).toHaveAttribute("href", "/admin/workspaces/content");
-  await layoutFits(page);
-  await page.screenshot({ path: info.outputPath("website-directory.png"), fullPage: true });
-  const settingsGroup = page.locator(".website-group-selector select");
-  await expect(settingsGroup).toBeVisible();
-  await settingsGroup.selectOption("navigation");
-  await expect(page.locator(".website-settings-editor").getByRole("textbox")).toHaveCount(0);
-  await settingsGroup.selectOption("general-0");
-  await expect(page.locator(".website-settings-editor").getByRole("textbox").first()).toBeVisible();
-  await page.goto("/admin/workspaces/content");
-  const workspace = page.locator(".page-content-workspace");
-  await expect(workspace.getByRole("heading", { name: "Content library", exact: true })).toBeVisible();
-  const view = workspace.getByRole("tablist", { name: "Content workspace view", exact: true });
-  await expect(view.getByRole("tab", { name: "Edit", exact: true })).toBeVisible();
-  await expect(workspace.locator("#content-panel-edit")).toBeVisible();
-  await expect(workspace.locator("#content-panel-preview")).toBeHidden();
-  const geometry = await workspace.locator(".content-editor-columns").evaluate(el => ({ available: el.getBoundingClientRect().width, editor: el.querySelector("#content-panel-edit")!.getBoundingClientRect().width }));
-  expect(Math.abs(geometry.available - geometry.editor)).toBeLessThanOrEqual(1);
-  const bounds = await workspace.locator(".record-list > button:has(small)").evaluateAll(buttons => buttons.map(button => {
-    const box = button.getBoundingClientRect(), text = button.querySelector("small")!.getBoundingClientRect();
-    return text.bottom <= box.bottom && text.top >= box.top;
-  }));
-  expect(bounds.every(Boolean)).toBeTruthy();
-  const groups = workspace.getByRole("navigation", { name: "Draft editing groups", exact: true });
-  await groups.getByRole("button", { name: "Sections", exact: true }).click();
-  await expect(workspace.locator("[data-content-group=sections] > label > select")).toBeVisible();
-  await expect(workspace.locator("[data-section-index]:visible")).toHaveCount(1);
-  await workspace.locator("[data-content-group=sections] > label > select").selectOption("1");
-  await expect(workspace.locator('[data-section-index="1"]')).toBeVisible();
-  await expect(workspace.locator('[data-section-index="0"]')).toBeHidden();
-  await groups.getByRole("button", { name: "Introduction", exact: true }).click();
-  await expect(workspace.getByRole("textbox", { name: "Introduction", exact: true })).toBeVisible();
-  await groups.getByRole("button", { name: "Page details", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/workspaces\/content$/);
+  const publishing = page.getByRole("navigation", { name: "Publishing tools", exact: true });
+  await expect(publishing.getByRole("button", { name: "Website pages", exact: true })).toHaveAttribute("aria-current", "page");
+  const preview = page.getByRole("region", { name: "Page preview", exact: true });
+  await expect(preview.locator("iframe")).toBeVisible();
+  const inspector = page.getByRole("complementary", { name: "Selected content editor", exact: true });
+  await expect(inspector.getByRole("textbox").first()).toBeVisible();
+  const devices = preview.getByRole("group", { name: "Preview device", exact: true });
+  await devices.getByRole("button", { name: "Mobile", exact: true }).click();
+  await expect(devices.getByRole("button", { name: "Mobile", exact: true })).toHaveAttribute("aria-pressed", "true");
   await layoutFits(page);
   await page.screenshot({ path: info.outputPath("content-edit-layout.png"), fullPage: true });
-  await view.getByRole("tab", { name: "Preview", exact: true }).click();
-  await expect(workspace.locator("#content-panel-preview")).toBeVisible();
-  await expect(workspace.locator("#content-panel-edit")).toBeHidden();
-  await view.getByRole("tab", { name: "Preview", exact: true }).press("Home");
-  await expect(view.getByRole("tab", { name: "Edit", exact: true })).toBeFocused();
-  await expect(workspace.locator("#content-panel-edit")).toBeVisible();
-  const title = workspace.getByRole("textbox", { name: "Title", exact: true });
-  await title.fill("");
-  await groups.getByRole("button", { name: "Sections", exact: true }).click();
-  await expect(workspace.getByRole("button", { name: "Save draft", exact: true })).toBeDisabled();
-  await groups.getByRole("button", { name: "Page details", exact: true }).click();
-  await expect(title).toHaveValue("");
 });
 
 test("navigation keeps authentication isolated between requests", async ({ page }) => {
@@ -402,7 +365,7 @@ test("navigation keeps authentication isolated between requests", async ({ page 
   await expect(page.locator("#staff-navigation")).toHaveCount(0);
   await page.context().clearCookies();
   await page.goto("/admin");
-  await page.waitForURL("**/login");
+  await page.waitForURL("**/login?portal=admin");
   await expect(page.locator("#staff-navigation")).toHaveCount(0);
 });
 
@@ -466,12 +429,12 @@ test("member completion links to missing form steps and keeps approval separate"
  await page.goto("/member/application?step=4");
  const progress=page.getByRole("progressbar");await expect(progress).toHaveAttribute("max","100");
  const before=Number(await progress.getAttribute("value"));expect(before).toBeLessThan(100);
- await expect(page.getByRole("region",{name:"Profile verification status"})).toContainText("Not verified");
+ await expect(page.getByText("Not active", { exact: true })).toBeVisible();
  await page.getByRole("button",{name:"Mobile number",exact:true}).click();
  await expect(page.getByRole("heading",{name:"Personal details, contact & preferences",exact:true})).toBeAttached();
  await page.getByLabel("Mobile number *").fill("9876543210");
  await expect.poll(async()=>Number(await progress.getAttribute("value"))).toBeGreaterThan(before);
- await expect(page.getByRole("region",{name:"Profile verification status"})).toContainText("Not verified");
+ await expect(page.getByText("Not active", { exact: true })).toBeVisible();
  await layoutFits(page);await page.screenshot({path:info.outputPath("member-completion.png"),fullPage:true});
 });
 
@@ -484,10 +447,13 @@ test("admin dashboard updates signup and application notifications without appro
   await expect(dashboard.getByRole("link", { name: /2 new sign-ups/ })).toBeVisible();
   items = [{ id: "verification", label: "1 applications awaiting profile review", href: "/admin/workspaces/verification", category: "Verification", priority: "Normal", count: 1 }];
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await expect(dashboard.getByRole("link", { name: /1 applications awaiting profile review/ })).toBeVisible();
+  await expect(dashboard.getByRole("button", { name: /Review: 1 applications awaiting profile review/ })).toBeVisible();
   await expect(dashboard.getByRole("link", { name: /2 new sign-ups/ })).toHaveCount(0);
-  await dashboard.getByRole("link", { name: /1 applications awaiting profile review/ }).click();
-  await expect(page.getByRole("heading", { name: "Verification", exact: true })).toBeVisible();
+  await dashboard.getByRole("button", { name: /Review: 1 applications awaiting profile review/ }).click();
+  const review = page.getByRole("dialog", { name: "Review membership applications", exact: true });
+  await expect(review).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(review).toHaveCount(0);
   await page.goto("/admin/workspaces/members?view=accounts");
   await expect(page.getByRole("link", { name: "Directory", exact: true })).toHaveAttribute("aria-current", "page");
 });
@@ -499,9 +465,10 @@ test("dashboard semantic colors cover themes, completion states and interactive 
   const baselineStatus=await (await page.request.get("/api/member/verification")).json();
   for(const mode of ["light","dark"]){
     for(const state of ["incomplete","submitted","verified"]){
-      await page.route("**/api/member/verification",route=>route.fulfill({json:{...baselineStatus,verified:state==="verified",reviews:state==="submitted"?[{status:"pending",reason:""}]:[],latestSubmission:null}}));
+      await page.route("**/api/member/verification",route=>route.fulfill({json:{...baselineStatus,verified:state==="verified",membershipStatus:state==="verified"?"active":"inactive",reviews:state==="submitted"?[{status:"pending",reason:""}]:[],latestSubmission:null}}));
       await page.goto("/member/application");
-      await expect(page.getByRole("region",{name:"Profile verification status"})).toContainText(state==="verified"?"Verified":state==="submitted"?"Under review":"Not verified");
+      await expect(page.getByText(state === "verified" ? "Active" : "Not active", { exact: true })).toBeVisible();
+      if (state === "submitted") await expect(page.getByText("Latest review: pending", { exact: false })).toBeVisible();
       await page.evaluate(value=>document.documentElement.setAttribute("data-color-mode",value),mode);
       await layoutFits(page);await dashboardTextContrast(page);
       if(await page.locator(".button:not(.secondary):not(:disabled)").count())await primaryActionContrast(page);
@@ -518,33 +485,25 @@ test("dashboard semantic colors cover themes, completion states and interactive 
   await page.reload();
   for (const mode of ["light", "dark"]) {
     await page.evaluate(value => document.documentElement.setAttribute("data-color-mode", value), mode);
-    await expect(page.getByRole("region", { name: "Needs attention", exact: true }).getByRole("link", { name: /2 applications/ })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Needs attention", exact: true }).getByRole("button", { name: /Review: 2 applications/ })).toBeVisible();
     await layoutFits(page);
     if (!baseline) {
       await dashboardTextContrast(page);
-      await expect(page.locator('.portal-overview .attention-row[data-tone="warning"]')).toHaveCount(1);
-      const metrics = await page.locator(".service-metrics > a").evaluateAll(elements => elements.map(el => ({ count: Number(el.querySelector("strong")!.textContent), tone: el.getAttribute("data-tone") })));
-      expect(metrics.every(metric => metric.count !== 0 || metric.tone !== "warning")).toBeTruthy();
-      const row = page.locator('.portal-overview .attention-row').first();
-      await row.scrollIntoViewIfNeeded();
-      await row.focus();
-      await page.keyboard.press('Tab');
-      await page.keyboard.press('Shift+Tab');
-      expect(await row.evaluate(el => el.matches(':focus-visible'))).toBeTruthy();
-      await row.hover();
-      const hoverBackground = await row.evaluate(el => getComputedStyle(el).backgroundColor);
-      await page.mouse.down();
-      await expect(row).not.toHaveCSS('background-color', hoverBackground);
-      await page.mouse.move(0, 0);
-      await page.mouse.up();
-      await row.blur();
+      const group = page.getByRole("region", { name: "To review", exact: true });
+      const action = group.getByRole("button", { name: /Review: 2 applications/ });
+      await action.scrollIntoViewIfNeeded();
+      await action.focus();
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Shift+Tab");
+      await expect(action).toBeFocused();
+      expect(await action.evaluate(element => element.matches(":focus-visible"))).toBe(true);
       await page.evaluate(() => window.scrollTo(0, 0));
     }
     await page.screenshot({ path: info.outputPath(`admin-${mode}-pending.png`), fullPage: true });
   }
   alerts = [];
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await expect(page.getByRole("region", { name: "Needs attention", exact: true }).getByText("You’re up to date in your permitted workspaces.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Needs attention", exact: true }).getByText("You’re all caught up", { exact: true })).toBeVisible();
   if (!baseline) {
     const attentionLink = page.locator('#staff-navigation a').first();
     await attentionLink.focus();
@@ -572,8 +531,8 @@ for (const role of ["ADMIN", "MEMBER"] as const) {
 
 test("member previews support copying, stable pinning and accessible dismissal", async ({page, context}, info) => {
   await signIn(page, "ADMIN");
-  await page.goto("/admin/workspaces/members");
-  const records = page.getByRole("region", {name: "Member register records", exact:true});
+  await page.goto("/admin/workspaces/members?view=accounts");
+  const records = page.getByRole("region", {name: "Account results", exact:true});
   const first = records.getByRole("button", {name:/^Open .* details$/}).first();
   await expect(first).toBeVisible();
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -588,9 +547,9 @@ test("member previews support copying, stable pinning and accessible dismissal",
     await copy.click();
     await expect(quick.getByRole("status").filter({hasText:"Copied"})).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(copiedValue);
-    await quick.getByRole("button", {name:"Open full details →"}).click();
+    await quick.getByRole("button", {name:"Open full details", exact:true}).click();
   } else await first.click();
-  const details = page.getByRole("dialog", {name:/member details$/});
+  const details = page.getByRole("dialog", {name:/account details$/});
   await expect(details).toBeVisible();
   const name = await details.getByRole("heading").first().textContent();
   if (info.project.name === "desktop" && await records.getByRole("button", {name:/^Open .* details$/}).count() > 1) {
@@ -623,8 +582,11 @@ test("member event layout separates attendance history and upcoming registration
  await page.goto("/member/events");
  await expect(page.getByRole("heading",{name:"Your attendance",exact:true})).toBeVisible();
  await expect(page.getByText("No attended events are recorded for your membership yet.",{exact:false})).toBeVisible();
- const picker=page.locator('summary[aria-label="Choose event month"]');await picker.click();
- await expect(page.getByLabel("Event month",{exact:true})).toBeVisible();await page.keyboard.press("Escape");await expect(picker).toBeFocused();
+ const dates = page.getByRole("group", { name: "Filter events by date range", exact: true });
+ await dates.getByLabel("From date", { exact: true }).fill("2026-01-01");
+ await expect(page.getByRole("heading", { name: "Attendance in selected range", exact: true })).toBeVisible();
+ await dates.getByRole("button", { name: "Clear dates", exact: true }).click();
+ await expect(page.getByRole("heading", { name: "Attendance history", exact: true })).toBeVisible();
  await layoutFits(page);await page.screenshot({path:info.outputPath("member-events-refined.png"),fullPage:true});
  await page.setViewportSize({width:320,height:740});await layoutFits(page);
  await page.getByRole("button",{name:/^Upcoming registrations/}).click();
