@@ -167,6 +167,16 @@ export async function createMemberPreview(
     id = randomUUID();
   if (preserveExisting)
     for (const row of rows) {
+      // Preservation imports keep the supplied district. Hold incomplete new
+      // Indian addresses for review instead of guessing or creating records.
+      if (row.status === "created" && row.member) {
+        for (const [kind, address] of Object.entries(row.member.addresses)) {
+          if (address.country !== "IN" || !address.postalCode || address.district) continue;
+          row.fieldErrors[`addresses.${kind}.district`] = "Provide the district from the source record.";
+          row.status = "conflict";
+          row.reason = "A district is missing from a supplied Indian address.";
+        }
+      }
       if (row.match && Object.keys(row.proposedChanges ?? {}).length) {
         row.status = "conflict";
         row.reason =

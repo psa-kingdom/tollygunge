@@ -430,3 +430,47 @@ test(
     }
   },
 );
+
+test(
+  "returning attendees verify their email before saved registration details are returned",
+  { skip: !base || !process.env.TPA_DATABASE_NAME?.startsWith("tpa_onboarding_test_") },
+  async () => {
+    const db = new Pool(databaseOptions());
+    const email = randomUUID() + "@example.invalid";
+    const unknown = randomUUID() + "@example.invalid";
+    const details = { firstName: "Synthetic", lastName: "Attendee", address: "Synthetic address", mobile: "+919876543210" };
+    const request = async (input: Record<string, unknown>, status: number) => {
+      const response = await fetch(base + "/api/public/attendee", {
+        method: "POST",
+        headers: { origin: base!, "content-type": "application/json" },
+        body: JSON.stringify(input),
+      });
+      assert.equal(response.status, status);
+      return response.json();
+    };
+    try {
+      await db.query("INSERT INTO tpa.event_participants(email,details) VALUES($1,$2)", [email, details]);
+      await request({ email }, 400);
+      await request({ action: "account", email }, 403);
+      const issued = await request({ action: "request", email }, 200);
+      assert.deepEqual(issued, { sent: true });
+      assert.deepEqual(issued, await request({ action: "request", email: unknown }, 200));
+      const { rows: [job] } = await db.query(
+        "SELECT payload FROM tpa.onboarding_mail WHERE recipient=$1 AND dedupe LIKE 'attendee-code-%'", [email],
+      );
+      const code = openMail(job.payload).text.match(/\b\d{6}\b/)?.[0];
+      assert.ok(code);
+      await request({ action: "verify", email, code: code === "000000" ? "000001" : "000000" }, 400);
+      const verified = await request({ action: "verify", email, code }, 200);
+      assert.equal(verified.found, true);
+      assert.equal(verified.details.mobile, details.mobile);
+      assert.equal(verified.details.address, details.address);
+      await request({ action: "verify", email, code }, 400);
+    } finally {
+      await db.query("DELETE FROM tpa.onboarding_mail WHERE recipient=$1", [email]);
+      await db.query("DELETE FROM tpa.attendee_lookup_codes WHERE email=$1", [email]);
+      await db.query("DELETE FROM tpa.event_participants WHERE email=$1", [email]);
+      await db.end();
+    }
+  },
+);

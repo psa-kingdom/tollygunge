@@ -1,4 +1,5 @@
 "use client";
+import { EventAnnouncements } from "./event-announcements";
 import { useRouter } from "next/navigation";
 
 import {
@@ -801,7 +802,7 @@ function EventDetails({
             role="group"
             aria-label="Event details sections"
           >
-            {["Details", "Registrations", "Attendance"].map((t) => (
+            {(event ? ["Details", "Registrations", "Attendance", "Announcements"] : ["Details", "Registrations", "Attendance"]).map((t) => (
               <button
                 key={t}
                 aria-pressed={tab === t}
@@ -818,7 +819,9 @@ function EventDetails({
                 {error} <button onClick={() => void load()}>Retry</button>
               </p>
             )}
-            {tab === "Details" ? (
+            {tab === "Announcements" && event ? (
+              <EventAnnouncements key={event.id} eventId={event.id} version={event.version} status={event.status} />
+            ) : tab === "Details" ? (
               <>
                 {event?.has_banner && (
                   // eslint-disable-next-line @next/next/no-img-element
