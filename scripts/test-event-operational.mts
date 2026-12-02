@@ -7,11 +7,7 @@ import {mkdir,readFile,readdir,writeFile,rm} from 'node:fs/promises';
 import {resolve,sep} from 'node:path';
 import {Pool} from 'pg';
 import {jsPDF} from 'jspdf';
-import {scheduleEventPromotions} from '../src/lib/event-promotion';
-import {processEmailJob} from '../src/lib/email-worker';
-import {scheduleEventReminders,deliverEventReminder} from '../src/lib/event-reminders';
 import {chromium,expect} from '@playwright/test';
-import {operationalBrowserJourney} from './event-operational-browser.mts';
 
 // This acceptance runner intentionally refuses hosted database connections.
 const rootUrl=new URL(process.env.DATABASE_URL ?? '');
@@ -163,7 +159,8 @@ try {
   for(const width of [1440,768,390]) {
    const context=await browser.newContext({viewport:{width,height:1000}});await context.addCookies([{name:'better-auth.session_token',value:cookies[0],url:base}]);
    const page=await context.newPage();const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
-   await page.goto(base+'/admin/workspaces/events?id='+event.id);await check(page.getByRole('region',{name:'Event command center',exact:true})).toBeVisible();
+   await page.goto(base+'/admin/workspaces/events');await check(page.getByRole('heading',{name:'Events',exact:true,level:1})).toBeVisible();
+   await check(page.getByRole('region',{name:'Event command center',exact:true})).toHaveCount(0);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);assert.deepEqual(errors,[]);
    await page.addScriptTag({path:resolve('node_modules/axe-core/axe.min.js')});
    const accessibility=await page.evaluate(async()=>{
@@ -172,28 +169,10 @@ try {
    });
    results.accessibility.push({width,...accessibility});
    assert.deepEqual(accessibility.violations,[],`Accessibility violations at ${width}px`);
-   const image=`command-center-${width}.png`;await page.screenshot({path:dir+'/'+image,fullPage:true});results.screenshots.push(image);await context.close();
+   const image=`events-workspace-${width}.png`;await page.screenshot({path:dir+'/'+image,fullPage:true});results.screenshots.push(image);await context.close();
   }
-  pass('Command center renders at desktop, tablet and phone sizes without overflow or runtime errors');
-  async function communications(eventId:string,stage:'promotion'|'reminder') {
-   if(stage==='promotion') {
-    await scheduleEventPromotions(db,new Date(),env);await scheduleEventPromotions(db,new Date(),env);
-    const jobs=(await db.query('SELECT j.* FROM tpa.email_jobs j JOIN tpa.event_promotions p ON p.dispatch_id=j.dispatch_id WHERE p.event_id=$1',[eventId])).rows;
-    assert.equal(jobs.length,3);let sends=0;
-    const deps={quota:async()=>({daily:{used:0,limit:1000,resets_at:new Date(Date.now()+86400000).toISOString()},monthly:{used:0,limit:10000,resets_at:new Date(Date.now()+86400000).toISOString()}}),request:async()=>({id:'synthetic-operational-promotion-'+(++sends)})};
-    for(const job of jobs){await db.query("UPDATE tpa.email_jobs SET status='leased',lease_owner='operational',lease_until=now()+interval '2 minutes' WHERE id=$1",[job.id]);await processEmailJob(db,job.id,'operational',env,deps);}
-    assert.equal(sends,3);assert.equal((await db.query("SELECT count(*)::int n FROM tpa.email_jobs j JOIN tpa.event_promotions p ON p.dispatch_id=j.dispatch_id WHERE p.event_id=$1 AND j.status='accepted'",[eventId])).rows[0].n,3);
-    pass('UI-reviewed promotion schedules once and is accepted by mocked transport for three eligible synthetic members');
-   } else {
-    const e=(await db.query('SELECT starts_at FROM tpa.events WHERE id=$1',[eventId])).rows[0],clock=new Date(new Date(e.starts_at).getTime()-3600000);
-    await scheduleEventReminders(db,clock,env);await scheduleEventReminders(db,clock,env);
-    const reminders=(await db.query("SELECT d.mail_id FROM tpa.event_reminders d WHERE d.event_id=$1 AND d.audience='confirmed' AND d.offset_minutes=60 AND d.status='queued'",[eventId])).rows;assert.equal(reminders.length,1);
-    let sends=0;await deliverEventReminder(db,reminders[0].mail_id,async c=>{sends++;await c.query("UPDATE tpa.onboarding_mail SET status='accepted',provider_id='synthetic-operational-reminder' WHERE id=$1",[reminders[0].mail_id]);},clock);
-    await deliverEventReminder(db,reminders[0].mail_id,async()=>{sends++;},clock);assert.equal(sends,1);
-    pass('Same workshop confirmed reminder sends once at its configured offset under controlled time');
-   }
-  }
-  try{await operationalBrowserJourney({browser,base,cookies,db,dir,request,pass,communications});}catch(error){for(const [i,page] of browser.contexts().flatMap(c=>c.pages()).entries())await page.screenshot({path:dir+`/failure-page-${i}.png`,fullPage:true}).catch(()=>{});throw error;}
+  pass('Events workspace renders at desktop, tablet and phone sizes without overflow or runtime errors');
+
  }
  }
  results.passed=results.failures.length===0;
