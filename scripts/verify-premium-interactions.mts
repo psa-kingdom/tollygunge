@@ -70,7 +70,7 @@ try {
         // The approved Paper v3 homepage replaced the legacy atlas presentation.
         // Validate its actual navigation and keyboard controls without restoring old UI.
         const navigation = page.locator("footer").getByRole("navigation", { name: "Footer", exact: true });
-        await expect(navigation.getByRole("link")).toHaveCount(11);
+        await expect(navigation.getByRole("link")).toHaveCount(12);
         const first = navigation.getByRole("link").first();
         await first.focus(); await expect(first).toBeFocused();
         await page.keyboard.press("Tab"); await expect(navigation.getByRole("link").nth(1)).toBeFocused();
