@@ -262,18 +262,19 @@ try {
     async function screenshot(p:typeof staff,name:string){await p.screenshot({path:`${dir}/${label}-${name}.png`,fullPage:true});evidence.screenshots.push(`${label}-${name}.png`);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`${label} ${name} overflows`);}
     if(label==="desktop") {
       await publicPage.goto(base+"/events/"+browserEvent.id);
-      await publicPage.getByRole("link",{name:"Sign in to register",exact:false}).click();await check(publicPage).toHaveURL(new RegExp("/login\\?returnTo="));
-      assert.equal(new URL(publicPage.url()).searchParams.get("returnTo"),`/member/events?eventId=${browserEvent.id}`);
-      await check(publicPage.getByRole("link",{name:"Create an account",exact:true})).toHaveAttribute("href","/signup?returnTo="+encodeURIComponent(`/member/events?eventId=${browserEvent.id}`));
+      await check(publicPage.getByRole("heading",{name:"Event Registration",exact:true})).toBeVisible();
+      await check(publicPage.getByRole("textbox",{name:/Email Address/i})).toBeVisible();
+      await publicPage.goto(base+"/login?returnTo="+encodeURIComponent(`/member/events?eventId=${browserEvent.id}`));
       await publicPage.getByLabel("Email",{exact:true}).fill("event5@example.invalid");await publicPage.getByLabel("Password",{exact:true}).fill(syntheticPassword);
       await publicPage.getByRole("button",{name:"Sign in",exact:true}).click();await check(publicPage).toHaveURL(base+"/member/events?eventId="+browserEvent.id);
       await check(publicPage.locator("article").first()).toContainText(browserEvent.title);
       const signupContext=await browser.newContext({viewport});const signup=await signupContext.newPage();
       await signup.goto(base+"/signup?returnTo="+encodeURIComponent(`/member/events?eventId=${browserEvent.id}`));
       await signup.getByLabel("Full name").fill("Synthetic event signup");await signup.getByLabel("Email",{exact:true}).fill("event-signup@example.invalid");await signup.getByLabel("Password",{exact:true}).fill(syntheticPassword);
+      await signup.getByLabel("Membership plan").selectOption("Life");
       await signup.getByRole("button",{name:"Create account",exact:true}).click();await check(signup).toHaveURL(base+"/member/events?eventId="+browserEvent.id);
       await check(signup.locator("article").first()).toContainText(browserEvent.title);await signupContext.close();
-      pass("Anonymous event link and real password sign-in and signup preserve the selected event");
+      pass("Public event registration is available without sign-in; explicit password sign-in and signup preserve the selected event");
     }
     await staff.goto(base+"/admin/workspaces/events?id="+browserEvent.id);await check(staff.getByLabel("Title",{exact:true})).toHaveValue(browserEvent.title);
     await check(staff.getByText("Pre-event reminders",{exact:true})).toBeVisible();

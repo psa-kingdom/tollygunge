@@ -25,6 +25,7 @@ test.beforeAll(async () => {
     },
     bundle: true,
     write: false,
+    loader: { ".css": "empty", ".module.css": "empty" },
     platform: "browser",
     jsx: "automatic",
     define: { "process.env.NODE_ENV": '"production"' },
