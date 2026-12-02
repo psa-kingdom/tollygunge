@@ -5,14 +5,11 @@ import { spawn } from "node:child_process";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { Pool } from "pg";
 import { chromium, expect } from "@playwright/test";
-import { PNG } from "pngjs";
-import jsQR from "jsqr";
 import { databaseOptions } from "../src/lib/database-options";
 import { scheduleEventReminders, deliverEventReminder } from "../src/lib/event-reminders";
 import { runOnboardingTick } from "../src/lib/onboarding-delivery";
 import { openMail } from "../src/lib/onboarding-mail";
 import { hashPassword } from "better-auth/crypto";
-import { eventLink, istInput } from "../src/domain/event-flow";
 import { Webhook } from "svix";
 import { EmailProviderError } from "../src/lib/email-provider";
 import {verifyPaymentTable} from '../tests/helpers/payment-table-acceptance';
@@ -285,31 +282,27 @@ try {
       await check(signup.locator("article").first()).toContainText(browserEvent.title);await signupContext.close();
       pass("Public event registration is available without sign-in; explicit password sign-in and signup preserve the selected event");
     }
-    await staff.goto(base+"/admin/workspaces/events?id="+browserEvent.id);await check(staff.getByLabel("Title",{exact:true})).toHaveValue(browserEvent.title);
-    await check(staff.getByText("Pre-event reminders",{exact:true})).toBeVisible();
+    await staff.goto(base+"/admin/workspaces/events");
+    await staff.getByRole("button",{name:"View "+browserEvent.title,exact:true}).click();
+    const details=staff.getByRole("dialog");
+    await check(details.getByRole("heading",{name:browserEvent.title,exact:true})).toBeVisible();
+    await check(details.getByRole("button",{name:/^Registrations/})).toBeVisible();
+    await check(details.getByRole("button",{name:/^Attendance/})).toBeVisible();
     if(label==="desktop") {
-      await staff.getByRole("button",{name:"New event",exact:true}).click();
-      await staff.getByLabel("Title",{exact:true}).fill("Created through event editor");
-      await staff.getByLabel("Venue / joining instructions").fill("Synthetic browser hall");
-      await staff.getByLabel("Starts (IST)").fill(istInput(new Date(Date.now()+5*86400000).toISOString()));
-      await staff.getByLabel("Ends (IST)").fill(istInput(new Date(Date.now()+5*86400000+3600000).toISOString()));
-      await staff.getByRole("button",{name:"Add speaker",exact:true}).click();await staff.getByLabel("Name",{exact:true}).fill("Dr. Browser Speaker");
-      await staff.getByRole("button",{name:"Save draft",exact:true}).click();await check(staff.getByRole("status")).toContainText("Event draft saved");
-      await staff.getByRole("button",{name:"Publish saved event",exact:true}).click();await check(staff.getByRole("status")).toContainText("Published");
-      const created=(await request("/api/staff/events")).find((e:{title:string})=>e.title==="Created through event editor");assert.equal(created.status,"published");assert.equal(created.speakers.length,1);
-      await staff.goto(base+"/admin/workspaces/events?id="+browserEvent.id);await check(staff.getByLabel("Title",{exact:true})).toHaveValue(browserEvent.title);
-      await staff.getByRole("button",{name:"Move speaker 6 up",exact:true}).click();
-      await check(staff.getByLabel("Name",{exact:true}).nth(4)).toHaveValue("Dr. Speaker 6");
-      await staff.getByRole("button",{name:"Move speaker 5 down",exact:true}).click();
-      await staff.getByLabel("Reminder 1 (minutes)").fill("2880");
-      await staff.getByRole("button",{name:"Save changes & notify registrants"}).click();
-      await check(staff.getByRole("status")).toContainText("Event changes saved");
+      await details.getByRole("button",{name:"Edit event",exact:true}).click();
+      await check(details.locator('input[name="title"]')).toHaveValue(browserEvent.title);
+      await details.getByLabel("Venue or meeting link").fill("Synthetic updated workshop venue");
+      const saved=staff.waitForResponse(response=>new URL(response.url()).pathname==="/api/staff/events"&&response.request().method()==="POST");
+      await details.getByRole("button",{name:"Save changes",exact:true}).click();
+      assert.equal((await saved).status(),200);
       browserEvent=(await request("/api/staff/events?id="+browserEvent.id))[0];
-      assert.equal(browserEvent.reminders.offsets[0],2880);
-      await staff.getByLabel("Title",{exact:true}).focus();await staff.keyboard.press("Tab");await check(staff.getByRole("group",{name:"Event details",exact:true}).getByLabel("Description")).toBeFocused();
+      assert.equal(browserEvent.location,"Synthetic updated workshop venue");
     }
-    await screenshot(staff,"event-editor");
-    await publicPage.goto(base+"/events/"+browserEvent.id);await check(publicPage.getByRole("heading",{name:"Speakers",exact:true})).toBeVisible();await screenshot(publicPage,"public-event");
+    await screenshot(staff,"event-details");
+    await publicPage.goto(base+"/events/"+browserEvent.id);
+    await check(publicPage.getByText("Eminent Speakers",{exact:true})).toBeVisible();
+    await check(publicPage.getByText("Dr. Speaker 6",{exact:false}).first()).toBeVisible();
+    await screenshot(publicPage,"public-event");
     await member.goto(base+"/member/events?eventId="+browserEvent.id);
     const card=member.locator("article").filter({has:member.getByRole("heading",{name:browserEvent.title,exact:true})});
     if(label==="desktop") {await card.getByRole("button",{name:"Reserve place"}).click();await check(card.getByText(/^Receipt pending/)).toBeVisible();}
@@ -326,28 +319,16 @@ try {
   await check(payPage.getByRole("row").filter({hasText:"Event member 5"})).toContainText("750.00");
   assert.equal((await row(browserReg.id)).payment_status,"paid");await payContext.close();
   const statusMail=(await db.query("SELECT * FROM tpa.onboarding_mail WHERE registration_id=$1 AND kind='event_status' ORDER BY created_at",[browserReg.id])).rows;
-  assert.equal(statusMail.length,2);assert.ok(openMail(statusMail[0].payload,env.BETTER_AUTH_SECRET).text.includes("not a payment confirmation"));assert.ok(openMail(statusMail[1].payload,env.BETTER_AUTH_SECRET).text.includes("registration is confirmed"));
+  assert.equal(statusMail.length,2);assert.ok(openMail(statusMail[0].payload,env.BETTER_AUTH_SECRET).text.includes("not a payment confirmation"));assert.ok(openMail(statusMail[1].payload,env.BETTER_AUTH_SECRET).text.includes("seat is confirmed"));
   for(let tick=0;tick<12;tick++) {const count=(await db.query("SELECT count(*)::int n FROM tpa.onboarding_mail WHERE registration_id=$1 AND status='queued'",[browserReg.id])).rows[0].n;if(!count)break;await runOnboardingTick(db,env);}
   const sentStatus=(await db.query("SELECT status,provider_id FROM tpa.onboarding_mail WHERE registration_id=$1 AND kind='event_status'",[browserReg.id])).rows;
   assert.ok(sentStatus.every(m=>m.status==="accepted" && m.provider_id.startsWith("sink-")));
   pass("Approved receipt visible in event collections and reservation/confirmation delivery through the isolated mail sink");
-  const flyerContext=await browser.newContext({viewport:{width:1440,height:1000},acceptDownloads:true});await flyerContext.addCookies([{name:"better-auth.session_token",value:cookies[0],url:base}]);const flyer=await flyerContext.newPage();
-  for(const count of [1,2,3,6]) {
-    const current=(await request("/api/staff/flyers?id="+browserEvent.id))[0];
-    const chosen=speakers.slice(0,count);if(count===6)chosen[5]={name:("Dr. "+"Longspeakername".repeat(4)).slice(0,60),credentials:"A".repeat(120)};
-    await request("/api/staff/flyers",{eventId:browserEvent.id,version:current.template_version,speakers:chosen});
-    await flyer.goto(base+"/admin/workspaces/flyers?id="+browserEvent.id);await check(flyer.getByRole("button",{name:"Generate preview"})).toBeEnabled();await flyer.getByRole("button",{name:"Generate preview"}).click();await check(flyer.getByRole("status")).toContainText("Preview generated");
-    const image=await flyer.locator("img.flyer-preview").getAttribute("src");assert.ok(image?.startsWith("data:image/png;base64,"));
-    const bytes=Buffer.from(image!.split(",")[1],"base64"),png=PNG.sync.read(bytes);assert.equal(png.width,1080);assert.equal(png.height,1350);
-    assert.equal(jsQR(new Uint8ClampedArray(png.data),png.width,png.height)?.data,eventLink(base,browserEvent));
-    const pngName=`flyer-${count}-speakers.png`;await writeFile(dir+"/"+pngName,bytes);evidence.exports.push(pngName);
-    const download=flyer.waitForEvent("download");await flyer.getByRole("button",{name:"Download PDF"}).click();const pdf=await download;const pdfName=`flyer-${count}-speakers.pdf`;await pdf.saveAs(dir+"/"+pdfName);assert.ok((await readFile(dir+"/"+pdfName)).subarray(0,5).toString()==="%PDF-");evidence.exports.push(pdfName);
-  }
-  for(const width of [768,390]) {await flyer.setViewportSize({width,height:900});await flyer.screenshot({path:`${dir}/flyer-builder-${width}.png`,fullPage:true});evidence.screenshots.push(`flyer-builder-${width}.png`);assert.ok(await flyer.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));}
-  const privateFlyer=(await request("/api/staff/flyers?id="+privateEvent.id))[0];assert.equal(eventLink(base,privateFlyer),`${base}/member/events?eventId=${privateEvent.id}`);
-  await flyer.goto(base+"/admin/workspaces/flyers?id="+privateEvent.id);await flyer.getByRole("button",{name:"Generate preview"}).click();await check(flyer.getByRole("status")).toContainText("Preview generated");
-  const privateImage=await flyer.locator("img.flyer-preview").getAttribute("src"),privatePng=PNG.sync.read(Buffer.from(privateImage!.split(",")[1],"base64"));assert.equal(jsQR(new Uint8ClampedArray(privatePng.data),privatePng.width,privatePng.height)?.data,eventLink(base,privateFlyer));await flyerContext.close();
-  pass("One/two/three/six-speaker PNG and PDF exports, long supported text, responsive flyer UI and public/member-only QR destinations");
+  const retiredFlyer = await fetch(base+"/admin/workspaces/flyers?id="+browserEvent.id,{
+    headers:{cookie:"better-auth.session_token="+cookies[0]},redirect:"manual",
+  });
+  assert.equal(retiredFlyer.status,404);
+  pass("Legacy staff flyer editor remains retired");
   await db.query("UPDATE tpa.events SET starts_at=now()-interval '1 minute',registration_ends_at=NULL WHERE id=$1",[browserEvent.id]);
   await request("/api/staff/attendance",{registrationId:browserReg.id});assert.equal((await request("/api/staff/attendance",{registrationId:browserReg.id})).duplicate,true);
   for(const width of [1440,768,390]){const context=await browser.newContext({viewport:{width,height:900}});await context.addCookies([{name:"better-auth.session_token",value:cookies[4],url:base}]);const p=await context.newPage();await p.goto(base+"/member/events?eventId="+browserEvent.id);const card=p.locator("article").filter({has:p.getByRole("heading",{name:browserEvent.title,exact:true})});await check(card).toContainText("Registration confirmed");await check(card).toContainText("Attendance recorded");await p.screenshot({path:`${dir}/confirmed-attendance-${width}.png`,fullPage:true});evidence.screenshots.push(`confirmed-attendance-${width}.png`);await context.close();}
