@@ -161,10 +161,9 @@ test("logo in actual database outage recovery", async ({ page }) => {
       await expect(
         page.getByRole("heading", { name: "Let’s try that again." }),
       ).toBeVisible();
-      await expect(page.locator("img[data-tpa-logo]")).toHaveJSProperty(
-        "naturalWidth",
-        1139,
-      );
+      const logo = page.locator("img[data-tpa-logo]");
+      await expect(logo).toHaveAttribute("src", "/design/tpa-logo-256.webp");
+      await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth + 1,

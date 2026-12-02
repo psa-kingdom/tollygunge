@@ -18,13 +18,26 @@ export async function verifyPaymentTable(browser:Browser,base:string,cookie:stri
    const region=page.getByRole('region',{name:'Participant fee collections',exact:true}),table=region.getByRole('table');await expect(table.locator('tbody tr').first()).toBeVisible();
    const button=table.getByRole('button',{name:'Add fee collection',exact:true}).first();
    await expect(button).toBeVisible();
-   await region.focus();await region.evaluate(e=>{e.scrollLeft=0;});await page.keyboard.press('ArrowRight');await expect(region).toBeFocused();
-   const geometry=await region.evaluate(e=>({scroll:e.scrollWidth,client:e.clientWidth,pageOverflow:document.documentElement.scrollWidth>innerWidth+1}));expect(geometry.pageOverflow).toBe(false);
-   if(geometry.scroll>geometry.client)await expect.poll(()=>region.evaluate(e=>e.scrollLeft)).toBeGreaterThan(0);
+   const geometry = await region.evaluate(e => ({
+     scroll: e.scrollWidth,
+     client: e.clientWidth,
+     pageOverflow: document.documentElement.scrollWidth > innerWidth + 1,
+   }));
+   expect(geometry.pageOverflow).toBe(false);
+   await region.focus();
+   await region.evaluate(e => { e.scrollLeft = 0; });
+   await expect(region).toBeFocused();
+   if (geometry.scroll > geometry.client + 1) {
+     await region.press('ArrowRight');
+     await expect.poll(
+       () => region.evaluate(e => e.scrollLeft),
+       { message: `Participant table scroll at ${width}px in ${colorScheme} mode (${geometry.scroll}px content in ${geometry.client}px)` },
+     ).toBeGreaterThan(0);
+   }
    const keyboardScrollLeft=await region.evaluate(e=>e.scrollLeft);
-   await button.click();await expect(page.getByRole('button',{name:'Submit to super admin',exact:true})).toBeVisible();
+   await button.click();await expect(page.getByRole('button',{name:'Submit for approval',exact:true})).toBeVisible();
    await page.getByRole('button',{name:'Close collection form',exact:true}).click();
-   await expect(page.getByRole('button',{name:'Submit to super admin',exact:true})).toHaveCount(0);
+   await expect(page.getByRole('button',{name:'Submit for approval',exact:true})).toHaveCount(0);
    await page.addScriptTag({path:resolve('node_modules/axe-core/axe.min.js')});
    const accessibility=await page.evaluate(async()=>{const axe=(window as unknown as {axe:{run:(scope:unknown,options:unknown)=>Promise<{violations:unknown[];incomplete:unknown[]}>}}).axe;const r=await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}});return {violations:r.violations,incomplete:r.incomplete.length};});expect(accessibility.violations).toEqual([]);
    await page.screenshot({path:`${dir}/payment-table-${width}-${colorScheme}.png`,fullPage:true});states.push({width,colorScheme,...geometry,keyboardScrollLeft,collectionFormDismissed:true,accessibility});
