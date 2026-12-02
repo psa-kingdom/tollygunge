@@ -29,16 +29,26 @@ test('10, 50 and 250 members commit durable chunks and repeated jobs/files never
   const cells=data(size);if(size===10){cells[0]=extendedMemberHeaders;for(const r of cells.slice(1))r.push('','');Object.assign(cells[1],{8:'12 Road',9:'India',10:'West Bengal',11:'User Entered City',12:'700001',13:'User Entered District',14:'Kolkata GPO'});Object.assign(cells[2],{8:'13 Road',9:'India',10:'West Bengal',12:'700002'});}
   const batch=await preview(cells),job=await enqueue(batch);assert.equal((await enqueue(batch)).id,job.id);
   await assert.rejects(transaction(c=>memberBatchAction(c,actor,{action:'commit',id:batch.id,version:1})),/durable import job/);
-  const outcome=await finish(job.id);assert.equal(outcome.totals.created,size);assert.equal(outcome.processed,size);
-  const again=await enqueue(await preview(cells)),repeated=await finish(again.id);assert.equal(repeated.totals.skipped,size);assert.equal(repeated.totals.created,0);
+  const expectedCreated = size === 10 ? size - 1 : size;
+  const outcome = await finish(job.id);
+  assert.equal(outcome.totals.created, expectedCreated);
+  assert.equal(outcome.processed, size);
+  const again = await enqueue(await preview(cells)), repeated = await finish(again.id);
+  assert.equal(repeated.totals.skipped, expectedCreated);
+  assert.equal(repeated.totals.created, 0);
+  if (size === 10) {
+   assert.equal(outcome.totals.conflict, 1);
+   assert.equal(repeated.totals.conflict, 1);
+   const held = batch.rows.find(row => row.sourceRow === 3);
+   assert.equal(held?.fieldErrors["addresses.correspondence.district"], "Provide the district from the source record.");
+  }
   const numbers=cells.slice(1).map(r=>r[3]);const audit=(await pool.query('SELECT m.membership_number,p.contact_email,p.mobile_normalized,p.accepted,p.user_id,m.person_id FROM tpa.memberships m JOIN tpa.people p ON p.id=m.person_id WHERE m.membership_number=ANY($1::text[]) ORDER BY m.membership_number',[numbers])).rows;
-  assert.equal(audit.length,size);assert.equal(new Set(audit.map(r=>r.membership_number)).size,size);assert.equal(new Set(audit.map(r=>r.contact_email)).size,size);
-  for(const index of [0,Math.floor(size/2),size-1]){assert.ok(audit[index].person_id);assert.equal(audit[index].user_id,null);assert.equal(audit[index].mobile_normalized,'+919876543210');}
+  assert.equal(audit.length,expectedCreated);assert.equal(new Set(audit.map(r=>r.membership_number)).size,expectedCreated);assert.equal(new Set(audit.map(r=>r.contact_email)).size,expectedCreated);
+  for(const index of [0,Math.floor(expectedCreated/2),expectedCreated-1]){assert.ok(audit[index].person_id);assert.equal(audit[index].user_id,null);assert.equal(audit[index].mobile_normalized,'+919876543210');}
   if(size===10) {
    assert.equal(audit[0].accepted.addresses.correspondence.city,'User Entered City');
    assert.equal(audit[0].accepted.addresses.correspondence.district,'User Entered District');
-   assert.equal(audit[1].accepted.addresses.correspondence.city,'');
-   assert.equal(audit[1].accepted.addresses.correspondence.district,'');
+   assert.ok(!audit.some(row => row.membership_number === cells[2][3]));
   }
   console.log(JSON.stringify({size,created:outcome.totals.created,repeatedSkipped:repeated.totals.skipped}));
  }

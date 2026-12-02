@@ -293,12 +293,12 @@ test(`invitation activation offers explicit sign-in when another staff account i
     expect((await context.request.post(origin + "/api/staff/invitation-templates", {
       headers: { origin }, data: { action: "approve", id: template.latest_id, revision: template.revision },
     })).ok()).toBeTruthy();
-    const invitedUser = (await db.query('SELECT id FROM public."user" WHERE email=$1', [email])).rows[0].id;
-    const personId = randomUUID();
-    // Account-only import intentionally does not invent a member relationship.
-    // Seed that separately in this disposable activation fixture.
-    await db.query("INSERT INTO tpa.people(id,user_id,accepted,draft,contact_email) VALUES($1,$2,'{\"name\":\"Invited browser member\"}','{\"name\":\"Invited browser member\"}',$3)", [personId, invitedUser, email]);
-    await db.query("INSERT INTO tpa.memberships(id,person_id,membership_number,source) VALUES($1,$2,$3,'staff')", [randomUUID(), personId, randomUUID()]);
+    const { rows: people } = await db.query(
+      'SELECT p.id FROM tpa.people p JOIN public."user" u ON u.id=p.user_id WHERE u.email=$1',
+      [email],
+    );
+    expect(people).toHaveLength(1);
+    const personId = people[0].id;
     const reviewed = await context.request.post(origin + "/api/staff/invitation-releases", {
       headers: { origin }, data: { action: "review", personIds: [personId] },
     });
@@ -417,6 +417,10 @@ test(
       // The dashboard link pins its requested step. Test saved-step restoration
       // through the normal resume URL, without that explicit step override.
       await page.goto("/member/application");
+      await page.getByRole("button", {
+        name: "Membership & professional details",
+        exact: true,
+      }).click();
       await page.getByLabel("Qualification *").fill("Test qualification");
       await expect(page.getByRole("status").last()).toHaveText("Saved");
       await page.reload();
@@ -466,23 +470,23 @@ test(
         .getByRole("button", { name: "Membership & professional details", exact: true })
         .click();
       await expect(page.getByLabel("Proposer name (optional)")).toHaveCount(0);
-      await page.getByLabel("Passport photograph *").setInputFiles({
+      await page.getByRole("button", {
+        name: "Personal details, contact & preferences",
+        exact: true,
+      }).click();
+      await page.getByLabel(/Recent photograph/).setInputFiles({
         name: "test.png",
         mimeType: "image/png",
         buffer: Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
       });
-      await expect(page.getByRole("status").last()).toContainText(
-        "being configured",
-      );
+      await expect(page.getByText("Private uploads are being configured.", { exact: true })).toBeVisible();
       await page
         .getByRole("button", { name: "Review & declaration", exact: true })
         .click();
-      await page.getByLabel("Typed applicant signature *").fill("Browser test");
-      await expect(page.getByRole("status").last()).toHaveText("Saved");
-      await page.reload();
-      await expect(page.getByLabel("Typed applicant signature *")).toHaveValue(
-        "Browser test",
-      );
+      await expect(page.getByRole("region", {
+        name: "Applicant signature",
+        exact: true,
+      }).getByLabel(/Upload signature or signed form/)).toBeVisible();
       await expect(
         page.getByRole("button", {
           name: "Submit for profile verification",
@@ -490,7 +494,7 @@ test(
         }),
       ).toBeDisabled();
       await page.screenshot({
-        path: info.outputPath("five-step-review.png"),
+        path: info.outputPath("application-review.png"),
         fullPage: true,
       });
       await expect(page.locator("body")).toBeVisible();
@@ -528,7 +532,8 @@ test(
         )
         .toBeTruthy();
       await page.goto("/member/application");
-      await expect(page.getByText("Email: Verified",{exact:true})).toBeVisible();
+      const verified = await (await page.request.get("/api/member/verification")).json();
+      expect(verified.emailVerified).toBe(true);
       const header = await page.locator(".portal-topbar").boundingBox(),
         main = await page.locator("main").boundingBox();
       expect(header!.y + header!.height).toBeLessThanOrEqual(main!.y + 1);
@@ -717,11 +722,13 @@ test("member landing keeps verification review and editing in the application",a
   {label:"Verified",verified:true,updateRequested:false,reviews:[]},
   {label:"Verified · Update requested",verified:true,updateRequested:true,reviews:[]},
  ]){
-  await page.route("**/api/member/verification",route=>route.fulfill({json:{...baseline,...state}}));
+  await page.route("**/api/member/verification",route=>route.fulfill({json:{...baseline,...state,membershipStatus:state.verified?"active":"inactive"}}));
   await page.goto("/member");await expect(page).toHaveURL(/\/member\/events$/);
   await expect(page.getByRole("navigation",{name:"Application steps"})).toHaveCount(0);
   await page.goto("/member/application");
-  await expect(page.getByRole("region",{name:"Profile verification status"})).toContainText(state.label);
+  await expect(page.getByRole("navigation", { name: "Application steps" })).toBeVisible();
+  await expect(page.getByText(state.verified ? "Active" : "Not active", { exact: true })).toBeVisible();
+  if (state.reviews[0]) await expect(page.getByText("Latest review: " + state.reviews[0].status, { exact: false })).toBeVisible();
   if(state.reviews[0]?.reason)await expect(page.getByText(state.reviews[0].reason,{exact:false})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
   await page.screenshot({path:info.outputPath(`verification-${state.label.split(' ')[0]}.png`),fullPage:true});

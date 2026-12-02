@@ -142,23 +142,20 @@ const choices = {
   exactLocation: false,
 };
 
-test("profile uses full-size private preview, protects privacy, saves and retries", async ({
+test("account profile saves private changes and retries failed saves", async ({
   page,
   context,
 }, info) => {
   await member(context);
   await page.goto("/account/profile");
   await expect(
-    page.getByRole("heading", { name: "Professional identity", exact: true }),
+    page.getByRole("heading", { name: "Your profile", exact: true }),
   ).toBeVisible();
   await page
-    .getByLabel("Professional title", { exact: false })
-    .fill("Chartered Accountant");
-  await page
-    .getByLabel("Designation / job title", { exact: false })
+    .getByLabel("Designation", { exact: true })
     .fill("Partner");
   await page
-    .getByRole("button", { name: "Save private draft", exact: true })
+    .getByRole("button", { name: "Save changes", exact: true })
     .click();
   await expect(
     page.getByText("Draft saved privately. It is not verified.", {
@@ -167,27 +164,11 @@ test("profile uses full-size private preview, protects privacy, saves and retrie
   ).toBeVisible();
   await page.reload();
   await expect(
-    page.getByLabel("Professional title", { exact: false }),
-  ).toHaveValue("Chartered Accountant");
-  if (page.viewportSize()!.width <= 1100)
-    await page.getByRole("tab", { name: "Preview", exact: true }).click();
-  const preview = page.getByRole("region", {
-    name: "Profile preview",
-    exact: true,
-  });
-  await expect(
-    preview.getByText("Chartered Accountant", { exact: false }),
-  ).toBeVisible();
-  await expect(preview).not.toContainText("@example.invalid");
-  await expect(preview.locator("iframe")).toHaveCount(0);
-  await preview
-    .getByRole("button", { name: "Published profile", exact: true })
-    .click();
-  await expect(
-    preview.getByText("No public profile yet", { exact: true }),
-  ).toBeVisible();
-  if (page.viewportSize()!.width <= 1100)
-    await page.getByRole("tab", { name: "Edit", exact: true }).click();
+    page.getByLabel("Designation", { exact: true }),
+  ).toHaveValue("Partner");
+  const profile = await (await context.request.get("/api/member/profile")).json();
+  expect(profile.person.draft.jobTitle).toBe("Partner");
+  expect(profile.person.published).toBeNull();
   await page.route("**/api/member/profile", async (route) => {
     if (route.request().method() === "POST") {
       await new Promise((r) => setTimeout(r, 200));
@@ -198,10 +179,10 @@ test("profile uses full-size private preview, protects privacy, saves and retrie
     } else await route.continue();
   });
   await page
-    .getByLabel("Professional title", { exact: false })
+    .getByLabel("Designation", { exact: true })
     .fill("Tax adviser");
   await page
-    .getByRole("button", { name: "Save private draft", exact: true })
+    .getByRole("button", { name: "Save changes", exact: true })
     .click();
   await expect(
     page.getByRole("button", { name: "Saving…", exact: true }),
@@ -223,7 +204,7 @@ test("profile uses full-size private preview, protects privacy, saves and retrie
   await page.screenshot({ path: info.outputPath("profile-save-error.png") });
   await page.unroute("**/api/member/profile");
   await page
-    .getByRole("button", { name: "Save private draft", exact: true })
+    .getByRole("button", { name: "Save changes", exact: true })
     .click();
   await expect(
     page.getByText("Draft saved privately. It is not verified.", {
@@ -507,11 +488,12 @@ test("completed professional application submits for review without publication"
   const id = await member(context),
     db = new Pool(databaseOptions());
   const photograph = randomUUID(),
-    certificate = randomUUID();
+    certificate = randomUUID(),
+    signatureDocument = randomUUID();
   try {
     await db.query(
-      "INSERT INTO tpa.private_documents(id,owner_user_id,kind,content_type,byte_size) VALUES($1,$2,'photograph','image/png',10),($3,$2,'certificate','application/pdf',10)",
-      [photograph, id, certificate],
+      "INSERT INTO tpa.private_documents(id,owner_user_id,kind,content_type,byte_size) VALUES($1,$2,'photograph','image/png',10),($3,$2,'certificate','application/pdf',10),($4,$2,'supporting','application/pdf',10)",
+      [photograph, id, certificate, signatureDocument],
     );
   } finally {
     await db.end();
@@ -521,14 +503,13 @@ test("completed professional application submits for review without publication"
     phone: "+919876543210",
     qualification: "CA",
     professionalStatus: "In Practice",
-    professionalBody: "None",
     organization: "Synthetic Firm",
     correspondenceAddress: "Residence",
     residenceAddress: "24 Synthetic Member Lane, Kolkata",
     photograph,
     certificate,
+    signatureDocument,
     declaration: "true",
-    signature: "Ananya Mukherjee",
   };
   expect(missingFields(initialFields, details, "Professional", true)).toEqual(
     [],
@@ -539,7 +520,7 @@ test("completed professional application submits for review without publication"
       plan: "Life",
       category: "Professional",
       details,
-      documentIds: [photograph, certificate],
+      documentIds: [photograph, certificate, signatureDocument],
       step: 4,
     },
     headers: { Origin: process.env.TPA_TEST_URL! },
@@ -607,18 +588,17 @@ test("responsive visual evidence includes light, dark, long fields and zoom", as
   await member(context);
   await page.goto("/account/profile");
   await page
-    .getByLabel("Professional title", { exact: false })
+    .getByLabel("Designation", { exact: true })
     .fill(
       "Chartered Accountant · International taxation and financial reporting",
     );
+  const profile = page.getByRole("region", { name: "Your profile", exact: true });
   for (const width of [1440, 1280, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 1000 });
     if (width >= 1280) {
       const main = (await page.locator("main").boundingBox())!;
-      const editor = (await page
-        .locator(".member-profile-editor")
-        .boundingBox())!;
-      expect(editor.width).toBeGreaterThan(main.width - 100);
+      const editor = (await profile.boundingBox())!;
+      expect(editor.width).toBeGreaterThan(800);
       expect(editor.x).toBeGreaterThanOrEqual(main.x);
       expect(editor.x + editor.width).toBeLessThanOrEqual(
         main.x + main.width + 1,
@@ -635,20 +615,11 @@ test("responsive visual evidence includes light, dark, long fields and zoom", as
         path: info.outputPath(`profile-${width}-${mode}.png`),
         fullPage: true,
       });
-      if (width <= 1100)
-        await page.getByRole("tab", { name: "Preview", exact: true }).click();
-      await page.evaluate(() => scrollTo(0, 0));
-      const previewContrast = await contrast(
-        page.locator(".member-profile-preview .person-profession"),
-        ".member-profile-preview",
+      const headingContrast = await contrast(
+        profile.getByRole("heading", { name: "Your profile", exact: true }),
+        'section[aria-labelledby="account-profile-heading"]',
       );
-      expect(previewContrast).toBeGreaterThanOrEqual(4.5);
-      await page.screenshot({
-        path: info.outputPath(`preview-${width}-${mode}.png`),
-        fullPage: true,
-      });
-      if (width <= 1100)
-        await page.getByRole("tab", { name: "Edit", exact: true }).click();
+      expect(headingContrast).toBeGreaterThanOrEqual(4.5);
       await page.evaluate(() => scrollTo(0, 500));
       await expect(page.locator(".portal-topbar")).toBeVisible();
       expect((await page.locator(".portal-topbar").boundingBox())!.y).toBe(0);
@@ -732,7 +703,7 @@ test("responsive visual evidence includes light, dark, long fields and zoom", as
   await noOverflow(page);
 });
 
-test("published preview retains its snapshot and keyboard preview tabs work", async ({
+test("saving private profile changes preserves the sanitized published snapshot", async ({
   page,
   context,
 }) => {
@@ -744,7 +715,7 @@ test("published preview retains its snapshot and keyboard preview tabs work", as
   try {
     const published = {
       ...original.person.draft,
-      profession: "Published professional identity",
+      jobTitle: "Published professional identity",
       phone: "+919876543210",
       links: [
         {
@@ -769,38 +740,15 @@ test("published preview retains its snapshot and keyboard preview tabs work", as
     await db.end();
   }
   await page.goto("/account/profile");
-  await page
-    .getByLabel("Professional title", { exact: false })
-    .fill("Unpublished draft identity");
-  if (page.viewportSize()!.width <= 1100) {
-    const edit = page.getByRole("tab", { name: "Edit", exact: true });
-    await edit.focus();
-    await page.keyboard.press("ArrowRight");
-    await expect(
-      page.getByRole("tab", { name: "Preview", exact: true }),
-    ).toBeFocused();
-  }
-  const preview = page.getByRole("region", {
-    name: "Profile preview",
-    exact: true,
-  });
-  await expect(preview).toContainText("Unpublished draft identity");
-  await preview
-    .getByRole("button", { name: "Published profile", exact: true })
-    .click();
-  await expect(preview).toContainText("Published professional identity");
-  await expect(preview).not.toContainText("Unpublished draft identity");
-  await expect(preview).not.toContainText("+919876543210");
-  await expect(
-    preview.getByRole("link", { name: "Ananya Mukherjee: Private portfolio" }),
-  ).toHaveCount(0);
-  await expect(
-    preview.getByRole("link", { name: "Ananya Mukherjee: Public portfolio" }),
-  ).toBeVisible();
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  expect(
-    (await page.locator(".portal-topbar").boundingBox())!.y,
-  ).toBeGreaterThanOrEqual(0);
+  const designation = page.getByLabel("Designation", { exact: true });
+  await designation.fill("Unpublished draft identity");
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await expect(page.getByText("Draft saved privately. It is not verified.", { exact: true })).toBeVisible();
+  const { person } = await (await context.request.get("/api/member/profile")).json();
+  expect(person.draft.jobTitle).toBe("Unpublished draft identity");
+  expect(person.published.jobTitle).toBe("Published professional identity");
+  expect(person.published.phone ?? "").toBe("");
+  expect(person.published.links.map((link: { label: string }) => link.label)).toEqual(["Public portfolio"]);
 });
 
 test("PIN is first and automatically resolves without losing manual address lines", async ({
