@@ -30,7 +30,7 @@ export async function invitationTemplateAction(c:PoolClient,actor:string,input:R
 }
 type Recipient={person_id:string;user_id:string;name:string;email:string;person_version:number;membership_version:number;hold_version:number|null;account_updated:string;held:boolean;reason:string|null};
 async function recipients(db:DB,ids:string[]):Promise<Recipient[]>{
- return (await db.query(`SELECT p.id AS person_id,p.user_id,p.accepted->>'name' AS name,p.contact_email AS email,p.version AS person_version,m.version AS membership_version,h.version AS hold_version,u."updatedAt"::text AS account_updated,(h.user_id IS NOT NULL AND h.released_at IS NULL) AS held,
+ return (await db.query(`SELECT p.id AS person_id,p.user_id,p.accepted->>'name' AS name,p.contact_email AS email,p.version AS person_version,coalesce(m.version,0) AS membership_version,h.version AS hold_version,u."updatedAt"::text AS account_updated,(h.user_id IS NOT NULL AND h.released_at IS NULL) AS held,
  CASE WHEN p.archived_at IS NOT NULL THEN 'Member record is archived.'
  WHEN p.user_id IS NULL THEN 'No linked account; create an account separately.'
  WHEN lower(btrim(u.email)) IS DISTINCT FROM lower(btrim(p.contact_email)) OR coalesce(p.contact_email,'')='' THEN 'Account and member email do not agree.'
@@ -38,7 +38,7 @@ async function recipients(db:DB,ids:string[]):Promise<Recipient[]>{
  WHEN EXISTS(SELECT 1 FROM tpa.onboarding_mail mail WHERE mail.user_id=p.user_id AND mail.kind='invitation' AND (mail.status IN ('queued','leased') OR mail.created_at>now()-interval '10 minutes' OR mail.reason='uncertain_send_expired')) THEN 'Invitation is queued, recently sent or requires delivery reconciliation.'
  WHEN (h.user_id IS NULL OR h.released_at IS NOT NULL) AND NOT EXISTS(SELECT 1 FROM tpa.onboarding_invitations i WHERE i.user_id=p.user_id) THEN 'No held or previously issued invitation.'
  ELSE NULL END AS reason
- FROM tpa.people p JOIN tpa.memberships m ON m.person_id=p.id LEFT JOIN public."user" u ON u.id=p.user_id LEFT JOIN tpa.account_invitation_holds h ON h.user_id=p.user_id WHERE p.id=ANY($1::uuid[]) ORDER BY p.id`,[ids])).rows;
+ FROM tpa.people p LEFT JOIN tpa.memberships m ON m.person_id=p.id LEFT JOIN public."user" u ON u.id=p.user_id LEFT JOIN tpa.account_invitation_holds h ON h.user_id=p.user_id WHERE p.id=ANY($1::uuid[]) ORDER BY p.id`,[ids])).rows;
 }
 export async function createInvitationReview(c:PoolClient,actor:string,input:Record<string,unknown>){
  if(!Array.isArray(input.personIds) || input.personIds.length<1 || input.personIds.length>1000 || input.personIds.some(id=>typeof id!=='string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id)))throw new OperationError('Select 1–1,000 member records.');
