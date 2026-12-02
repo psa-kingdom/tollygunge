@@ -10,7 +10,7 @@ export async function verifyRoles(env){
    assert.equal((await p.query("SELECT count(*)::int n FROM pg_class WHERE relnamespace IN ('public'::regnamespace,'tpa'::regnamespace) AND relowner=(SELECT oid FROM pg_roles WHERE rolname=current_user)")).rows[0].n,0);
    const sequences=(await p.query("SELECT n.nspname schema,c.relname name FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('public','tpa') AND c.relkind='S'")).rows;
    for(const seq of sequences)for(const verb of ['USAGE','SELECT','UPDATE']){const name=seq.schema+'.'+seq.name;assert.equal((await p.query('SELECT has_sequence_privilege(current_user,$1,$2) allowed',[qo(name),verb])).rows[0].allowed,verb==='USAGE'&&sequencePermissions[kind].includes(name));}
-   const tables=(await p.query("SELECT n.nspname schema,c.relname name FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('public','tpa') AND c.relkind IN ('r','p')")).rows;
+   const tables=(await p.query("SELECT n.nspname schema,c.relname name FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('public','tpa') AND c.relkind IN ('r','p','v')")).rows;
    let checked=0;for(const t of tables)for(const verb of ['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']){
     const name=t.schema+'.'+t.name,expected=tablePermissions[kind][name]?.includes(verb)||false;
     const actual=(await p.query('SELECT has_table_privilege(current_user,$1,$2) allowed',[qo(name),verb])).rows[0].allowed;assert.equal(actual,expected,kind+' '+name+' '+verb);checked++;

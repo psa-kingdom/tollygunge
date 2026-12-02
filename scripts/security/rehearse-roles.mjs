@@ -35,15 +35,15 @@ export async function provision(env,{empty=false}={}){
   // Scope PUBLIC changes to this newly-created disposable database only.
   await c.query(`REVOKE CONNECT,TEMPORARY ON DATABASE ${q(name)} FROM PUBLIC`);
   await c.query('REVOKE CREATE ON SCHEMA public FROM PUBLIC');
-  await c.query(`GRANT CONNECT,CREATE ON DATABASE ${q(name)} TO ${q(roles.migration)}`);
+  await c.query(`GRANT CONNECT,CREATE,TEMPORARY ON DATABASE ${q(name)} TO ${q(roles.migration)}`);
   await c.query(`GRANT USAGE,CREATE ON SCHEMA public TO ${q(roles.migration)}`);
-  const objects=(await c.query("SELECT n.nspname schema,c.relname name,c.relkind kind FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('public','tpa') AND c.relkind IN ('r','p','S') ORDER BY (c.relkind='S'),c.relname")).rows;
+  const objects=(await c.query("SELECT n.nspname schema,c.relname name,c.relkind kind FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('public','tpa') AND c.relkind IN ('r','p','S','v') ORDER BY (c.relkind='S'),c.relname")).rows;
   if(!empty)assert.ok(objects.some(r=>r.name==='website_settings'),'All source migrations must be applied first');
   if(!empty)for(const o of objects.filter(o=>o.kind!=='S'&&o.name!=='tpa_migrations'))assert.ok(tablePermissions.web[o.schema+'.'+o.name],'New application objects require explicit permission-manifest review');
   assert.equal((await c.query("SELECT count(*)::int n FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('public','tpa') AND p.prosecdef")).rows[0].n,0,'Security-definer functions require separate privilege review');
   if(objects.some(o=>o.schema==='tpa')){
    await c.query(`ALTER SCHEMA tpa OWNER TO ${q(roles.migration)}`);
-   for(const o of objects)await c.query(`ALTER ${o.kind==='S'?'SEQUENCE':'TABLE'} ${qo(o.schema+'.'+o.name)} OWNER TO ${q(roles.migration)}`);
+   for(const o of objects)await c.query(`ALTER ${o.kind==='S'?'SEQUENCE':o.kind==='v'?'VIEW':'TABLE'} ${qo(o.schema+'.'+o.name)} OWNER TO ${q(roles.migration)}`);
   }
   for(const kind of ['web','email','import']){
    const role=q(roles[kind]);await c.query(`GRANT CONNECT ON DATABASE ${q(name)} TO ${role}`);

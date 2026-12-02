@@ -1,4 +1,15 @@
 {
+  "tpa.event_banners": ["SELECT", "INSERT", "DELETE"],
+  "tpa.event_participant_overrides": ["SELECT", "INSERT", "UPDATE"],
+  "tpa.event_sheet_imports": ["SELECT", "INSERT", "UPDATE"],
+  "tpa.imported_membership_payments": ["SELECT", "INSERT"],
+  "tpa.membership_payment_imports": ["SELECT", "INSERT", "UPDATE"],
+  "tpa.membership_payments": ["SELECT", "INSERT"],
+  "tpa.membership_plans": ["SELECT", "UPDATE"],
+  "tpa.registration_codes": ["SELECT", "INSERT", "UPDATE"],
+  "tpa.attendee_lookup_codes": ["SELECT", "INSERT", "UPDATE"],
+  "tpa.event_participants": ["SELECT", "INSERT", "UPDATE"],
+  "tpa.event_registration_contacts": ["SELECT"],
   "public.account": [
     "DELETE",
     "INSERT",

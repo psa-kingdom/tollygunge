@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 export const webTables=JSON.parse(readFileSync(new URL('./web-permissions.json',import.meta.url),'utf8'));
 const read=(names)=>Object.fromEntries(names.split(' ').map(n=>[n,['SELECT']]));
 export const emailTables={
- ...read('public.user tpa.staff_roles tpa.operator_approved_identities tpa.newsletter_consents tpa.public_subscribers tpa.public_subscription_tokens tpa.member_profiles tpa.people tpa.memberships tpa.events tpa.event_registrations tpa.event_promotion_settings'),
+ ...read('public.user tpa.staff_roles tpa.operator_approved_identities tpa.newsletter_consents tpa.public_subscribers tpa.public_subscription_tokens tpa.member_profiles tpa.people tpa.memberships tpa.events tpa.event_registrations tpa.event_registration_contacts tpa.event_promotion_settings'),
  'tpa.email_jobs':['SELECT','INSERT','UPDATE'],
  'tpa.email_messages':['SELECT','INSERT'],
  'tpa.email_conversations':['SELECT','INSERT','UPDATE'],
