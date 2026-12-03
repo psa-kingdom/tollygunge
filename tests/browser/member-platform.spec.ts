@@ -674,16 +674,12 @@ test("responsive visual evidence includes light, dark, long fields and zoom", as
   await page
     .getByRole("button", { name: "Review & declaration", exact: true })
     .click();
-  await expect(
-    page.getByRole("button", {
-      name: "Submit for profile verification",
-      exact: true,
-    }),
-  ).toBeDisabled();
+  await page.getByRole("button", { name: "Submit for profile verification", exact: true }).click();
+  await expect(page.getByText("Draw and save your signature or upload a signed form.")).toBeVisible();
   expect(
     await contrast(
-      page.locator(".member-form-card .text-button").first(),
-      ".member-form-card",
+      page.getByRole("button", { name: "Complete Recent photograph", exact: true }),
+      "button",
     ),
   ).toBeGreaterThanOrEqual(4.5);
   await page.screenshot({

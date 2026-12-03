@@ -240,7 +240,7 @@ test("held account is visible, activates only after release, and retains private
       .getByLabel("Password", { exact: true })
       .fill("Held!123456");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page).toHaveURL(/\/member\/application$/);
+    await expect(page).toHaveURL(/\/member\/events$/);
     await page.goto("/account/profile");
     await page
       .getByLabel("Designation", { exact: true })
