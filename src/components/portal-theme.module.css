@@ -1063,16 +1063,7 @@
 .portal :global(.member-upcoming-intro h2) { margin:0 0 12px; font-size:20px; }
 .portal :global(.member-upcoming-intro p) { color:var(--muted); }
 
-.portal :global(.application-review-list) { margin:16px 0 28px; }
-.portal.portal :global(.application-review-list > .application-review-row) { display:grid; grid-template-columns:minmax(140px, .8fr) minmax(0, 1.5fr); gap:16px 24px; padding:16px 0; border-bottom:1px solid var(--line); }
-.portal :global(.application-review-row dt) { color:var(--muted); font-size:13px; }
-.portal :global(.application-review-row dd) { margin:0; min-width:0; }
-.portal :global(.application-review-value) { display:flex; align-items:baseline; justify-content:space-between; gap:16px; }
-.portal :global(.application-review-value > span) { overflow-wrap:anywhere; }
-.portal :global(.application-review-value button) { flex:none; color:var(--link); font-weight:600; }
-.portal.portal :global(.application-review-editor) { display:grid; min-width:0; gap:14px; margin:16px 0 0; padding:16px; border:1px solid var(--line); border-radius:8px; background:var(--surface-muted); }
-.portal :global(.application-review-editor > .button) { justify-self:start; }
-@media(max-width:650px) { .portal.portal :global(.application-review-list > .application-review-row) { grid-template-columns:minmax(0,1fr); gap:8px; } }
+
 
 .portal.portal :global(.application-final-declaration) { margin:24px 0; padding:24px 0 0; border:0; border-top:1px solid var(--line); }
 
@@ -1085,12 +1076,20 @@
 
 .portal :global(.header-profile-verified.is-unverified) { color:var(--status-warning); background:var(--status-warning-bg); }
 
-.portal :global(.application-review-row dt strong), .portal :global(.verification-summary-section dt strong) { font-weight:700; color:var(--ink); }
+.portal :global(.verification-summary-section dt strong) { font-weight:700; color:var(--ink); }
 .portal.portal :global(.application-final-declaration .member-check-field) { display:flex; align-items:flex-start; flex-direction:row; gap:12px; grid-column:1 / -1; }
 .portal.portal :global(.application-final-declaration .member-check-field input) { order:-1; flex:0 0 20px; width:20px; height:20px; margin:3px 0 0; }
 .portal :global(.signature-field) { grid-column:1 / -1; min-width:0; }
 .portal :global(.signature-field .form-actions) { display:flex; flex-wrap:wrap; gap:10px; }
-.portal :global(.application-personal-grid label:has(#verification-photograph)) { grid-column:1 / -1; }
+.portal.portal.portal :global(.application-form-section > .application-personal-grid) {
+  grid-template-columns:repeat(4,minmax(0,1fr));
+}
+@media(max-width:1050px) {
+  .portal.portal.portal :global(.application-form-section > .application-personal-grid) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:560px) {
+  .portal.portal.portal :global(.application-form-section > .application-personal-grid) { grid-template-columns:minmax(0,1fr); }
+}
 .portal :global(.member-event-cards .member-event-card) { background:var(--surface); border-color:var(--line); }
 
 .portal :global(.attendance-range-filter) { display:flex; flex-wrap:wrap; align-items:flex-end; gap:12px; order:2; }

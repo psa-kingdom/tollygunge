@@ -361,7 +361,7 @@ test("navigation keeps authentication isolated between requests", async ({ page 
   await page.context().clearCookies();
   await signIn(page, "MEMBER");
   await page.goto("/admin");
-  await page.waitForURL("**/member/events");
+  await page.waitForURL("**/member/application");
   await expect(page.locator("#staff-navigation")).toHaveCount(0);
   await page.context().clearCookies();
   await page.goto("/admin");
@@ -429,12 +429,12 @@ test("member completion links to missing form steps and keeps approval separate"
  await page.goto("/member/application?step=4");
  const progress=page.getByRole("progressbar");await expect(progress).toHaveAttribute("max","100");
  const before=Number(await progress.getAttribute("value"));expect(before).toBeLessThan(100);
- await expect(page.getByText("Not active", { exact: true })).toBeVisible();
- await page.getByRole("button",{name:"Mobile number",exact:true}).click();
+ await expect(page.getByText("Not active", { exact: true })).toHaveCount(0);
+ await page.getByRole("button",{name:"Complete Mobile number",exact:true}).click();
  await expect(page.getByRole("heading",{name:"Personal details, contact & preferences",exact:true})).toBeAttached();
  await page.getByLabel("Mobile number *").fill("9876543210");
  await expect.poll(async()=>Number(await progress.getAttribute("value"))).toBeGreaterThan(before);
- await expect(page.getByText("Not active", { exact: true })).toBeVisible();
+ await expect(page.getByText("Not active", { exact: true })).toHaveCount(0);
  await layoutFits(page);await page.screenshot({path:info.outputPath("member-completion.png"),fullPage:true});
 });
 
@@ -467,7 +467,7 @@ test("dashboard semantic colors cover themes, completion states and interactive 
     for(const state of ["incomplete","submitted","verified"]){
       await page.route("**/api/member/verification",route=>route.fulfill({json:{...baselineStatus,verified:state==="verified",membershipStatus:state==="verified"?"active":"inactive",reviews:state==="submitted"?[{status:"pending",reason:""}]:[],latestSubmission:null}}));
       await page.goto("/member/application");
-      await expect(page.getByText(state === "verified" ? "Active" : "Not active", { exact: true })).toBeVisible();
+      await expect(page.getByText("Not active", { exact: true })).toHaveCount(0);
       if (state === "submitted") await expect(page.getByText("Latest review: pending", { exact: false })).toBeVisible();
       await page.evaluate(value=>document.documentElement.setAttribute("data-color-mode",value),mode);
       await layoutFits(page);await dashboardTextContrast(page);

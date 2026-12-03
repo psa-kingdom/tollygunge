@@ -585,7 +585,7 @@ function EventForm({
           />
         </label>
         <label>
-          <span>Display image or banner <span className={styles.optional}>(optional)</span></span>
+          <span>Display image or banner</span>
           <input name="banner" type="file" accept="image/jpeg,image/png" />
           <small>JPEG or PNG, up to 2 MB. A wide image works best.</small>
         </label>
@@ -596,7 +596,7 @@ function EventForm({
         )}
         <label>
           <span>
-            Description <span className={styles.optional}>(optional)</span>
+            Description
           </span>
           <textarea
             name="description"
@@ -608,7 +608,7 @@ function EventForm({
         </label>
         <div className={styles.twoColumns}>
         <label>
-          CPE hours (optional)
+          CPE hours
           <input
             name="cpeHours"
             type={cpeHoursInput(event?.cpe_hours) === null ? "text" : "number"}

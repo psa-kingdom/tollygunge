@@ -99,7 +99,7 @@ export function PersonalProfile({ email }: { email: string }) {
           Contact preference
           <select value={contact} onChange={(e) => setContact(e.target.value)}>
             <option value="email">Email</option>
-            <option value="none">No optional messages</option>
+            <option value="none">No announcements</option>
           </select>
         </label>
         <label className="consent-row">

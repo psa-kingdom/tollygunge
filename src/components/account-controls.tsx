@@ -226,7 +226,7 @@ export function AccountControls({
                 <Link href="/account/profile">Your profile</Link>
                 <Link href="/member/security">Account security</Link>
                 <ReportIssueLink member />
-                {!portal && <Link href={actor.roles.length ? "/admin" : "/member/events"}>
+                {!portal && <Link href={actor.roles.length ? "/admin" : "/member"}>
                   {actor.roles.length ? "Staff workspace" : "Member portal"}
                 </Link>}
                 <Link href="/">Public website </Link>

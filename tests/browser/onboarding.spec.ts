@@ -174,7 +174,7 @@ test("verification links show their own account for signed-out visitors and an u
     await staffPage
       .getByRole("button", { name: "Sign in", exact: true })
       .click();
-    await expect(staffPage).toHaveURL(/\/member\/events$/);
+    await expect(staffPage).toHaveURL(/\/member\/application$/);
     expect(
       (await (await staff.request.get(origin + "/api/auth/get-session")).json())
         .user.email,
@@ -375,7 +375,7 @@ test(`invitation activation offers explicit sign-in when another staff account i
       .getByLabel("Password", { exact: true })
       .fill("Invited!1234");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page).toHaveURL(/\/member\/events$/);
+    await expect(page).toHaveURL(/\/member\/application$/);
     expect(
       (
         await (
@@ -403,6 +403,9 @@ test(
       password = "Browser!1234";
     try {
       await page.goto("/signup");
+      await expect(page.getByText("Member & staff access", { exact: false })).toHaveCount(0);
+      await page.getByRole("button", { name: "Create account", exact: true }).click();
+      await expect(page.locator("input[name=email] + .native-field-error")).toBeVisible();
       await page.getByLabel("Full name", { exact: true }).fill("Browser test");
       await page.getByLabel("Email", { exact: true }).fill(email);
       await page.getByLabel("Password", { exact: true }).fill(password);
@@ -410,7 +413,7 @@ test(
       await page
         .getByRole("button", { name: "Create account", exact: true })
         .click();
-      await expect(page).toHaveURL(/\/member\/events$/);
+      await expect(page).toHaveURL(/\/member\/application$/);
       await expect(page.getByRole("heading",{name:"Edit person",exact:true})).toHaveCount(0);
       await page.goto("/member/application?step=0");
       await expect(page.getByRole("navigation",{name:"Application steps"}).getByRole("button")).toHaveCount(3);
@@ -421,25 +424,31 @@ test(
         name: "Membership & professional details",
         exact: true,
       }).click();
-      await page.getByLabel("Qualification *").fill("Test qualification");
+      await page.getByLabel("Qualification *").selectOption("Other");
+      await page.getByRole("button", { name: "Continue", exact: true }).click();
+      await expect(page.getByText("Specify your qualification.", { exact: true })).toBeVisible();
+      await page.getByLabel("Specify qualification *").fill("Test qualification");
       await expect(page.getByRole("status").last()).toHaveText("Saved");
       await page.reload();
-      await expect(page.getByLabel("Qualification *")).toHaveValue(
+      await expect(page.getByLabel("Specify qualification *")).toHaveValue(
         "Test qualification",
       );
       await page
         .getByRole("button", { name: "Personal details, contact & preferences", exact: true })
         .click();
       await page.getByText("Family & health details", { exact: false }).click();
-      await page.getByLabel("Father’s name (optional)").fill("Test parent");
+      await page.getByLabel("Father’s name").fill("Test parent");
       await expect(page.getByRole("status").last()).toHaveText("Saved");
       await page.reload();
-      await expect(page.getByLabel("Father’s name (optional)")).toHaveValue(
+      await expect(page.getByLabel("Father’s name")).toHaveValue(
         "Test parent",
       );
       await page
         .getByRole("button", { name: "Personal details, contact & preferences", exact: true })
         .click();
+      await expect(page.getByText(/of \d+ required items/)).toHaveCount(0);
+      await expect(page.getByLabel("Locality", { exact: true })).toHaveCount(0);
+      await page.getByRole("region", { name: "Correspondence address" }).getByLabel("Landmark").fill("Near the station");
       await page.getByLabel("Mobile number *").fill("+919876543210");
       await page.getByRole("checkbox",{name:"Permanent address is the same as correspondence",exact:true}).uncheck();
       const residence = page.getByRole("region", {
@@ -453,7 +462,7 @@ test(
         .getByLabel("State / region", { exact: true })
         .fill("England");
       await residence
-        .getByLabel("City / locality", { exact: true })
+        .getByLabel("City", { exact: true })
         .fill("London");
       await residence
         .getByLabel("Postal code", { exact: true })
@@ -469,7 +478,23 @@ test(
       await page
         .getByRole("button", { name: "Membership & professional details", exact: true })
         .click();
-      await expect(page.getByLabel("Proposer name (optional)")).toHaveCount(0);
+      await expect(page.getByLabel("Proposer name")).toHaveCount(0);
+      await page.getByLabel("Organisation", { exact: true }).fill("Synthetic Research Office");
+      await expect(page.getByRole("status").last()).toHaveText("Saved");
+      const savedDraft = await (await page.request.get("/api/member/application")).json();
+      const savedPreferences = await page.request.post("/api/member/application", {
+        headers: { Origin: process.env.TPA_TEST_URL! },
+        data: {
+          ...savedDraft,
+          details: {
+            ...savedDraft.details,
+            contributions: JSON.stringify(["Journal articles", "Research"]),
+            deliveryPreference: "Courier",
+          },
+        },
+      });
+      expect(savedPreferences.ok(), await savedPreferences.text()).toBeTruthy();
+      await page.reload();
       await page.getByRole("button", {
         name: "Personal details, contact & preferences",
         exact: true,
@@ -487,12 +512,24 @@ test(
         name: "Applicant signature",
         exact: true,
       }).getByLabel(/Upload signature or signed form/)).toBeVisible();
-      await expect(
-        page.getByRole("button", {
-          name: "Submit for profile verification",
-          exact: true,
-        }),
-      ).toBeDisabled();
+      await expect(page.getByRole("button", { name: "Complete Recent photograph" })).toBeVisible();
+      const personal = page.getByRole("region", { name: "Personal details", exact: true });
+      await personal.getByRole("button", { name: "Edit Personal details" }).click();
+      await expect(personal.getByLabel("Full name *")).toBeEditable();
+      await expect(personal.getByLabel("Gender")).toBeEditable();
+      await personal.getByRole("button", { name: "Save changes" }).click();
+      await expect(page.getByText("Test parent", { exact: true })).toBeVisible();
+      await expect(page.getByText("Synthetic Research Office", { exact: true })).toBeVisible();
+      await expect(page.getByText("Journal articles, Research", { exact: true })).toBeVisible();
+      await expect(page.getByText("Courier", { exact: true })).toBeVisible();
+      await page.getByLabel("Place", { exact: true }).fill("Kolkata");
+      const download = page.waitForEvent("download");
+      await page.getByRole("button", { name: "Download form to sign", exact: true }).click();
+      const declaration = await download;
+      expect(declaration.suggestedFilename()).toBe("tpa-membership-declaration.pdf");
+      await declaration.saveAs(info.outputPath("membership-declaration.pdf"));
+      await page.getByRole("button", { name: "Submit for profile verification", exact: true }).click();
+      await expect(page.getByText("Draw and save your signature or upload a signed form.")).toBeVisible();
       await page.screenshot({
         path: info.outputPath("application-review.png"),
         fullPage: true,
@@ -553,7 +590,7 @@ test(
       await page.getByLabel("Password", { exact: true }).fill(password);
       await page.getByLabel("Keep me signed in").check();
       await page.getByRole("button", { name: "Sign in", exact: true }).click();
-      await expect(page).toHaveURL(/\/member\/events$/);
+      await expect(page).toHaveURL(/\/member\/application$/);
       const storage = await context.storageState();
       expect(
         storage.cookies.some(
@@ -567,8 +604,8 @@ test(
         .newContext({ storageState: storage });
       const tab = await resumed.newPage();
       await tab.goto(process.env.TPA_TEST_URL + "/member");
-      await expect(tab).toHaveURL(/\/member\/events$/);
-      await expect(tab.getByRole("button",{name:"Attendance history",exact:true})).toBeVisible();
+      await expect(tab).toHaveURL(/\/member\/application$/);
+      await expect(tab.getByRole("navigation",{name:"Application steps"})).toBeVisible();
       await resumed.close();
       await page.goto("/forgot-password");
       await page.getByLabel("Email", { exact: true }).fill(email);
@@ -630,7 +667,7 @@ test(
         .getByLabel("Password", { exact: true })
         .fill("Replace!1234");
       await page.getByRole("button", { name: "Sign in", exact: true }).click();
-      await expect(page).toHaveURL(/\/member\/events$/);
+      await expect(page).toHaveURL(/\/member\/application$/);
     } finally {
       await db.end();
     }
@@ -658,9 +695,10 @@ test("failed saves recover locally, reconnect saves, and stale tabs cannot overw
   await page
     .getByRole("button", { name: "Create account", exact: true })
     .click();
-  await expect(page).toHaveURL(/\/member\/events$/);
+  await expect(page).toHaveURL(/\/member\/application$/);
   await page.goto("/member/application?step=0");
-  const qualification = page.getByLabel("Qualification *");
+  await page.getByLabel("Qualification *").selectOption("Other");
+  const qualification = page.getByLabel("Specify qualification *");
   await qualification.fill("Server baseline");
   await expect(page.getByRole("status").last()).toHaveText("Saved");
   await page.route("**/api/member/application", async (route) => {
@@ -690,12 +728,12 @@ test("failed saves recover locally, reconnect saves, and stale tabs cannot overw
   await expect(page.getByRole("status").last()).toHaveText("Saved");
   const stale = await context.newPage();
   await stale.goto("/member/application");
-  await expect(stale.getByLabel("Qualification *")).toHaveValue(
+  await expect(stale.getByLabel("Specify qualification *")).toHaveValue(
     "Offline change",
   );
   await qualification.fill("Winning tab");
   await expect(page.getByRole("status").last()).toHaveText("Saved");
-  await stale.getByLabel("Qualification *").fill("Stale tab");
+  await stale.getByLabel("Specify qualification *").fill("Stale tab");
   await expect(stale.getByRole("status").last()).toContainText("another tab");
   await expect(
     stale.getByRole("button", {
@@ -723,11 +761,9 @@ test("member landing keeps verification review and editing in the application",a
   {label:"Verified · Update requested",verified:true,updateRequested:true,reviews:[]},
  ]){
   await page.route("**/api/member/verification",route=>route.fulfill({json:{...baseline,...state,membershipStatus:state.verified?"active":"inactive"}}));
-  await page.goto("/member");await expect(page).toHaveURL(/\/member\/events$/);
-  await expect(page.getByRole("navigation",{name:"Application steps"})).toHaveCount(0);
-  await page.goto("/member/application");
+  await page.goto("/member");await expect(page).toHaveURL(/\/member\/application$/);
   await expect(page.getByRole("navigation", { name: "Application steps" })).toBeVisible();
-  await expect(page.getByText(state.verified ? "Active" : "Not active", { exact: true })).toBeVisible();
+  await expect(page.getByText("Not active", { exact: true })).toHaveCount(0);
   if (state.reviews[0]) await expect(page.getByText("Latest review: " + state.reviews[0].status, { exact: false })).toBeVisible();
   if(state.reviews[0]?.reason)await expect(page.getByText(state.reviews[0].reason,{exact:false})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();

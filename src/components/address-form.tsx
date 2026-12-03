@@ -28,6 +28,7 @@ export function AddressForm({
   onChange,
   focusId,
   errors = {},
+  fieldError,
 }: {
   title: string;
   value?: StructuredAddress;
@@ -35,6 +36,7 @@ export function AddressForm({
   onChange: (value: StructuredAddress) => void;
   focusId?: string;
   errors?: Record<string, string>;
+  fieldError?: string;
 }) {
   const id = useId(),
     address = value || emptyAddress;
@@ -97,7 +99,9 @@ export function AddressForm({
         country: text,
         line1: latest.line1,
         line2: latest.line2,
+        landmark: latest.landmark,
       };
+    if (["state", "district", "postalCode", "city"].includes(field) && latest[field] !== text) next.postalLocality = "";
     if (field === "state") next = { ...next, district: "" };
     if (field === "postalCode" && latest.country === "IN") next = { ...next, state: "", district: "" };
     latestAddress.current = next;
@@ -185,7 +189,7 @@ export function AddressForm({
           }
           aria-invalid={!!error}
           aria-describedby={error ? `${id}-${field}-error` : undefined}
-          value={address[field]}
+          value={address[field] ?? ""}
           maxLength={field === "line1" || field === "line2" ? 200 : 120}
           autoComplete={
             field === "line1"
@@ -230,7 +234,7 @@ export function AddressForm({
         {label}
         <select
           id={`${id}-${field}`}
-          value={address[field]}
+          value={address[field] ?? ""}
           aria-invalid={!!errors[field]}
           aria-describedby={errors[field] ? `${id}-${field}-error` : undefined}
           disabled={
@@ -248,7 +252,7 @@ export function AddressForm({
                   : "No matching locations"}
           </option>
           {address[field] && !options.includes(address[field]) && (
-            <option value={address[field]}>{address[field]}</option>
+            <option value={address[field] ?? ""}>{address[field]}</option>
           )}
           {options.map((option) => (
             <option key={option}>{option}</option>
@@ -268,6 +272,7 @@ export function AddressForm({
         <h3>{title}</h3>
         <p>Private · used for correspondence and verification</p>
       </div>
+      {fieldError && <p className="field-error" role="alert">{fieldError}</p>}
       {!editing ? (
         <div className="legacy-address">
           <p>{legacy}</p>
@@ -293,7 +298,8 @@ export function AddressForm({
           <h4>Address</h4>
           <div className="form-grid">
             {input("line1", "Address Line 1")}
-            {input("line2", "Address Line 2 (optional)")}
+            {input("line2", "Address Line 2")}
+            {input("landmark", "Landmark")}
           </div>
           <h4>
             {address.country === "IN" ? "PIN code & Location" : "Location"}
@@ -306,7 +312,6 @@ export function AddressForm({
             )}
             {address.country === "IN" ? (
               <>
-                {input("postalLocality", "Locality", true)}
                 {input("city", "City", true)}
                 {select(
                   "district",
@@ -324,8 +329,8 @@ export function AddressForm({
               </>
             ) : (
               <>
-                {input("city", "City / locality", true)}
-                {input("district", "District (optional)", true)}
+                {input("city", "City", true)}
+                {input("district", "District", true)}
                 {input("state", "State / region", true)}
               </>
             )}

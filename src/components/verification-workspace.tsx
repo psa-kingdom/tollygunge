@@ -170,7 +170,7 @@ export function VerificationWorkspace() {
                           {f.visible
                             ? f.required
                               ? "Required"
-                              : "Optional"
+                              : "Additional"
                             : "Archived"}
                         </small>
                       </summary>

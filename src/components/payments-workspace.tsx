@@ -794,7 +794,7 @@ export function FinanceWorkspace({
                 </label>
                 {!editReceipt && (
                   <label>
-                    Optional proof
+                    Payment proof
                     <input
                       name="file"
                       type="file"

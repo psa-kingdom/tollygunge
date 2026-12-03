@@ -272,7 +272,7 @@ export function validateAnswers(
       throw Error(`Check ${f.label}.`);
     if (v && f.type === "number" && !Number.isFinite(Number(v)))
       throw Error(`Check ${f.label}.`);
-    if (v && f.type === "select" && !f.options?.includes(v))
+    if (v && f.type === "select" && id !== "qualification" && !f.options?.includes(v))
       throw Error(`Check ${f.label}.`);
     if (v && f.type === "checkbox" && !["true", "false"].includes(v))
       throw Error(`Check ${f.label}.`);
@@ -287,6 +287,43 @@ export function validateAnswers(
   }
   return normalizeAddresses(result);
 }
+export const qualificationOptions = ["CA", "CMA", "CS", "Advocate", "Lawyer"];
+export const otherQualification = "Other";
+
+/** Keep answers reviewable if a later policy hides or removes their fields. */
+export function verificationAnswerFields(
+  fields: VerificationField[],
+  details: Record<string, string>,
+  documentIds: string[] = [],
+) {
+  const configured = new Set(fields.map(field => field.id));
+  const structuredAddresses = new Set(addressKeys.map(key => key + "Structured"));
+  const archived = Object.entries(details).flatMap(([id, value]) => {
+    if (!value.trim() || configured.has(id) || structuredAddresses.has(id)) return [];
+    const original = initialFields.find(field => field.id === id);
+    if (original) return [original];
+    const words = id.replace(/[_-]+/g, " ").replace(/([a-z0-9])([A-Z])/g, "$1 $2");
+    return [field(id, words.charAt(0).toUpperCase() + words.slice(1), 0, false,
+      documentIds.includes(value) ? "document" : "text")];
+  });
+  return [...fields, ...archived];
+}
+
+export function verificationAnswer(field: VerificationField, value = ""): string {
+  if (!value.trim() || (field.id === "qualification" && value === otherQualification)) return "";
+  if (field.type === "checkbox") return value === "true" ? "Confirmed" : "Not confirmed";
+  if (field.type === "document") return "Document submitted";
+  if (field.type === "multiselect") {
+    try {
+      const items: unknown = JSON.parse(value);
+      if (Array.isArray(items)) return items.join(", ");
+    } catch {
+      // Older drafts may already hold a formatted answer.
+    }
+  }
+  return value;
+}
+
 export function missingFields(
   fields: VerificationField[],
   answers: Record<string, string>,
@@ -303,6 +340,7 @@ export function missingFields(
               answers.professionalBody,
             ))) &&
         (!answers[f.id]?.trim() ||
+          (f.id === "qualification" && answers[f.id] === otherQualification) ||
           (f.type === "checkbox" && answers[f.id] !== "true") ||
           (f.type === "multiselect" && answers[f.id] === "[]")),
     )
@@ -331,7 +369,7 @@ export function verificationProgress(fields: VerificationField[], answers: Recor
   const missing = missingFields(fields, answers, category, emailVerified);
   const tasks = fields.filter(f => applicable(f, category) && (f.required || (f.regulated && ["CA", "CS", "ICMAI", "Bar Council"].includes(answers.professionalBody)))).map(f => ({ id: f.id, label: f.label, step: memberApplicationFieldStep(f), complete: !missing.includes(f.label) }));
   if (category !== "Professional") tasks.push({ id: "category", label: "Professional category required", step: 0, complete: false });
-  if (fields.some(field => field.id === "correspondenceAddress" && applicable(field, category)) && ["Office", "Residence"].includes(answers.correspondenceAddress)) tasks.push({ id: "selected-address", label: "Complete your selected correspondence address", step: 2, complete: !missing.some(label => ["Selected correspondence address", "Complete selected correspondence address", "Check selected correspondence address"].includes(label)) });
+  if (fields.some(field => field.id === "correspondenceAddress" && applicable(field, category)) && ["Office", "Residence"].includes(answers.correspondenceAddress)) tasks.push({ id: "selected-address", label: "Complete your selected correspondence address", step: 1, complete: !missing.some(label => ["Selected correspondence address", "Complete selected correspondence address", "Check selected correspondence address"].includes(label)) });
   if (includeEmail) tasks.push({ id: "email", label: "Verify your account email", step: -1, complete: emailVerified });
   const completed = tasks.filter(task => task.complete).length;
   const remaining = tasks.filter(task => !task.complete).map(({ id, label, step }) => ({ id, label, step, href: step < 0 ? "/member#verification-email-action" : `/member/application?step=${step}` }));

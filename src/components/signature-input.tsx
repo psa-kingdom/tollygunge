@@ -1,28 +1,25 @@
 "use client";
 import { useRef, useState } from "react";
-import { initialFields } from "@/domain/verification";
+import { membershipDeclarationPdf, type DeclarationRow } from "./membership-declaration-pdf";
 import { DocumentPreview } from "./document-preview";
-export function SignatureInput({ value, onUpload, details }: { value?: string; onUpload: (file: File) => Promise<void>; details: Record<string, string> }) {
+export function SignatureInput({ value, onUpload, rows, error }: { value?: string; onUpload: (file: File) => Promise<void>; rows: DeclarationRow[]; error?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
   const [ink, setInk] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState("");
   async function download() {
-    const { jsPDF } = await import("jspdf");
-    const pdf = new jsPDF();
-    pdf.setFontSize(18); pdf.text("TPA membership declaration", 20, 24);
-    pdf.setFontSize(11);
-    let y = 40;
-    for (const field of initialFields.filter(f => f.visible && f.type !== "document" && f.type !== "checkbox" && details[f.id])) {
-      const lines: string[] = pdf.splitTextToSize(`${field.label}: ${details[field.id]}`, 170);
-      for (const line of lines) { if (y > 260) { pdf.addPage(); y = 24; } pdf.text(line, 20, y); y += 6; }
-      y += 4;
+    setDownloading(true);
+    setDownloadError("");
+    try {
+      const pdf = await membershipDeclarationPdf(rows);
+      pdf.save("tpa-membership-declaration.pdf");
+    } catch {
+      setDownloadError("The form could not be downloaded. Try again.");
+    } finally {
+      setDownloading(false);
     }
-    if (y > 200) { pdf.addPage(); y = 24; }
-    pdf.text(pdf.splitTextToSize("I confirm that my membership application details are correct and submit them for TPA review.", 170), 20, y + 10);
-    pdf.text("Applicant signature: __________________________", 20, y + 45);
-    pdf.text("Date: __________________  Place: __________________", 20, y + 65);
-    pdf.save("tpa-membership-declaration.pdf");
   }
   return <section className="signature-field form-span" aria-label="Applicant signature">
     <h3>Applicant signature *</h3>
@@ -34,9 +31,11 @@ export function SignatureInput({ value, onUpload, details }: { value?: string; o
     <div className="form-actions">
       <button type="button" className="button secondary" disabled={saving} onClick={() => { canvas.current?.getContext("2d")?.clearRect(0,0,800,240); setInk(false); }}>Clear drawing</button>
       <button type="button" className="button" disabled={!ink || saving} onClick={() => { setSaving(true); canvas.current?.toBlob(blob => { if (!blob) { setSaving(false); return; } void onUpload(new File([blob], "signature.png", { type: "image/png" })).finally(() => setSaving(false)); }, "image/png"); }}>{saving ? "Saving…" : "Save signature"}</button>
-      <button type="button" className="button secondary" onClick={() => { void download(); }}>Download form to sign</button>
+      <button type="button" className="button secondary" disabled={downloading} onClick={() => void download()}>{downloading ? "Preparing form…" : "Download form to sign"}</button>
     </div>
-    <label>Upload signature or signed form (PNG, JPEG or PDF, up to 5 MB)<input id="verification-signatureDocument" type="file" accept="image/png,image/jpeg,application/pdf" aria-required="true" disabled={saving} onChange={e => { const file=e.target.files?.[0]; if(file) { setSaving(true); void onUpload(file).finally(()=>setSaving(false)); } }} /></label>
+    {downloadError && <p className="field-error" role="alert">{downloadError}</p>}
+    <label>Upload signature or signed form (PNG, JPEG or PDF, up to 5 MB)<input id="verification-signatureDocument" type="file" accept="image/png,image/jpeg,application/pdf" aria-required="true" aria-invalid={!!error} aria-describedby={error ? "verification-signature-error" : undefined} disabled={saving} onChange={e => { const file=e.target.files?.[0]; if(file) { setSaving(true); void onUpload(file).finally(()=>setSaving(false)); } }} /></label>
+    {error && <small className="field-error" id="verification-signature-error">{error}</small>}
     {value ? <DocumentPreview id={value} label="Saved signature or signed form" /> : <p>A saved signature or signed form is required before submission.</p>}
   </section>;
 }

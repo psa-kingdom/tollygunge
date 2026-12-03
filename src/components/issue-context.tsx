@@ -8,7 +8,7 @@ export function IssueContext({ onChange }: { onChange: (value: string) => void }
   const [included, setIncluded] = useState(false);
   const params = useSearchParams();
   return <fieldset className="issue-context">
-    <legend>Optional technical context</legend>
+    <legend>Technical context</legend>
     <p>Preview the version, page, browser family and screen size before including them. No query strings, record IDs or form contents are collected.</p>
     <button className="button secondary" type="button" onClick={() => {
       const value = issueDiagnostics(params.get("from") || location.pathname, navigator.userAgent, innerWidth, innerHeight);

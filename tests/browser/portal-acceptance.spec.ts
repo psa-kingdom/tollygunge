@@ -628,7 +628,7 @@ test("Directory keeps accountless participants separate and honors announcement 
     ], total: 2, pageSize: 50 },
   }));
   await page.goto("/admin/workspaces/members");
-  await page.getByRole("button", { name: "Participants", exact: true }).click();
+  await page.getByRole("link", { name: "Participants", exact: true }).click();
   await expect(page).toHaveURL(/kind=participant/);
   const table = page.getByRole("table", { name: "Event participants", exact: true });
   await expect(table.getByRole("row").filter({ hasText: subscribed.email })).toContainText("Subscribed");

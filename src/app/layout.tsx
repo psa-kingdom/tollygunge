@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Script from "next/script";
+import { FormFeedback } from "@/components/form-feedback";
 import "./globals.css";
 import "./premium.css";
 import "./v3.css";
@@ -45,6 +46,7 @@ export default function RootLayout({
           Skip to content
         </a>
         {children}
+        <FormFeedback />
       </body>
     </html>
   );

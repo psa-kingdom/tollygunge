@@ -11,12 +11,14 @@ export function AuthLayout({
   children,
   portalReview = false,
   signup = false,
+  hideEyebrow = signup,
 }: {
   title: string;
   description: string;
   children: ReactNode;
   portalReview?: boolean;
   signup?: boolean;
+  hideEyebrow?: boolean;
 }) {
   return (
     <main
@@ -28,9 +30,9 @@ export function AuthLayout({
         aria-labelledby="auth-title"
       >
         <div className={styles.formContent}>
-          <span className={styles.eyebrow}>
+          {!hideEyebrow && <span className={styles.eyebrow}>
             {portalReview ? "Member & staff access" : "Your TPA account"}
-          </span>
+          </span>}
           <h1 id="auth-title">{title}</h1>
           <p className={styles.description}>{description}</p>
           {children}

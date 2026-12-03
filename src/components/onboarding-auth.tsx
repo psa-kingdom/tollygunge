@@ -20,6 +20,7 @@ export function Signup({
   const router = useRouter();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState("");
   const [registration, setRegistration] = useState<{
     name: string;
     email: string;
@@ -48,15 +49,15 @@ export function Signup({
   if (registration)
     return (
       <form
+        key="registration-code"
         className="member-settings"
         aria-busy={busy}
         onSubmit={async (event) => {
           event.preventDefault();
           if (busy) return;
           setBusy(true);
-          const otp = String(new FormData(event.currentTarget).get("otp"));
           try {
-            await finish(registration, otp);
+            await finish(registration, code);
           } catch (error) {
             setMessage((error as Error).message);
           } finally {
@@ -66,9 +67,12 @@ export function Signup({
       >
         <p>Enter the registration code sent to {registration.email}.</p>
         <label>
-          Registration code
+          <span>Registration code <span aria-hidden="true">*</span></span>
           <input
-            name="otp"
+            name="registrationCode"
+            aria-label="Registration code"
+            value={code}
+            onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
             required
             inputMode="numeric"
             autoComplete="one-time-code"
@@ -103,6 +107,7 @@ export function Signup({
             disabled={busy}
             onClick={() => {
               setRegistration(undefined);
+              setCode("");
               setMessage("");
             }}
           >
@@ -115,6 +120,7 @@ export function Signup({
 
   return (
     <form
+      key="signup-details"
       className="member-settings"
       aria-busy={busy}
       onSubmit={async (event) => {
@@ -144,17 +150,17 @@ export function Signup({
       }}
     >
       <label>
-        Full name
-        <input name="name" required maxLength={120} autoComplete="name" />
+        <span>Full name <span aria-hidden="true">*</span></span>
+        <input name="name" aria-label="Full name" required maxLength={120} autoComplete="name" />
       </label>
       <label>
-        Email
-        <input name="email" type="email" required autoComplete="email" />
+        <span>Email <span aria-hidden="true">*</span></span>
+        <input name="email" aria-label="Email" type="email" required autoComplete="email" />
       </label>
       <NewPasswordField label="Password" />
       <label>
-        Membership plan
-        <select name="plan" required defaultValue="">
+        <span>Membership plan <span aria-hidden="true">*</span></span>
+        <select name="plan" aria-label="Membership plan" required defaultValue="">
           <option value="" disabled>Choose a plan</option>
           <option value="Life">Life</option>
           <option value="Patron">Patron</option>
@@ -214,7 +220,7 @@ export function VerifyEmail({
             try {
               const result = await client.sendVerificationEmail({
                 email,
-                callbackURL: eventReturnPath(returnTo) ?? "/member/events",
+                callbackURL: eventReturnPath(returnTo) ?? "/member",
               });
               setMessage(
                 result.error

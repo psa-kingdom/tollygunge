@@ -297,7 +297,7 @@ test("address state changes clear district, preserve manual locality and support
     .getByRole("combobox", { name: "Country", exact: true })
     .selectOption("GB");
   await office.getByLabel("State / region", { exact: true }).fill("England");
-  await office.getByLabel("City / locality", { exact: true }).fill("London");
+  await office.getByLabel("City", { exact: true }).fill("London");
   await office.getByLabel("Postal code", { exact: true }).fill("SW1A 1AA");
   await office
     .getByLabel("Address Line 1", { exact: true })

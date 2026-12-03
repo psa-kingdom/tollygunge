@@ -2826,3 +2826,6 @@ html[data-color-mode="dark"] .button:not(.secondary):not(.gold):not(.danger):hov
 .member-profile-content .profile-support-card { max-width:920px; width:100%; margin:20px auto 0; }
 .member-profile-content details.profile-support-card > summary { cursor:pointer; font-weight:600; font-size:14px; }
 .member-profile-content details.profile-support-card > form { margin-top:20px; }
+
+.native-field-error { display: block; margin-block-start: 4px; grid-column: 1 / -1; }
+[data-missing-value] { outline: 1px solid var(--status-danger, #b42318); outline-offset: 1px; }

@@ -605,7 +605,7 @@ export function PersonEditor({
                 title="About you"
                 description="A short introduction to your work, interests and experience."
               >
-                {!owner && <label>Biography heading (optional)<input maxLength={160} value={body.biographyTitle??""} onChange={e=>field("biographyTitle",e.target.value)}/><small>Leave blank to use the website default with the full display name.</small></label>}
+                {!owner && <label>Biography heading<input maxLength={160} value={body.biographyTitle??""} onChange={e=>field("biographyTitle",e.target.value)}/><small>Leave blank to use the website default with the full display name.</small></label>}
                 <RichEditor
                   label="Biography"
                   document={body.biographyRich}
@@ -627,7 +627,7 @@ export function PersonEditor({
                 description="Choose the links you want to share publicly."
               >
                 <p className="content-restrictions">
-                  Optional HTTPS URLs. Only links you select for public display
+                  Use HTTPS URLs. Only links you select for public display
                   appear after review and publication. Phone and email remain
                   private.
                 </p>
@@ -780,7 +780,7 @@ export function PersonEditor({
                               : k === "term"
                                 ? "Term / year"
                                 : k === "label"
-                                  ? "Assignment label (optional)"
+                                  ? "Assignment label"
                                   : "Display order"}
                             <input
                               type={k === "order" ? "number" : "text"}

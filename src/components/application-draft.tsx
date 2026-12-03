@@ -9,7 +9,11 @@ import { api, ApiError } from "./operations-client";
 import {
   applicable,
   missingFields,
+  otherQualification,
+  qualificationOptions,
   verificationProgress,
+  verificationAnswer,
+  verificationAnswerFields,
   memberApplicationSteps,
   memberApplicationStep,
   memberApplicationFieldStep,
@@ -19,8 +23,7 @@ import {
 import { recovery } from "./draft-recovery";
 import { CheckboxDropdown } from "./checkbox-dropdown";
 import { AddressForm } from "./address-form";
-import { StatusBadge } from "./portal-values";
-import { TpaLogo } from "./tpa-logo";
+import { PortalIcon } from "./portal-icon";
 import styles from "./application-draft.module.css";
 import {
   emptyAddress,
@@ -30,7 +33,6 @@ import {
 } from "@/domain/address";
 import {
   VerificationSubmitted,
-  verificationAnswer,
   type SubmittedApplication,
 } from "./verification-submitted";
 type Draft = {
@@ -70,6 +72,8 @@ export function ApplicationDraft({
 }) {
   const router = useRouter();
   const [reviewEditing, setReviewEditing] = useState<string | null>(null);
+  const [validatedSteps, setValidatedSteps] = useState<number[]>([]);
+  const [specifyingQualification, setSpecifyingQualification] = useState(false);
   const [sameAddress, setSameAddress] = useState(false);
   const [successOpen, setSuccessOpen] = useState(false);
   const [editingSubmission, setEditingSubmission] = useState(false);
@@ -322,7 +326,14 @@ export function ApplicationDraft({
     }
   }
   function renderField(f: VerificationField) {
-    if (f.id === "signatureDocument") return <SignatureInput key={f.id} value={draft.details[f.id]} onUpload={file => upload(f, file)} details={draft.details} />;
+    const selectedAddress = draft.details.correspondenceAddress;
+    const incompleteAddress = ((f.id === "officeAddress" && selectedAddress === "Office") ||
+      (f.id === "residenceAddress" && selectedAddress === "Residence")) &&
+      progress?.remaining.some(task => task.id === "selected-address");
+    const missingAnswer = missing.includes(f.label) || incompleteAddress;
+    const error = fieldErrors[f.id] || fieldErrors["details." + f.id] ||
+      (validatedSteps.includes(memberApplicationFieldStep(f)) && missingAnswer ? "Complete this field." : undefined);
+    if (f.id === "signatureDocument") return <SignatureInput key={f.id} value={draft.details[f.id]} onUpload={file => upload(f, file)} rows={declarationRows} error={error && "Draw and save your signature or upload a signed form."} />;
     if (["officeAddress", "residenceAddress"].includes(f.id)) {
       if (f.id === "residenceAddress" && sameAddress) return (
         <section className="address-section form-span address-same-preview" key={f.id} aria-label="Permanent address">
@@ -351,6 +362,7 @@ export function ApplicationDraft({
           value={value}
           legacy={draft.details[f.id]}
           focusId={`verification-${f.id}`}
+          fieldError={error}
           errors={Object.fromEntries(
             Object.entries(fieldErrors)
               .filter(([key]) =>
@@ -380,7 +392,7 @@ export function ApplicationDraft({
           ["CA", "CS", "ICMAI", "Bar Council"].includes(
             draft.details.professionalBody,
           ));
-    const error = fieldErrors[f.id] || fieldErrors[`details.${f.id}`];
+
     const accessibility = {
       "aria-invalid": !!error,
       "aria-required": required,
@@ -390,6 +402,28 @@ export function ApplicationDraft({
           ? `verification-${f.id}-help`
           : undefined,
     };
+    if (f.id === "qualification") {
+      const other = specifyingQualification || (!!value && !qualificationOptions.includes(value));
+      const id = "verification-qualification";
+      return <div key={f.id} className={styles.qualification}>
+        <label htmlFor={id}>
+          <span>{f.label}{required ? " *" : ""}</span>
+          <select id={id} {...(!other ? accessibility : { "aria-required": required })} value={other ? otherQualification : value} onChange={event => {
+            const selected = event.target.value;
+            setSpecifyingQualification(selected === otherQualification);
+            answer(f.id, selected);
+          }}>
+            <option value="">Select…</option>
+            {[...qualificationOptions, otherQualification].map(option => <option key={option}>{option}</option>)}
+          </select>
+        </label>
+        {other && <label htmlFor={id + "-other"}>
+          <span>Specify qualification{required ? " *" : ""}</span>
+          <input id={id + "-other"} {...accessibility} value={value === otherQualification ? "" : value} maxLength={f.maxLength ?? 120} onChange={event => answer(f.id, event.target.value || otherQualification)} />
+        </label>}
+        {error && <small className="field-error" id={id + "-error"}>{other && missingAnswer ? "Specify your qualification." : error}</small>}
+      </div>;
+    }
     const Wrapper = f.type === "multiselect" ? "div" : "label";
     return (
       <Wrapper
@@ -402,7 +436,7 @@ export function ApplicationDraft({
               : f.type === "multiselect" ? "member-multiselect-field" : undefined
         }
       >
-        <span>{f.label}{required ? " *" : " (optional)"}</span>
+        <span>{f.label}{required ? " *" : ""}</span>
         {f.type === "multiline" ? (
           <textarea
             id={"verification-" + f.id}
@@ -503,10 +537,11 @@ export function ApplicationDraft({
   ];
   const interestIds = ["contributions", "contributionsOther", "interests", "interestsOther"];
   const showInterestField = (field: VerificationField) => !interestIds.includes(field.id) || field.required;
-  const activeFields =
+  const formFields =
     status?.policy.fields.filter(
-      (f) => showInterestField(f) && !/^(proposer|seconder)/.test(f.id) && ! ["correspondenceAddress", "deliveryPreference"].includes(f.id) && memberApplicationFieldStep(f) === memberApplicationStep(draft.step) && applicable(f, draft.category),
+      (f) => showInterestField(f) && !/^(proposer|seconder)/.test(f.id) && ! ["correspondenceAddress", "deliveryPreference"].includes(f.id) && applicable(f, draft.category),
     ) ?? [];
+  const activeFields = formFields.filter(field => memberApplicationFieldStep(field) === memberApplicationStep(draft.step));
   const photographIndex = activeFields.findIndex(field => field.id === "photograph");
   const registrationIndex = activeFields.findIndex(field => field.id === "registration");
   if (photographIndex >= 0 && registrationIndex >= 0 && photographIndex > registrationIndex) {
@@ -549,15 +584,67 @@ export function ApplicationDraft({
   const preferenceIds = ["correspondenceAddress", "deliveryPreference"];
   const professionalIds = ["qualification", "professionalStatus", "organization", "membershipNumber", "designation", "certificate"];
   const directFields = activeFields.filter(field => !optionalIds.includes(field.id) || isRequired(field));
+  const finalFieldIds = new Set(formFields.filter(field => memberApplicationFieldStep(field) === 4).map(field => field.id));
+  const editFieldIds = new Set(formFields.map(field => field.id));
+  const answerFields = verificationAnswerFields(status?.policy.fields ?? [], draft.details, draft.documentIds);
+  const reviewFields = answerFields.filter(field => !finalFieldIds.has(field.id) &&
+    (editFieldIds.has(field.id) || verificationAnswer(field, draft.details[field.id])));
+  const reviewGroups = [
+    { title: "Personal details", ids: standardPersonalIds },
+    { title: "Contact details", ids: standardContactIds },
+    { title: "Addresses", ids: ["officeAddress", "residenceAddress", ...preferenceIds] },
+    { title: "Professional details", ids: reviewFields.filter(field =>
+      ![...standardPersonalIds, ...standardContactIds, "officeAddress", "residenceAddress", ...preferenceIds, ...optionalIds].includes(field.id)).map(field => field.id) },
+    { title: "Family & health details", ids: optionalIds },
+  ];
+  const groupedFields = reviewGroups.map(({ title, ids }) => ({
+    title,
+    fields: ids.flatMap(id => reviewFields.filter(field => field.id === id)),
+  }));
+  function reviewLabel(field: VerificationField) {
+    if (field.id === "officeAddress") return "Correspondence address";
+    if (field.id === "residenceAddress") return "Permanent address";
+    if (field.id === "correspondenceAddress") return "Address for correspondence";
+    return field.label;
+  }
+  const declarationRows = [
+    { label: "Membership plan", value: membershipPlan ?? draft.plan },
+    { label: "Registered email", value: status?.registeredContact?.email || status?.email || "" },
+    ...[...groupedFields.flatMap(group => group.fields),
+      ...answerFields.filter(field => finalFieldIds.has(field.id))]
+      .map(field => ({ label: reviewLabel(field), value: verificationAnswer(field, draft.details[field.id]) })),
+  ].filter(row => row.value);
+  function focusField(id: string) {
+    requestAnimationFrame(() => {
+      const other = id === "qualification" && draft.details.qualification === otherQualification;
+      const field = document.getElementById("verification-" + id + (other ? "-other" : ""));
+      const details = field?.closest("details");
+      if (details) details.open = true;
+      field?.focus();
+    });
+  }
+  async function goToTask(id: string) {
+    const fieldId = id === "selected-address" ? (draft.details.correspondenceAddress === "Office" ? "officeAddress" : "residenceAddress") : id;
+    const field = status?.policy.fields.find(item => item.id === fieldId);
+    if (!field || !(await save())) return;
+    const step = memberApplicationFieldStep(field);
+    setValidatedSteps(steps => steps.includes(step) ? steps : [...steps, step]);
+    if (draft.step !== step) {
+      edit({ ...current.current, step });
+      await save();
+    }
+    focusField(field.id);
+  }
   function orderedFields(ids: string[]) {
     return ids.flatMap(id => directFields.filter(field => field.id === id)).map(renderField);
   }
-  function renderAddresses() {
-    const office = directFields.find(field => field.id === "officeAddress");
-    const residence = directFields.find(field => field.id === "residenceAddress");
+  function renderAddresses(showTitle = true) {
+    const fields = showTitle ? directFields : reviewFields.filter(field => editFieldIds.has(field.id));
+    const office = fields.find(field => field.id === "officeAddress");
+    const residence = fields.find(field => field.id === "residenceAddress");
     if (!office && !residence) return null;
     return <section className="application-form-section">
-      <div className="application-section-heading"><h3>Addresses</h3>
+      <div className="application-section-heading">{showTitle && <h3>Addresses</h3>}
         {office && residence && <label className="address-same-toggle">
           <input type="checkbox" checked={sameAddress} onChange={event => {
             const checked = event.target.checked;
@@ -603,23 +690,11 @@ export function ApplicationDraft({
         {navigation}
         <section className="application-completion" aria-label="Application completion">
           <div><strong id="application-completion-label">{progress ? `${progress.percent}% complete` : "Loading progress…"}</strong>
-            {progress && <span>{progress.completed} of {progress.total} required items</span>}</div>
+          </div>
           <progress aria-labelledby="application-completion-label" max={100} {...(progress ? { value: progress.percent } : {})} />
         </section>
       </div>
-      {status && (
-        <>
-          <StatusBadge tone={status.membershipStatus === "active" ? "success" : "neutral"}>
-            {status.membershipStatus === "active" ? "Active" : "Not active"}
-          </StatusBadge>
-          {status.reviews[0] && (
-            <p>
-              Latest review: {status.reviews[0].status}{" "}
-              {status.reviews[0].reason}
-            </p>
-          )}
-        </>
-      )}
+      {status?.reviews[0] && <p>Latest review: {status.reviews[0].status} {status.reviews[0].reason}</p>}
       {local && (
         <div className="notice">
           <p>
@@ -713,18 +788,8 @@ export function ApplicationDraft({
             </section>}
           </div> : memberApplicationStep(draft.step) === 0 ? <div className="application-form-sections">
             <section className="application-form-section">
-              <h3>Membership</h3>
-              <div className={styles.membershipCard}>
-                <div className={styles.cardBrand}>
-                  <span className={styles.cardCrest}><TpaLogo /></span>
-                  <span>Tollygunge Professional Association</span>
-                </div>
-                <dl className={styles.cardPlan}>
-                  <dt>Membership plan</dt>
-                  <dd>{membershipPlan ?? "No plan recorded"}</dd>
-                </dl>
-                {membershipPlan && name && <p className={styles.cardName}>{name}</p>}
-              </div>
+              <h3>Membership plan</h3>
+              <p>{membershipPlan ?? "No plan recorded"}</p>
             </section>
             {directFields.some(field => professionalIds.includes(field.id)) && <section className="application-form-section">
               <h3>Professional details</h3>
@@ -751,7 +816,6 @@ export function ApplicationDraft({
               >
                 <summary>
                   {group.title}
-                  <span>Optional</span>
                 </summary>
                 <div className="form-grid">{fields.map(renderField)}</div>
               </details>
@@ -761,91 +825,48 @@ export function ApplicationDraft({
         {draft.step === 4 && (
           <section>
             <h3>Review your details</h3>
-            <dl className="application-review-list">
-              {status?.policy.fields
-                .filter(f => !/^(proposer|seconder)/.test(f.id) && !["correspondenceAddress", "deliveryPreference"].includes(f.id) && memberApplicationFieldStep(f) !== 4 && applicable(f, draft.category) && (draft.details[f.id] || isRequired(f)))
-                .sort((a, b) => {
-                  const order = (field: VerificationField) => {
-                    const personal = standardPersonalIds.indexOf(field.id);
-                    if (personal >= 0) return personal;
-                    return memberApplicationFieldStep(field) === 1 ? standardPersonalIds.length : standardPersonalIds.length + 1;
-                  };
-                  return order(a) - order(b);
-                })
-                .map(f => {
-                  const label = f.id === "officeAddress" ? "Correspondence address" : f.id === "residenceAddress" ? "Permanent address" : f.label;
-                  const editing = showInterestField(f) && reviewEditing === f.id;
-                  return <div key={f.id} className="application-review-row">
-                    <dt><strong>{label}</strong></dt>
-                    <dd>
-                      <div className="application-review-value">
-                        {f.type === "document" && draft.details[f.id] ? <DocumentPreview id={draft.details[f.id]} label={f.label} /> : <span>{draft.details[f.id] ? verificationAnswer(f, draft.details[f.id]) : "Not provided"}</span>}
-                        {showInterestField(f) && <button className="text-button" type="button" aria-label={`${editing ? "Close editor for" : "Edit"} ${label}`} aria-expanded={editing} aria-controls={`review-edit-${f.id}`} disabled={!ready || busy || conflict} onClick={async () => {
-                          if (!(await save())) return;
-                          if (!editing && f.id === "residenceAddress") setSameAddress(false);
-                          setReviewEditing(editing ? null : f.id);
-                          if (!editing) requestAnimationFrame(() => document.getElementById(`review-edit-${f.id}`)?.querySelector<HTMLElement>("input,select,textarea,summary,button")?.focus());
-                        }}>{editing ? "Close" : "Edit"}</button>}
-                      </div>
-                      {editing && <fieldset id={`review-edit-${f.id}`} className="application-review-editor" disabled={!ready || busy || conflict}>
-                        {renderField(f)}
-                        <button className="button secondary" type="button" onClick={async () => {
-                          if (await save()) setReviewEditing(null);
-                        }}>Save changes</button>
-                      </fieldset>}
-                    </dd>
-                  </div>;
-                })}
-            </dl>
-            <h3>Before submission</h3>
-            {missing.length ? (
-              <ul>
-                {missing.map((x) => (
-                  <li key={x}>
-                    <button
-                      className="text-button"
-                      type="button"
-                      onClick={async () => {
-                        if (x === "Verify your account email") {
-                          document
-                            .getElementById("verification-email-action")
-                            ?.focus();
-                          return;
-                        }
-                        const field = status?.policy.fields.find(
-                          (f) =>
-                            f.label === x ||
-                            (x === "Selected correspondence address" &&
-                              f.id ===
-                                (draft.details.correspondenceAddress ===
-                                "Office"
-                                  ? "officeAddress"
-                                  : "residenceAddress")),
-                        );
-                        if (field && (await save())) {
-                          edit({ ...current.current, step: memberApplicationFieldStep(field) });
-                          await save();
-                          requestAnimationFrame(() =>
-                            (() => {
-                              const input = document.getElementById(
-                                "verification-" + field.id,
-                              );
-                              const section = input?.closest("details");
-                              if (section) section.open = true;
-                              input?.focus();
-                            })(),
-                          );
-                        }
-                      }}
-                    >
-                      {x}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p>Required details are complete.</p>
-            )}
+            <div className={styles.reviewGroups}>
+              {groupedFields.filter(group => group.fields.length).map(({ title, fields }, index) => {
+                const editableFields = fields.filter(field => editFieldIds.has(field.id));
+                const editing = editableFields.length > 0 && reviewEditing === title;
+                const editor = "review-edit-" + index;
+                return <section key={title} className={styles.reviewCard} aria-labelledby={editor + "-title"}>
+                  <header className={styles.reviewHeader}>
+                    <h4 id={editor + "-title"}>{title}</h4>
+                    {editableFields.length > 0 && <button id={editor + "-toggle"} className={styles.editButton} type="button" aria-label={(editing ? "Close editor for " : "Edit ") + title} aria-expanded={editing} aria-controls={editor} disabled={!ready || busy || conflict} onClick={async () => {
+                      if (!(await save())) return;
+                      setReviewEditing(editing ? null : title);
+                      if (!editing) requestAnimationFrame(() => document.getElementById(editor)?.querySelector<HTMLElement>("input,select,textarea,summary")?.focus());
+                    }}><PortalIcon name={editing ? "close" : "edit"} /></button>}
+                  </header>
+                  {editing ? <fieldset id={editor} className={styles.reviewEditor} disabled={!ready || busy || conflict}>
+                    {title === "Addresses" ? renderAddresses(false) : <div className="form-grid">{editableFields.map(renderField)}</div>}
+                    <button className="button secondary" type="button" onClick={async () => {
+                      if (!(await save())) return;
+                      setReviewEditing(null);
+                      requestAnimationFrame(() => document.getElementById(editor + "-toggle")?.focus());
+                    }}>Save changes</button>
+                  </fieldset> : <dl id={editor} className={styles.reviewGrid}>
+                    {fields.map(field => <div key={field.id}>
+                      <dt>{reviewLabel(field)}</dt>
+                      <dd>{field.type === "document" && draft.details[field.id]
+                        ? <DocumentPreview id={draft.details[field.id]} label={field.label} />
+                        : verificationAnswer(field, draft.details[field.id]) || "Not provided"}</dd>
+                    </div>)}
+                  </dl>}
+                </section>;
+              })}
+            </div>
+            <section className={styles.checklist} aria-labelledby="submission-checklist-title">
+              <h3 id="submission-checklist-title">Before submission</h3>
+              {progress?.remaining.length ? <ul>
+                {progress.remaining.map(task => <li key={task.id}>
+                  <span className={styles.checklistDot} aria-hidden="true" />
+                  <span>{task.label}</span>
+                  <button className={styles.checklistAction} type="button" aria-label={"Complete " + task.label} onClick={() => void goToTask(task.id)}>Complete <PortalIcon name="chevron" /></button>
+                </li>)}
+              </ul> : <p className={styles.checklistComplete}><PortalIcon name="check" /> Required details are complete.</p>}
+            </section>
             <fieldset className="application-final-declaration" disabled={!ready || busy || conflict}>
               <legend className="sr-only">Declaration and signature</legend>
               <div className="form-grid">{directFields.map(renderField)}</div>
@@ -853,8 +874,14 @@ export function ApplicationDraft({
             <button
               type="button"
               className="button"
-              disabled={!ready || busy || missing.length > 0 || conflict}
+              disabled={!ready || busy || conflict}
               onClick={async () => {
+                if (missing.length) {
+                  setValidatedSteps(steps => steps.includes(4) ? steps : [...steps, 4]);
+                  const task = progress?.remaining.find(item => item.step === 4) ?? progress?.remaining[0];
+                  if (task) await goToTask(task.id);
+                  return;
+                }
                 if (!(await save())) return;
                 setBusy(true);
                 try {
@@ -918,6 +945,14 @@ export function ApplicationDraft({
               type="button"
               disabled={!ready || busy || conflict}
               onClick={async () => {
+                const step = memberApplicationStep(current.current.step);
+                setValidatedSteps(steps => steps.includes(step) ? steps : [...steps, step]);
+                const incomplete = progress?.remaining.find(task => task.step === step);
+                if (incomplete) {
+                  if (incomplete.id === "selected-address") await goToTask(incomplete.id);
+                  else focusField(incomplete.id);
+                  return;
+                }
                 if (await save()) {
                   edit({ ...current.current, step: adjacentApplicationStep(current.current.step, 1) });
                   await save();

@@ -36,7 +36,7 @@ export default async function Login({
   adminQuery.set("portal", "admin");
   const memberLogin = memberQuery.size ? `/login?${memberQuery}` : "/login";
   const actor = await currentActor();
-  if (actor && !switching) redirect((admin ? undefined : returnTo) ?? (actor.roles.length ? "/admin" : "/member/events"));
+  if (actor && !switching) redirect((admin ? undefined : returnTo) ?? (actor.roles.length ? "/admin" : "/member"));
   const enabled =
     authConfigured() &&
     Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
@@ -44,6 +44,7 @@ export default async function Login({
     <SiteShell>
       <AuthLayout
         portalReview
+        hideEyebrow
         title={actor && switching ? "Switch accounts" : admin ? "Admin login" : "Welcome back"}
         description={admin ? "Sign in with your staff account to access the TPA admin workspace." : "Sign in to manage your profile, documents, and TPA activities."}
       >
@@ -60,7 +61,7 @@ export default async function Login({
               You are currently signed in as <strong>{actor.email}</strong>.
               Enter the other account’s email and password to change the active
               account in this browser.{" "}
-              <Link href={actor.roles.length ? "/admin" : "/member/events"}>
+              <Link href={actor.roles.length ? "/admin" : "/member"}>
                 Keep using your current account
               </Link>
               .

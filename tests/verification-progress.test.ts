@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { initialFields, verificationProgress } from "../src/domain/verification";
+import { initialFields, verificationAnswer, verificationAnswerFields, verificationProgress } from "../src/domain/verification";
 
 test("new profiles start at zero and link missing items to their form steps", () => {
   const progress = verificationProgress(initialFields, {}, "Professional", false);
@@ -20,7 +20,7 @@ test("completion includes conditional registration and selected-address requirem
   assert.equal(progress.total, 10);
   assert.equal(progress.remaining.length, 1);
   assert.equal(progress.remaining[0].id, "selected-address");
-  assert.equal(progress.remaining[0].href, "/member/application?step=2");
+  assert.equal(progress.remaining[0].href, "/member/application?step=1");
   answers.officeAddress = "Synthetic office address";
   assert.equal(verificationProgress(fields, answers, "Professional", true).percent, 100);
   answers.professionalBody = "CA";
@@ -40,4 +40,32 @@ test("progress follows published field configuration rather than a hard-coded te
 test("hidden correspondence preferences do not require an old selected address", () => {
   const progress = verificationProgress(initialFields, { correspondenceAddress: "Office" }, "Professional", true);
   assert.ok(!progress.remaining.some(item => item.id === "selected-address" || item.id === "correspondenceAddress"));
+});
+
+
+test("answer summaries retain optional and archived answers and omit duplicate address storage", () => {
+  const policy = initialFields.filter(field => field.id !== "fax");
+  const details = {
+    fax: "5550123",
+    archivedReference: "Reference supplied by applicant",
+    officeAddress: "Kolkata",
+    officeAddressStructured: '{"city":"Kolkata"}',
+    contributions: '["Research","Journal articles"]',
+    interests: "[]",
+    place: "Kolkata",
+    declaration: "true",
+    oldCertificate: "document-id",
+  };
+  const answers = Object.fromEntries(verificationAnswerFields(policy, details, ["document-id"])
+    .map(field => [field.label, verificationAnswer(field, details[field.id as keyof typeof details])])
+    .filter(([, value]) => value));
+  assert.deepEqual(answers, {
+    "Office address": "Kolkata",
+    "Contribution activities": "Research, Journal articles",
+    "I confirm these details are truthful and submit them for TPA profile review.": "Confirmed",
+    Place: "Kolkata",
+    Fax: "5550123",
+    "Archived Reference": "Reference supplied by applicant",
+    "Old Certificate": "Document submitted",
+  });
 });

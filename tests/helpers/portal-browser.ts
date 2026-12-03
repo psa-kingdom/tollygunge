@@ -56,7 +56,9 @@ export async function signInPortal(page: Page, role: PortalRole) {
     console.log(`Respecting synthetic sign-in rate limit (${seconds}s).`);
     await page.waitForTimeout(seconds * 1000);
   }
-  await page.waitForURL((url) => url.pathname === destination);
+  await page.waitForURL(url => url.pathname === destination ||
+    (role === "member" && url.pathname === "/member/application"));
+  if (role === "member" && new URL(page.url()).pathname !== destination) await page.goto(destination);
   await expect(page.locator(".portal-navigation")).toBeVisible();
   sessions.set(key, await page.context().cookies());
 }

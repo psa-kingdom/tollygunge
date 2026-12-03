@@ -1,60 +1,97 @@
-.membershipCard {
-  box-sizing: border-box;
-  inline-size: min(100%, 340px);
-  min-inline-size: 0;
-  min-block-size: 176px;
+.qualification, .reviewGroups {
   display: grid;
-  grid-template-rows: auto 1fr auto;
-  gap: 10px;
-  padding: 16px 20px;
-  border: 1px solid #426077;
-  border-radius: 16px;
-  background:
-    radial-gradient(ellipse at 100% 0%, #244964, transparent 72%),
-    #112c41;
-  color: #f8f5ef;
-  box-shadow: 0 4px 12px rgb(12 31 46 / 18%);
+  gap: 12px;
+  min-width: 0;
 }
 
-.cardBrand {
+.reviewGroups { margin-block: 14px 24px; }
+
+.reviewGroups .reviewCard, .reviewGroups + .checklist {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-muted);
+  padding: 14px 16px;
+  min-width: 0;
+}
+
+.reviewHeader {
   display: flex;
+  justify-content: space-between;
   align-items: center;
-  gap: 9px;
-  padding-block-end: 9px;
-  border-block-end: 1px solid rgb(248 218 151 / 25%);
-  font-size: 12px;
-  line-height: 1.35;
+  gap: 16px;
 }
 
-.cardCrest > span {
-  inline-size: 30px;
-  block-size: 33px;
+.reviewHeader h4, .checklist h3 { margin: 0; }
+
+.editButton, .checklistAction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 4px 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
 }
 
-.membershipCard .cardPlan {
+.editButton { width: 38px; }
+.editButton:hover, .checklistAction:hover { border-color: currentColor; }
+
+.reviewCard .reviewGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 20px;
+  margin: 8px 0 0;
+}
+
+.reviewCard .reviewGrid > div {
   display: block;
-  margin: 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 0;
+  min-width: 0;
+  padding: 8px 0 2px;
+}
+
+.reviewGrid dt { color: var(--muted); font-size: 13px; }
+.reviewGrid dd { margin: 3px 0 0; overflow-wrap: anywhere; }
+
+.reviewEditor { border: 0; min-width: 0; margin: 8px 0 0; padding: 0; }
+.reviewEditor > button { margin-top: 12px; }
+
+.checklist { margin-block: 18px; }
+
+.checklist ul {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
   padding: 0;
+  list-style: none;
 }
 
-.cardPlan dt {
-  color: #f8da97;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.075em;
-  text-transform: uppercase;
+.checklist li {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  padding-block-start: 8px;
 }
 
-.membershipCard .cardPlan dd {
-  margin: 0;
-  color: inherit;
-  font: 600 clamp(26px, 4vw, 36px) / 1.1 var(--font-editorial);
-  overflow-wrap: anywhere;
+.checklistDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1px solid var(--ink);
+  background: #f4c875;
 }
 
-.membershipCard .cardName {
-  margin: 0;
-  color: #e0e9f0;
-  font-size: 12px;
-  overflow-wrap: anywhere;
+.checklistAction svg { width: 14px; }
+.checklist .checklistComplete { display: flex; gap: 8px; align-items: center; margin: 10px 0 0; }
+
+@media (max-width: 560px) {
+  .reviewCard .reviewGrid { grid-template-columns: minmax(0, 1fr); }
 }

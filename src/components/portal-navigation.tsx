@@ -19,7 +19,6 @@ export function PortalNavigation({
   groups: PortalGroup[];
   subsections?: boolean;
   staff?: boolean;
-  canViewParticipants?: boolean;
 }) {
   const pathname = usePathname();
   const query = useSearchParams();
@@ -32,7 +31,10 @@ export function PortalNavigation({
       const isParticipants = new URLSearchParams(search).get("view") === "participants";
       return pathname === path && isParticipants === participants;
     }
-    if (path === "/admin/workspaces/members" && pathname === path) return true;
+    if (path === "/admin/workspaces/members") {
+      const participantLink = new URLSearchParams(search).get("kind") === "participant";
+      return pathname === path && participantLink === (query.get("kind") === "participant");
+    }
     return (
       pathname === path ||
       (path !== "/admin" &&
@@ -68,7 +70,7 @@ export function PortalNavigation({
       observer.disconnect();
     };
   }, [pathname, query]);
-  const people = subsections && group?.label === "Members";
+  const people = subsections && group?.label === "Directory";
   const historical = participants && query.get("source") !== "live" && !query.get("eventId");
   const sections = participants && !historical
     ? ["Registrations", "Receipt status", "Attendance"].map((label, index) => {

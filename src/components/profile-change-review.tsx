@@ -261,7 +261,7 @@ export function ProfileChangeReview({
                     <label>
                       {decision === "reject"
                         ? "Reason (required)"
-                        : "Approval note (optional)"}
+                        : "Approval note"}
                       <textarea
                         rows={3}
                         maxLength={2000}

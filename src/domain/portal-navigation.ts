@@ -14,11 +14,12 @@ const admin: PortalGroup[] = [
     ],
   },
   {
-    label: "Members",
+    label: "Directory",
     items: [
-      workspace("Directory", "members"),
+      workspace("Members", "members"),
       workspace("Verification", "verification"),
       workspace("Bulk onboarding", "onboarding"),
+      workspace("Participants", "members?kind=participant"),
     ],
   },
   {

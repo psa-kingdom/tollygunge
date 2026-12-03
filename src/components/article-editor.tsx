@@ -241,7 +241,7 @@ export function ArticleEditor({
                 <label>
                   Summary{" "}
                   <small>
-                    Optional · A short introduction shown before the article.
+                    A short introduction shown before the article.
                   </small>
                   <textarea
                     value={body.intro}
@@ -446,7 +446,7 @@ export function ArticleEditor({
               {kind === "insight" && (
                 <>
                   <label>
-                    Author (optional)
+                    Author
                     <input
                       disabled={locked}
                       value={body.attribution}
@@ -455,7 +455,7 @@ export function ArticleEditor({
                     />
                   </label>
                   <label>
-                    Reference link (optional)
+                    Reference link
                     <input
                       type="url"
                       disabled={locked}
@@ -515,7 +515,7 @@ export function ArticleEditor({
                   edit({ heroMediaId: a?.id, heroAlt: a?.published?.altText });
                 }}
               >
-                <option value="">Choose an image (optional)</option>
+                <option value="">Choose an image</option>
                 {media.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.published!.title}

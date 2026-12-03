@@ -403,7 +403,7 @@ export function CampaignComposer({
                 <details className={styles.advanced}>
                   <summary>
                     Narrow this audience{" "}
-                    <span className={styles.muted}>(optional)</span>
+
                   </summary>
                   <label>
                     City

@@ -150,7 +150,7 @@ export function OrganiserUpiManager() {
           </label>
           <div className={styles.wide}>
             <label>
-              UPI QR image (optional)
+              UPI QR image
               <input type="file" accept="image/jpeg,image/png" disabled={busy}
                 onChange={(event) => setQrFile(event.target.files?.[0])} />
             </label>

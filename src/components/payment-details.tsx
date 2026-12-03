@@ -361,7 +361,7 @@ export function PaymentDetailsManager() {
                 </div>
               )}
               <label>
-                Payment contact number (optional)
+                Payment contact number
                 <input
                   type="tel"
                   maxLength={20}
@@ -386,7 +386,7 @@ export function PaymentDetailsManager() {
           </form>
           {form.method !== "bank" && (
             <details className={styles.section}>
-              <summary>Payment QR image (optional)</summary>
+              <summary>Payment QR image</summary>
               <form
                 className="member-settings"
                 onSubmit={async (e) => {

@@ -233,7 +233,7 @@ export function MemberCreator({
       </label>
 
       <label>
-        Membership number (optional)
+        Membership number
         <input
           type="text"
           maxLength={80}

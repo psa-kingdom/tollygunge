@@ -3,7 +3,8 @@ import { DocumentPreview } from "./document-preview";
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import {
-  applicable,
+  verificationAnswer,
+  verificationAnswerFields,
   verificationSteps,
   type VerificationField,
 } from "@/domain/verification";
@@ -14,23 +15,9 @@ export type SubmittedApplication = {
   plan: string;
   category: string;
   details: Record<string, string>;
+  documentIds?: string[];
   submittedAt?: string;
 };
-
-export function verificationAnswer(field: VerificationField, value: string) {
-  if (field.type === "checkbox")
-    return value === "true" ? "Confirmed" : "Not confirmed";
-  if (field.type === "document") return "Document submitted";
-  if (field.type === "multiselect") {
-    try {
-      const values = JSON.parse(value);
-      if (Array.isArray(values)) return values.join(", ");
-    } catch {
-      /* Older drafts may store plain text. */
-    }
-  }
-  return value;
-}
 
 export function VerificationSubmitted({
   submission,
@@ -59,6 +46,8 @@ export function VerificationSubmitted({
     onDismiss();
     heading.current?.focus();
   }
+  const answeredFields = verificationAnswerFields(fields, submission.details, submission.documentIds)
+    .filter(field => verificationAnswer(field, submission.details[field.id]));
   return (
     <div className="member-submitted-view">
       <section
@@ -103,12 +92,7 @@ export function VerificationSubmitted({
         </button>
       </div>
       {verificationSteps.map((title, step) => {
-        const answered = fields.filter(
-          (field) =>
-            field.step === step &&
-            applicable(field, submission.category) &&
-            submission.details[field.id],
-        );
+        const answered = answeredFields.filter(field => field.step === step);
         if (!answered.length) return null;
         return (
           <section className="verification-summary-section" key={title}>
