@@ -37,13 +37,13 @@ test("newsletter failures retain the address and compact inquiry derives the sub
 });
 
 test("inquiry optional fields expand without squeezing desktop columns",async({page},info)=>{
-  await page.goto("/");const form=page.locator("form.public-inquiry");await form.locator("summary").click();await expect(form.getByLabel("Subject (optional)",{exact:true})).toBeVisible();
+  await page.goto("/");const form=page.locator("form.public-inquiry");await form.locator("summary").click();await expect(form.getByLabel("Subject",{exact:true})).toBeVisible();
   expect(await form.evaluate(e=>getComputedStyle(e).padding)).toBe("0px");expect(await form.evaluate(e=>getComputedStyle(e).borderWidth)).toBe("0px");
   const width=page.viewportSize()!.width;if(width>=1024){const box=await page.locator(".inquiry-intake").boundingBox(),contact=await page.locator(".contact-intake").boundingBox();expect(box!.width).toBeGreaterThan(contact!.width*.5);}
   await page.screenshot({path:info.outputPath("inquiry-expanded.png"),fullPage:true});
-  await form.getByLabel("Subject (optional)",{exact:true}).fill("ab");await form.locator("summary").click();
+  await form.getByLabel("Subject",{exact:true}).fill("ab");await form.locator("summary").click();
   await form.getByLabel("Full name",{exact:true}).fill("Synthetic validation");await form.getByLabel("Email address",{exact:true}).fill("validation@example.invalid");await form.getByLabel("How can we help?",{exact:true}).fill("This checks validation of collapsed optional fields.");await form.getByRole("checkbox").check();await form.getByRole("button",{name:"Send inquiry",exact:true}).click();
-  await expect(form.locator("details")).toHaveAttribute("open","");await expect(form.getByLabel("Subject (optional)",{exact:true})).toBeFocused();
+  await expect(form.locator("details")).toHaveAttribute("open","");await expect(form.getByLabel("Subject",{exact:true})).toBeFocused();
 });
 
 test("public subscription HTTP guards and one-click unsubscribe preserve explicit consent",async({request})=>{

@@ -102,8 +102,11 @@ export function AddressForm({
         landmark: latest.landmark,
       };
     if (["state", "district", "postalCode", "city"].includes(field) && latest[field] !== text) next.postalLocality = "";
-    if (field === "state") next = { ...next, district: "" };
-    if (field === "postalCode" && latest.country === "IN") next = { ...next, state: "", district: "" };
+    if (latest.country === "IN") {
+      if (field === "district") next.city = "";
+      if (field === "state") next = { ...next, district: "", city: "" };
+      if (field === "postalCode") next = { ...next, state: "", district: "", city: "" };
+    }
     latestAddress.current = next;
     onChange(next);
   }

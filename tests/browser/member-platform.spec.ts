@@ -214,7 +214,7 @@ test("account profile saves private changes and retries failed saves", async ({
   await noOverflow(page);
 });
 
-test("address state changes clear district, preserve manual locality and support international entry", async ({
+test("address state changes clear dependent locations and keep landmarks", async ({
   page,
   context,
 }) => {
@@ -247,39 +247,28 @@ test("address state changes clear district, preserve manual locality and support
   await office
     .getByRole("combobox", { name: "District", exact: true })
     .selectOption("Patna");
-  await office.getByRole("textbox",{name:"Locality",exact:true}).fill("Bankipore");
+  await office.getByLabel("Landmark", { exact: true }).fill("Near Bankipore");
   await expect(
     office.getByRole("button", { name: "Fill from PIN", exact: true }),
   ).toHaveCount(0);
   await expect(office.locator(".address-location-grid > label")).toHaveText([
     "PIN",
-    /Locality/,
     /City/,
     /District/,
     /State \/ Union Territory/,
     /Country/,
   ]);
   await office.getByLabel("PIN", { exact: true }).fill("800001");
-  await expect(
-    office.getByRole("textbox", {
-      name: "Locality",
-      exact: true,
-    }),
-  ).toBeVisible();
-  await office
-    .getByRole("textbox", {name:"Locality",exact:true}).fill("Bankipore");
-  await expect(
-    office.getByRole("textbox", { name: "Locality", exact: true }),
-  ).toHaveValue("Bankipore");
+  await expect(office.getByRole("combobox", { name: "District", exact: true })).toHaveValue("Patna");
+  await office.getByLabel("City", { exact: true }).fill("Patna");
   await office
     .getByRole("combobox", { name: "State / Union Territory", exact: true })
     .selectOption("West Bengal");
   await expect(
     office.getByRole("combobox", { name: "District", exact: true }),
   ).toHaveValue("");
-  await expect(
-    office.getByRole("textbox", { name: "Locality", exact: true }),
-  ).toHaveValue("Bankipore");
+  await expect(office.getByLabel("City", { exact: true })).toHaveValue("");
+  await expect(office.getByLabel("Landmark", { exact: true })).toHaveValue("Near Bankipore");
   await expect(office.getByLabel("PIN", { exact: true })).toHaveValue("800001");
   await expect(
     office
@@ -289,10 +278,10 @@ test("address state changes clear district, preserve manual locality and support
   await office
     .getByRole("combobox", { name: "District", exact: true })
     .selectOption("Kolkata");
-  await expect(office.getByRole("textbox",{name:"Locality",exact:true})).toBeEditable();
+  await expect(office.getByLabel("City",{exact:true})).toBeEditable();
   await office.getByLabel("PIN", { exact: true }).fill("999999");
   await expect(office.getByLabel("PIN",{exact:true})).toHaveValue("999999");
-  await expect(office.getByRole("textbox",{name:"Locality",exact:true})).toBeEditable();
+  await expect(office.getByLabel("City",{exact:true})).toBeEditable();
   await office
     .getByRole("combobox", { name: "Country", exact: true })
     .selectOption("GB");
@@ -459,7 +448,7 @@ test("real postal reference persists a structured address and legacy text", asyn
   const result = await lookup.json();
   expect(result.localities.length).toBeGreaterThan(0);
   await residence.getByLabel("PIN", { exact: true }).fill("700001");
-  await residence.getByRole("textbox",{name:"Locality",exact:true}).fill(result.localities[0].locality);
+  await residence.getByLabel("Landmark", { exact: true }).fill("Near the post office");
   await residence.getByRole("textbox",{name:"City",exact:true}).fill(result.localities[0].city || result.localities[0].district);
   await residence
     .getByLabel("Address Line 1", { exact: true })
@@ -471,7 +460,8 @@ test("real postal reference persists a structured address and legacy text", asyn
   ).json();
   const address = JSON.parse(saved.details.residenceAddressStructured);
   expect(address.postalCode).toBe("700001");
-  expect(address.postalLocality).toBe(result.localities[0].locality);
+  expect(address.landmark).toBe("Near the post office");
+  expect(saved.details.residenceAddress).toContain("Near the post office");
   expect(saved.details.residenceAddress).toContain("24 Synthetic Member Lane");
   await page.reload();
   await expect(
@@ -780,7 +770,7 @@ test("PIN is first and automatically resolves without losing manual address line
     (await state.boundingBox())!.y,
   );
   await pin.fill("800001");
-  await office.getByRole("textbox",{name:"Locality",exact:true}).fill("Manual locality");
+  await office.getByLabel("Landmark",{exact:true}).fill("Manual landmark");
   await office.getByRole("textbox",{name:"City",exact:true}).fill("Manual city");
   await office
     .getByLabel("Address Line 1", { exact: true })
@@ -789,7 +779,7 @@ test("PIN is first and automatically resolves without losing manual address line
   await expect(
     office.getByRole("combobox", { name: "District", exact: true }),
   ).toHaveValue("Patna");
-  await expect(office.getByRole("textbox",{name:"Locality",exact:true})).toHaveValue("Manual locality");
+  await expect(office.getByLabel("Landmark",{exact:true})).toHaveValue("Manual landmark");
   await expect(office.getByRole("textbox",{name:"City",exact:true})).toHaveValue("Manual city");
   await expect(
     office.getByLabel("Address Line 1", { exact: true }),

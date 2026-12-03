@@ -127,7 +127,7 @@ test("contact optional details remain usable and inquiry failure preserves input
   await form.getByRole("checkbox").check();
   await form.locator(".inquiry-additional > summary").click();
   await form
-    .getByLabel("Subject (optional)", { exact: true })
+    .getByLabel("Subject", { exact: true })
     .fill("Synthetic layout check");
   await page.route("**/api/inquiries", (route) =>
     route.fulfill({
