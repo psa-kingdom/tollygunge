@@ -67,7 +67,7 @@ test(
         "/api/documents/" + randomUUID(),
       ])
         assert.equal((await request(path)).status, 401);
-      await assertPageRedirect(await request("/member", 0), "/member/events");
+      await assertPageRedirect(await request("/member", 0), "/member/application");
       await pool.query(
         'UPDATE public."user" SET "emailVerified"=false WHERE id=$1',
         [people[0]],
