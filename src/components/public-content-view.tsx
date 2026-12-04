@@ -1,7 +1,6 @@
 import { planTotal, defaultMembershipPlans, type MembershipPlanDetails } from "@/domain/membership-plans";
 import { showMemberSection } from "@/domain/people-placement";
 import type { PublicHistoricalEvent } from "@/lib/public-historical-events";
-import { HistoricalEventCard } from "./historical-event-card";
 import Link from "next/link";
 import Image from "next/image";
 import { PublicInquiry } from "./public-inquiry";
@@ -13,12 +12,12 @@ import {
 import { RichContent } from "./rich-content";
 import type { ContentBody } from "@/domain/operations";
 import { ResourceArticleCards, ResourceMediaGallery, type ResourceArticle, type ResourceImage } from "./resource-collections";
-import { eventTime } from "@/domain/event-flow";
-import styles from "./public-events-hero.module.css";
 export type PublicContentContext = {
   membershipPlans?: MembershipPlanDetails[];
   pastEvents?: PublicHistoricalEvent[];
   allPast?: boolean;
+  organiser?: "tpa" | "study-circle";
+  eventFilters?: string;
   defaultPage?: ContentBody;
   biographyTemplate?: string;
   importantLinks?: {
@@ -40,7 +39,8 @@ export type PublicContentContext = {
     has_banner?: boolean;
     id: string;
     title: string;
-    ends_at: string;
+    upcoming: boolean;
+    speakers?: { name: string }[];
     starts_at: string;
     location: string;
   }[];
@@ -64,20 +64,233 @@ export function PublicContentView({
   readOnly?: boolean;
 }) {
   const { people, media, events, articles } = context;
-  const upcoming = events.filter(event => new Date(event.ends_at) > new Date())
-    .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
   const visibleSections = data.sections
     .map((section, i) => ({ section, i }))
-    .filter(({ i }) => showMemberSection(page, i, people));
+    .filter(({ i }) => {
+      if (page === "events" && !readOnly && i === 0) {
+        return events.some(event => event.upcoming) ||
+          !(events.length || context.pastEvents?.length);
+      }
+      if (!readOnly && page === "resources" && i === 2 && !context.downloads?.length) return false;
+      return showMemberSection(page, i, people);
+    });
+  const contactPhoto = page === "contact" && !data.heroMediaId;
   const illustration =
     page === "membership" || page === "about"
       ? "/design/book-community-watercolor.webp"
       : page === "resources"
         ? "/design/book-knowledge-watercolor.webp"
         : undefined;
+  const cardsArchiveLink = () => {
+    const filters = new URLSearchParams(context.eventFilters);
+    filters.set("organiser", context.organiser ?? "tpa");
+    if (context.allPast) filters.delete("past");
+    else filters.set("past", "all");
+    return <Link className="button secondary public-event-archive-toggle" href={`/events?${filters}#section-1`}>
+      {context.allPast ? "Show recent events" : "View all past events"}
+    </Link>;
+  };
+  const renderSection = ({ section, i }: (typeof visibleSections)[number]) => (
+    <section
+      id={`section-${i}`}
+      className="content-section"
+      aria-labelledby={`section-heading-${i}`}
+      key={i}
+    >
+      <h2
+        data-cms-field={readOnly ? `sections.${i}.title` : undefined}
+        id={`section-heading-${i}`}
+        className={
+          section.titleSize
+            ? `content-title-${section.titleSize}`
+            : undefined
+        }
+      >
+        {page === "resources" && i === 1 && !readOnly ? "Gallery" : section.title}
+      </h2>
+      <div className="public-section-body">
+        {section.mediaId && (
+          <Image
+            unoptimized
+            src={`/media/${section.mediaId}`}
+            alt={section.mediaAlt || ""}
+            width={1000}
+            height={600}
+            style={{
+              width: "100%",
+              height: "auto",
+              borderRadius: 12,
+              marginBottom: 24,
+            }}
+          />
+        )}
+        <div
+          data-cms-field={readOnly ? `sections.${i}.text` : undefined}
+        >
+          {(page !== "events" || i >= 2 || readOnly) &&
+            <RichContent document={section.rich} text={section.text} />}
+          {page === "contact" && i === 1 && !section.mediaId && (
+            <Image className="contact-office-photo" src="/design/contact-collaboration.webp"
+              width={800} height={500} sizes="(max-width: 767px) 100vw, 40vw" alt="" />
+          )}
+        </div>
+        {["about", "governance"].includes(page) && (
+          <PublicGovernance
+            compact={page === "governance"}
+            biographyTemplate={context.biographyTemplate}
+            entries={people.filter(
+              (person) =>
+                person.published.page === page &&
+                person.published.section === i,
+            )}
+          />
+        )}
+        {page === "resources" && i === 1 && media.length > 0 && (
+          <>
+            <ResourceMediaGallery media={media.slice(0, 4)} preview={readOnly} />
+            {!readOnly && <Link className="button secondary resource-view-all" href="/media">View all gallery photos</Link>}
+          </>
+        )}
+        {page === "resources" && i === 2 && (
+          <div className="resource-row">
+            {context.downloads?.map((resource) => (
+              <article key={resource.id}>
+                <h3>
+                  <a
+                    href={
+                      resource.published.fileId
+                        ? `/downloads/${resource.id}`
+                        : resource.published.url
+                    }
+                  >
+                    {resource.published.title}
+                  </a>
+                </h3>
+                <p>{resource.published.description}</p>
+              </article>
+            ))}
+          </div>
+        )}
+        {page === "events" && i < 2 && (() => {
+          const cards = events.filter(event => event.upcoming === (i === 0))
+            .map(event => ({
+              title: event.title,
+              href: `/events/${event.id}`,
+              date: new Date(event.starts_at),
+              location: event.location,
+              speakers: event.speakers?.map(speaker => speaker.name).filter(Boolean).join(", "),
+              image: i === 0 && event.has_banner
+                ? `/api/event-banners/${event.id}`
+                : i === 0 && process.env.NODE_ENV === "development" && event.title.startsWith("[Demo] ")
+                  ? "/design/contact-discussion.webp"
+                  : undefined,
+            }));
+          if (i === 1) {
+            for (const event of context.pastEvents ?? []) {
+              cards.push({
+                title: event.title,
+                href: `/events/history/${event.date}`,
+                date: new Date(`${event.date}T12:00:00+05:30`),
+                location: event.location,
+                speakers: undefined,
+                image: undefined,
+              });
+            }
+          }
+          cards.sort((a, b) =>
+            (a.date.getTime() - b.date.getTime()) * (i === 0 ? 1 : -1));
+          if (!cards.length) return <p>{i === 0 ? "No upcoming events." : "No past events."}</p>;
+          return (
+            <div className={i === 0 ? "public-event-grid public-event-upcoming" : "public-event-grid"}>
+              {cards.map(card => (
+                <article key={card.href} className="public-event-detail-card">
+                  <div className="public-event-card-copy">
+                    <time dateTime={card.date.toISOString()}>
+                      {card.date.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "long" })}
+                    </time>
+                    <h3><Link href={card.href}>{card.title}</Link></h3>
+                    {card.location && <p>{card.location}</p>}
+                    {i === 0 && card.speakers && <p>{card.speakers}</p>}
+                  </div>
+                  {card.image && (
+                    <Image className="public-event-card-image" src={card.image} alt=""
+                      width={480} height={240} sizes="(max-width: 600px) 100vw, 35vw"
+                      unoptimized={card.image.startsWith("/api/")} />
+                  )}
+                </article>
+              ))}
+            </div>
+          );
+        })()}
+        {page === "events" && i === 1 && !readOnly && cardsArchiveLink()}
+        {page === "resources" && i === 0 && articles.length > 0 && (
+          <>
+            <ResourceArticleCards articles={articles.slice(0, 4)} />
+            {!readOnly && <Link className="button secondary resource-view-all" href="/blogs">View all blogs</Link>}
+          </>
+        )}
+        {page === "contact" && i === 3 && (
+          <fieldset
+            disabled={readOnly}
+            className="public-inquiry-container"
+          >
+            <PublicInquiry source="contact" />
+          </fieldset>
+        )}
+        {page === "membership" && i === 1 && (
+          <>
+            <div className="plan-grid">
+              {(context.membershipPlans ?? defaultMembershipPlans).map((plan) => (
+                <article className="plan-card" key={plan.code}>
+                  <span className="eyebrow">TPA MEMBERSHIP</span>
+                  <h3>{plan.name}</h3>
+                  <p>{plan.cost_configured ? new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(planTotal(plan) / 100) : "Cost awaiting publication"}</p>
+                  {plan.benefits && <p className="prose-text">{plan.benefits}</p>}
+                  {plan.code === "Free" && (
+                    <Link className="text-link" href="/signup">Join TPA </Link>
+                  )}
+                </article>
+              ))}
+            </div>
+            <div className="application-path">
+              <span className="page-index-label">
+                Your application journey
+              </span>
+              <ol>
+                {[
+                  "Choose a plan",
+                  "Add your details",
+                  "Upload documents",
+                  "Payment",
+                  "Association review",
+                  "Approval & membership number",
+                ].map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ol>
+            </div>
+          </>
+        )}
+        {page === "resources" && i === 3 && (
+          <ul className="resource-link-chips">
+            {(context.importantLinks ?? []).map(({ id, published: link }) => (
+              <li key={id}>
+                <a className="resource-link-chip" href={link.url}
+                  target="_blank" rel="noopener noreferrer"
+                  title={link.description || undefined}>
+                  {link.title}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
+
   return (
     <main id="main" className={`public-information public-page-${page}`}>
-      <div className={`page-heading ${page === "events" ? styles.hero : ""}`}>
+      <div className="page-heading">
         <div className="page-heading-copy">
           <span
             className="eyebrow"
@@ -91,7 +304,7 @@ export function PublicContentView({
               data.titleSize ? `content-title-${data.titleSize}` : undefined
             }
           >
-            {data.title}
+            {page === "events" && !readOnly ? "Events" : data.title}
           </h1>
           <div data-cms-field={readOnly ? "intro" : undefined}>
             <RichContent document={data.introRich} text={data.intro} />
@@ -107,239 +320,46 @@ export function PublicContentView({
             </a>
           )}
         </div>
-        {page === "events" ? (
-          <section className={styles.upcoming} id="section-0" aria-labelledby="section-heading-0">
-            <h2 id="section-heading-0" className={styles.sectionTitle}
-              data-cms-field={readOnly ? "sections.0.title" : undefined}>
-              {data.sections[0]?.title ?? "Upcoming events"}
-            </h2>
-            {upcoming.length ? upcoming.map(event => (
-              <article className={styles.event} key={event.id}>
-                {event.has_banner && (
-                  <Link href={`/events/${event.id}`} className={styles.banner} aria-label={`View ${event.title}`}>
-                    <Image unoptimized src={`/api/event-banners/${event.id}`} alt={`Banner for ${event.title}`}
-                      width={1000} height={600} sizes="(max-width: 800px) 100vw, 50vw" />
-                  </Link>
-                )}
-                <div className={styles.details}>
-                  <time className={styles.date} dateTime={new Date(event.starts_at).toISOString()}>
-                    {eventTime(event.starts_at)}
-                  </time>
-                  <h3><Link href={`/events/${event.id}`}>{event.title}</Link></h3>
-                  {event.location && <p className={styles.location}>{event.location}</p>}
-                  <Link className="button" href={`/events/${event.id}`}>View event &amp; register </Link>
-                </div>
-              </article>
-            )) : (
-              <div className={styles.empty}>
-                <p data-cms-field={readOnly ? "sections.0.text" : undefined}>
-                  {data.sections[0]?.text || "New events will appear here when registration opens."}
-                </p>
-              </div>
-            )}
-          </section>
-        ) : (data.heroMediaId || illustration) && (
+        {(data.heroMediaId || illustration || contactPhoto) && (
           <Image
             className="page-heading-art"
             data-cms-field={readOnly ? "heroMediaId" : undefined}
             src={
-              data.heroMediaId ? `/media/${data.heroMediaId}` : illustration!
+              data.heroMediaId ? `/media/${data.heroMediaId}` : contactPhoto ? "/design/contact-discussion.webp" : illustration!
             }
-            width={480}
-            height={480}
-            sizes="(max-width: 767px) 260px, 390px"
+            width={contactPhoto ? 1440 : 480}
+            height={contactPhoto ? 900 : 480}
+            sizes={contactPhoto ? "(max-width: 767px) 100vw, 50vw" : "(max-width: 767px) 260px, 390px"}
             alt={data.heroMediaId ? data.heroAlt || "" : ""}
             aria-hidden={!data.heroMediaId || undefined}
             unoptimized={Boolean(data.heroMediaId)}
           />
         )}
       </div>
+      {page === "events" && !readOnly && (
+        <nav className="public-event-organisers" aria-label="Event organiser">
+          {(["tpa", "study-circle"] as const).map((option) => {
+            const query = new URLSearchParams(context.eventFilters);
+            query.set("organiser", option);
+            return (
+              <Link key={option} href={`/events?${query}`}
+                aria-current={(context.organiser ?? "tpa") === option ? "page" : undefined}>
+                {option === "tpa" ? "TPA" : "Study Circle"}
+              </Link>
+            );
+          })}
+        </nav>
+      )}
       <div className="public-content-layout">
         <div className="content-page">
-          {visibleSections.filter(({ i }) =>
-            (page !== "events" || i !== 0) &&
-            (readOnly || page !== "resources" || i !== 2 || Boolean(context.downloads?.length))
-          ).map(({ section, i }) => (
-            <section
-              id={`section-${i}`}
-              className="content-section"
-              aria-labelledby={`section-heading-${i}`}
-              key={i}
-            >
-              <h2
-                data-cms-field={readOnly ? `sections.${i}.title` : undefined}
-                id={`section-heading-${i}`}
-                className={
-                  section.titleSize
-                    ? `content-title-${section.titleSize}`
-                    : undefined
-                }
-              >
-                {page === "resources" && i === 1 && !readOnly ? "Gallery" : section.title}
-              </h2>
-              <div className="public-section-body">
-                {section.mediaId && (
-                  <Image
-                    unoptimized
-                    src={`/media/${section.mediaId}`}
-                    alt={section.mediaAlt || ""}
-                    width={1000}
-                    height={600}
-                    style={{
-                      width: "100%",
-                      height: "auto",
-                      borderRadius: 12,
-                      marginBottom: 24,
-                    }}
-                  />
-                )}
-                <div
-                  data-cms-field={readOnly ? `sections.${i}.text` : undefined}
-                >
-                  <RichContent document={section.rich} text={section.text} />
-                </div>
-                {["about", "governance"].includes(page) && (
-                  <PublicGovernance
-                    compact={page === "governance"}
-                    biographyTemplate={context.biographyTemplate}
-                    entries={people.filter(
-                      (person) =>
-                        person.published.page === page &&
-                        person.published.section === i,
-                    )}
-                  />
-                )}
-                {page === "resources" && i === 1 && media.length > 0 && (
-                  <>
-                    <ResourceMediaGallery media={media.slice(0, 4)} preview={readOnly} />
-                    {!readOnly && <Link className="button secondary resource-view-all" href="/media">View all gallery photos</Link>}
-                  </>
-                )}
-                {page === "resources" && i === 2 && (
-                  <div className="resource-row">
-                    {context.downloads?.map((resource) => (
-                      <article key={resource.id}>
-                        <h3>
-                          <a
-                            href={
-                              resource.published.fileId
-                                ? `/downloads/${resource.id}`
-                                : resource.published.url
-                            }
-                          >
-                            {resource.published.title}
-                          </a>
-                        </h3>
-                        <p>{resource.published.description}</p>
-                      </article>
-                    ))}
-                  </div>
-                )}
-                {page === "events" &&
-                  i < 2 &&
-                  events
-                    .filter((event) =>
-                      i === 0
-                        ? new Date(event.ends_at) > new Date()
-                        : new Date(event.ends_at) <= new Date(),
-                    )
-                    .map((event) => (
-                      <article className="event-row" key={event.id}>
-                        <div>
-                          <h3>
-                            <Link href={`/events/${event.id}`}>
-                              {event.title}
-                            </Link>
-                          </h3>
-                          <p>
-                            {new Date(event.starts_at).toLocaleString("en-IN", {
-                              timeZone: "Asia/Kolkata",
-                            })}{" "}
-                            IST · {event.location}
-                          </p>
-                        </div>
-                        <Link
-                          className="text-link"
-                          href={`/events/${event.id}`}
-                        >
-                          View event
-                        </Link>
-                      </article>
-                    ))}
-                {page === "events" &&
-                  i === 1 &&
-                  context.pastEvents?.map((event) => (
-                    <HistoricalEventCard key={event.date} event={event} />
-                  ))}
-                {page === "events" && i === 1 && !readOnly && (
-                  <Link className="button secondary" href={context.allPast ? "/events#section-1" : "/events?past=all#section-1"}>
-                    {context.allPast ? "Show recent events" : "View all past events"}
-                  </Link>
-                )}
-                {page === "resources" && i === 0 && articles.length > 0 && (
-                  <>
-                    <ResourceArticleCards articles={articles.slice(0, 4)} />
-                    {!readOnly && <Link className="button secondary resource-view-all" href="/blogs">View all blogs</Link>}
-                  </>
-                )}
-                {page === "contact" && i === 3 && (
-                  <fieldset
-                    disabled={readOnly}
-                    className="public-inquiry-container"
-                  >
-                    <PublicInquiry source="contact" />
-                  </fieldset>
-                )}
-                {page === "membership" && i === 1 && (
-                  <>
-                    <div className="plan-grid">
-                      {(context.membershipPlans ?? defaultMembershipPlans).map((plan) => (
-                        <article className="plan-card" key={plan.code}>
-                          <span className="eyebrow">TPA MEMBERSHIP</span>
-                          <h3>{plan.name}</h3>
-                          <p>{plan.cost_configured ? new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(planTotal(plan) / 100) : "Cost awaiting publication"}</p>
-                          {plan.benefits && <p className="prose-text">{plan.benefits}</p>}
-                          {plan.code === "Free" && (
-                            <Link className="text-link" href="/signup">Join TPA </Link>
-                          )}
-                        </article>
-                      ))}
-                    </div>
-                    <div className="application-path">
-                      <span className="page-index-label">
-                        Your application journey
-                      </span>
-                      <ol>
-                        {[
-                          "Choose a plan",
-                          "Add your details",
-                          "Upload documents",
-                          "Payment",
-                          "Association review",
-                          "Approval & membership number",
-                        ].map((step) => (
-                          <li key={step}>{step}</li>
-                        ))}
-                      </ol>
-                    </div>
-                  </>
-                )}
-                {page === "resources" && i === 3 && (
-                  <ul className="resource-link-chips">
-                    {(context.importantLinks ?? []).map(({ id, published: link }) => (
-                      <li key={id}>
-                        <a className="resource-link-chip" href={link.url}
-                          target="_blank" rel="noopener noreferrer"
-                          title={link.description || undefined}>
-                          {link.title}
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+          {page === "contact" ? (
+            <>
+              {visibleSections.filter(({ i }) => i === 3).map(renderSection)}
+              <div className="public-contact-details">
+                {visibleSections.filter(({ i }) => i !== 3).map(renderSection)}
               </div>
-            </section>
-          ))}
+            </>
+          ) : visibleSections.map(renderSection)}
         </div>
       </div>
     </main>
