@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { authorized, operation, jsonBody, audit, OperationError } from '@/lib/operation-api';
 import { getDatabase } from '@/lib/database';
+import { ensureHistoricalFinanceEvent, historicalFinanceDate, historicalFinanceEvents, historicalFinanceId } from '@/lib/finance-events';
+import { validEventDate } from '@/domain/event-date-range';
 import { record, uuid, version } from '@/domain/operations';
 import { assetInput, eventResourceUrl } from '@/domain/event-engagement';
 import { hasPermission } from '@/domain/access';
@@ -9,9 +11,28 @@ import { MAX_DOCUMENT_BYTES, validateDocument, matchesFileSignature } from '@/do
 import { eventAssetStorage, privateStorageConfigured } from '@/lib/private-storage';
 import { uploadWithCleanup, UploadFailure } from '@/domain/upload-workflow';
 export const runtime='nodejs';
+
+async function resourceEvent(value: unknown) {
+ const date = typeof value === "string" ? validEventDate(value) : "";
+ const id = date ? historicalFinanceId(date) : uuid(value);
+ const historicalDate = date || historicalFinanceDate(id);
+ if (!historicalDate) return { id, historical: null, publicPage: false };
+ const { rows: [published] } = await getDatabase().query(
+   `SELECT title,location,deleted_at FROM tpa.historical_event_details
+    WHERE source_date=$1 AND source_date<=(now() AT TIME ZONE 'Asia/Kolkata')::date`, [historicalDate],
+ );
+ if (published?.deleted_at) throw new OperationError("Historical event not found.",404);
+ if (published) return { id, publicPage: true, historical: {
+   id,date:historicalDate,title:published.title,location:published.location,
+   starts_at:`${historicalDate}T12:00:00+05:30`,ends_at:`${historicalDate}T13:00:00+05:30`,
+ } };
+ const historical = (await historicalFinanceEvents(historicalDate)).find(event => event.id === id);
+ if (!historical) throw new OperationError("Historical event not found.",404);
+ return { id,historical,publicPage:false };
+}
 export async function GET(request:Request) {return operation(async()=>{
- const actor=await authorized(request,'events:manage');const eventId=uuid(new URL(request.url).searchParams.get('eventId'));
- return {assets:(await getDatabase().query("SELECT * FROM tpa.event_assets WHERE event_id=$1 AND ($2 OR eligibility<>'finance') ORDER BY uploaded_at DESC",[eventId,hasPermission(actor.roles,'payments:manage')])).rows,
+ const actor=await authorized(request,'events:manage');const {id:eventId,publicPage}=await resourceEvent(new URL(request.url).searchParams.get('eventId'));
+ return {publicPage, assets:(await getDatabase().query("SELECT * FROM tpa.event_assets WHERE event_id=$1 AND ($2 OR eligibility<>'finance') ORDER BY uploaded_at DESC",[eventId,hasPermission(actor.roles,'payments:manage')])).rows,
  members:(await getDatabase().query(`SELECT DISTINCT u.id,u.name FROM public."user" u JOIN tpa.people p ON p.user_id=u.id JOIN tpa.memberships m ON m.person_id=p.id ORDER BY u.name,u.id LIMIT 10000`)).rows};
 });}
 export async function POST(request:Request) {return operation(async()=>{
@@ -23,7 +44,11 @@ export async function POST(request:Request) {return operation(async()=>{
   body=record(JSON.parse(String(form.get('details'))));const upload=form.get('file');
   if(!(upload instanceof File)) throw new OperationError('Choose a PDF, PPTX, JPEG or PNG.');file=upload;
  }else body=record(await jsonBody(request));
- const input=assetInput(body),eventId=uuid(body.eventId),id=body.id?uuid(body.id):randomUUID();
+ const input=assetInput(body), target=await resourceEvent(body.eventId), eventId=target.id, id=body.id?uuid(body.id):randomUUID();
+ if(target.historical && ["confirmed","attended"].includes(input.eligibility))
+  throw new OperationError("Choose public, members, or selected members for this historical event.");
+ if(target.historical && !target.publicPage && input.status==="published" && input.eligibility==="public")
+  throw new OperationError("Add the historical event’s public details before publishing a public resource.");
  if(input.eligibility==='finance'&&!hasPermission(actor.roles,'payments:manage')) throw new OperationError('Financial resources require finance permission.',403);
  const url=body.url?eventResourceUrl(body.url):null;
  let bytes:Uint8Array|undefined;
@@ -44,8 +69,8 @@ export async function POST(request:Request) {return operation(async()=>{
  if(file&&!privateStorageConfigured()) throw new OperationError('Private storage is unavailable.',503);
  const c=await getDatabase().connect();
  try {await c.query('BEGIN');
+  if(target.historical) await ensureHistoricalFinanceEvent(c,actor.id,target.historical);
   const event=(await c.query('SELECT * FROM tpa.events WHERE id=$1 AND deleted_at IS NULL FOR UPDATE',[eventId])).rows[0];if(!event) throw new OperationError('Event not found.',404);
-  if(event.archived_at) throw new OperationError('Reopen the event before changing resources.',409);
   if(input.type==='photos' && (url || (file && !['image/jpeg','image/png'].includes(file.type)))) throw new OperationError('Upload event photos as JPEG or PNG files.');
   if(body.id) {const prior=(await c.query('SELECT eligibility FROM tpa.event_assets WHERE id=$1 AND event_id=$2 FOR UPDATE',[id,eventId])).rows[0];if(prior?.eligibility==='finance'&&!hasPermission(actor.roles,'payments:manage')) throw new OperationError('Financial resources require finance permission.',403);}
   if(input.selectedMembers.length && (await c.query(`SELECT DISTINCT p.user_id FROM tpa.people p JOIN tpa.memberships m ON m.person_id=p.id WHERE p.user_id=ANY($1::text[])`,[input.selectedMembers])).rowCount!==input.selectedMembers.length) throw new OperationError('Select existing member accounts.');

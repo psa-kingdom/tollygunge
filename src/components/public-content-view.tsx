@@ -199,7 +199,7 @@ export function PublicContentView({
                 date: new Date(`${event.date}T12:00:00+05:30`),
                 location: event.location,
                 speakers: event.speakers.split(/[;\n]+/).map(name => name.trim()).filter(Boolean).join(", "),
-                image: historicalCovers[event.date],
+                image: historicalCovers[event.date] ?? (event.photoAssetId ? `/api/event-assets/${event.photoAssetId}?view=photo` : undefined),
               });
             }
           }

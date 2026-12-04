@@ -1,3 +1,5 @@
+import { historicalFinanceId } from "@/lib/finance-events";
+import { PublicEventResources } from "@/components/public-event-resources";
 import { BackLink } from "@/components/back-link";
 import { cache } from "react";
 import { notFound } from "next/navigation";
@@ -23,6 +25,7 @@ export default async function Page({ params }: { params: Promise<{ date: string 
   return <SiteShell><main id="main" className="public-information public-page-events historical-event-detail">
     <PublicBreadcrumbs section="Events" href="/events" title={event.title} />
     <HistoricalEventCard event={event} detail />
+    <PublicEventResources eventId={historicalFinanceId(date)} />
     <BackLink href="/member/events">Back to my events</BackLink>
   </main></SiteShell>;
 }

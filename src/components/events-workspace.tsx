@@ -931,7 +931,7 @@ function EventDetails({
                   </section>
                 )}
                 {!frozen && <AddEventParticipant eventKey={eventKey} saved={async () => { await load(); await refresh(); }} />}
-                {event && !event.archived_at && <EventEngagementPanel eventId={event.id} eventVersion={event.version} resourcesOnly />}
+                <EventEngagementPanel eventId={eventKey} eventVersion={event?.version} historical={!event} resourcesOnly />
                 {publishError && <p role="alert">{publishError}</p>}
                 {event?.status === "draft" && !frozen && (
                   <footer className={styles.actions}>

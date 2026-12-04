@@ -4,10 +4,12 @@ import { getDatabase } from "@/lib/database";
 export async function publicEventPhotos(eventId?: string) {
   if (!process.env.DATABASE_URL) return [];
   return (await getDatabase().query<{id: string; title: string; event_title: string}>(
-    `SELECT a.id,a.title,e.title AS event_title FROM tpa.event_assets a JOIN tpa.events e ON e.id=a.event_id
+    `SELECT a.id,a.title,coalesce(h.title,e.title) AS event_title FROM tpa.event_assets a JOIN tpa.events e ON e.id=a.event_id
+     LEFT JOIN tpa.historical_event_details h ON h.source_date=e.historical_finance_date
      WHERE ($1::uuid IS NULL OR e.id=$1) AND a.type='photos' AND a.status='published'
        AND a.eligibility='public' AND a.content_type IN ('image/jpeg','image/png')
-       AND e.visibility='public' AND e.status='published' AND e.deleted_at IS NULL
+       AND e.visibility='public' AND e.deleted_at IS NULL
+       AND ((e.historical_finance_date IS NULL AND e.status='published') OR (h.source_date IS NOT NULL AND h.deleted_at IS NULL))
      ORDER BY a.uploaded_at DESC, a.id`, [eventId ?? null],
   )).rows;
 }
@@ -32,8 +34,10 @@ export async function PublicEventPhotos({ eventId, photos: suppliedPhotos }: {
 export async function PublicEventResources({ eventId }: { eventId: string }) {
   const resources = (await getDatabase().query(
     `SELECT a.id,a.title,a.description FROM tpa.event_assets a JOIN tpa.events e ON e.id=a.event_id
+     LEFT JOIN tpa.historical_event_details h ON h.source_date=e.historical_finance_date
      WHERE a.event_id=$1 AND a.type<>'photos' AND a.status='published' AND a.eligibility='public'
-       AND e.visibility='public' AND e.status='published' AND e.deleted_at IS NULL ORDER BY a.uploaded_at DESC`, [eventId],
+       AND e.visibility='public' AND e.deleted_at IS NULL
+       AND ((e.historical_finance_date IS NULL AND e.status='published') OR (h.source_date IS NOT NULL AND h.deleted_at IS NULL)) ORDER BY a.uploaded_at DESC`, [eventId],
   )).rows;
   return <>
     {resources.length > 0 && <section className="content-section">

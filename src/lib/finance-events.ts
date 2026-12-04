@@ -43,9 +43,9 @@ export async function financeEventExists(id: string) {
 export async function ensureHistoricalFinanceEvent(
   client: PoolClient,
   actorId: string,
-  event: Awaited<ReturnType<typeof historicalFinanceEvents>>[number],
+  event: Pick<Awaited<ReturnType<typeof historicalFinanceEvents>>[number], "id" | "date" | "title" | "location" | "starts_at" | "ends_at">,
 ) {
-  // The operational row supplies the finance foreign key. The workbook remains
+  // The operational row supplies the foreign key for finance entries and resources. The workbook remains
   // the source of the event's title, date, venue and participant register.
   await client.query(
     `INSERT INTO tpa.events(id,title,description,location,starts_at,ends_at,capacity,updated_by,booking_closed,historical_finance_date)
