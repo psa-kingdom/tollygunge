@@ -31,7 +31,7 @@ export async function financeHistory(
   if (actor) await audit(c, actor, "finance." + action, id);
 }
 export function financeWriter(actor: FinanceActor, action?: unknown) {
-  const expenses = action === "sheet.save" || action === "sheet.add";
+  const expenses = ["sheet.save", "sheet.add", "income.save", "income.add"].includes(String(action));
   if (!canWriteFinance(actor.roles, expenses))
     throw new OperationError(
       "Finance reviewers cannot enter submissions.",
@@ -45,21 +45,22 @@ export async function financeRead(params: URLSearchParams) {
   if (from && to && from > to)
     throw new OperationError("Start date must be before end date.");
   const db = getDatabase();
+  const scope = params.get("scope");
   const entries = (
     await db.query(
-      `SELECT f.*,f.entry_date::text AS entry_date,e.title AS event_title,coalesce(u.name,CASE WHEN f.source='member' AND r.participant_id IS NOT NULL THEN 'Event participant' ELSE 'Legacy import' END) AS creator_name,rv.name AS reviewer_name,p.id AS proof_id,p.content_type AS proof_type,
+      `SELECT f.*,f.entry_date::text AS entry_date,coalesce(e.title,'Others') AS event_title,coalesce(u.name,CASE WHEN f.source='member' AND r.participant_id IS NOT NULL THEN 'Event participant' ELSE 'Legacy import' END) AS creator_name,rv.name AS reviewer_name,p.id AS proof_id,p.content_type AS proof_type,
  coalesce((SELECT name FROM tpa.event_registration_contacts WHERE registration_id=r.id), f.manual_participant_name) AS participant_name,
  coalesce((SELECT jsonb_agg(jsonb_build_object('action',h.action,'created_at',h.created_at,'actor',hu.name,'details',h.details) ORDER BY h.id) FROM tpa.finance_history h LEFT JOIN public."user" hu ON hu.id=h.actor_id WHERE h.entry_id=f.id),'[]') AS history
- FROM tpa.finance_entries f JOIN tpa.events e ON e.id=f.event_id LEFT JOIN public."user" u ON u.id=f.created_by
+ FROM tpa.finance_entries f LEFT JOIN tpa.events e ON e.id=f.event_id LEFT JOIN public."user" u ON u.id=f.created_by
  LEFT JOIN public."user" rv ON rv.id=f.reviewed_by LEFT JOIN tpa.finance_proofs p ON p.entry_id=f.id
  LEFT JOIN tpa.event_registrations r ON r.id=f.registration_id
- WHERE e.deleted_at IS NULL AND ($1::uuid IS NULL OR f.event_id=$1) ORDER BY f.created_at DESC,f.id`,
-      [eventId],
+ WHERE e.deleted_at IS NULL AND ($1::uuid IS NULL OR f.event_id=$1) AND ($2::text IS NULL OR ($2='others' AND f.event_id IS NULL) OR ($2='events' AND f.event_id IS NOT NULL)) ORDER BY f.created_at DESC,f.id`,
+      [eventId, scope],
     )
   ).rows;
   // Expense filtering uses the actual line date, not the sheet submission date.
   const rows = entries.flatMap((f) => {
-    if (f.kind === "expenses") {
+    if (["expenses","income"].includes(f.kind)) {
       const lines = f.lines.filter(
         (l: { date: string }) =>
           (!from || l.date >= from) && (!to || l.date <= to),
@@ -91,6 +92,7 @@ export async function financeRead(params: URLSearchParams) {
     entries: rows,
     totals: financeTotals(rows),
     filters: { eventId, from, to },
+    categories: (await db.query("SELECT kind,name FROM tpa.finance_categories ORDER BY lower(name)")).rows,
     events: [
       ...(await db.query(
         `SELECT e.id,e.title,e.starts_at,e.ends_at,e.location,e.status,e.completed_at,e.archived_at,
@@ -102,7 +104,7 @@ export async function financeRead(params: URLSearchParams) {
     registrations: eventId
       ? (
           await db.query(
-            `SELECT r.id,r.fee_paise,r.payment_status,r.status,u.name FROM tpa.event_registrations r JOIN tpa.event_registration_contacts u ON u.registration_id=r.id WHERE r.event_id=$1 ORDER BY u.name,r.id`,
+            `SELECT r.id,r.fee_paise,r.payment_status,r.status,u.name,u.email FROM tpa.event_registrations r JOIN tpa.event_registration_contacts u ON u.registration_id=r.id WHERE r.event_id=$1 ORDER BY u.name,r.id`,
             [eventId],
           )
         ).rows
@@ -117,7 +119,7 @@ export async function memberRegistration(
 ) {
   const r = (
     await c.query(
-      "SELECT * FROM tpa.event_registrations WHERE id=$1 AND event_id=$2 FOR UPDATE",
+      "SELECT * FROM tpa.event_registrations WHERE id=$1 AND event_id IS NOT DISTINCT FROM $2 FOR UPDATE",
       [registrationId, eventId],
     )
   ).rows[0];
@@ -144,7 +146,7 @@ export async function createReceipt(
   const eventId = uuid(i.eventId),
     event = await lockOperationalEvent(c, eventId);
   editableEvent(event);
-  if (event.status === "cancelled" || (member && event.status !== "published"))
+  if (event.deleted_at || event.status === "cancelled" || (member && event.status !== "published"))
     throw new OperationError("Event is not accepting receipts.", 409);
   const registrationId = i.registrationId ? uuid(i.registrationId) : null;
   if (member && !registrationId)
@@ -160,6 +162,10 @@ export async function createReceipt(
   const amount = financeAmount(i.amountPaise);
   if (registration && amount !== registration.fee_paise)
     throw new OperationError("Submit the full registration fee.");
+  const participantEmail = !member && i.participantEmail ? text(i.participantEmail, "Participant email", 254) : null;
+  if (participantEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(participantEmail)) throw new OperationError("Enter a valid participant email.");
+  const paymentAt = i.paymentAt ? new Date(String(i.paymentAt)) : null;
+  if (paymentAt && !Number.isFinite(paymentAt.getTime())) throw new OperationError("Enter a valid payment time.");
   const manualParticipant =
     !member && !registration && i.participantName !== undefined
       ? text(i.participantName, "Participant name", 160, 1)
@@ -171,12 +177,12 @@ export async function createReceipt(
         : text(i.label, "Source of funds", 160, 3);
   const date = financeDate(i.date),
     method = text(i.method, "Method", 80, 1),
-    reference = text(i.reference, "Reference", 200, 3),
-    note = text(i.note ?? "", "Note", 1000, member ? 0 : 3);
+    reference = text(i.reference ?? "", "Reference", 200, manualParticipant ? 0 : 3),
+    note = text(i.note ?? "", "Note", 1000, member || manualParticipant ? 0 : 3);
   if (!member) await requireFinanceReviewer(c);
   await c.query(
-    `INSERT INTO tpa.finance_entries(id,event_id,kind,source,registration_id,label,amount_paise,entry_date,method,reference,note,status,created_by,manual_participant_name)
- VALUES($1,$2,'receipt',$3,$4,$5,$6,$7,$8,$9,$10,'submitted',$11,$12)`,
+    `INSERT INTO tpa.finance_entries(id,event_id,kind,source,registration_id,label,amount_paise,entry_date,method,reference,note,status,created_by,manual_participant_name,participant_email,payment_at)
+ VALUES($1,$2,'receipt',$3,$4,$5,$6,$7,$8,$9,$10,'submitted',$11,$12,$13,$14)`,
     [
       id,
       eventId,
@@ -190,6 +196,8 @@ export async function createReceipt(
       note,
       actor.id,
       manualParticipant,
+      participantEmail,
+      paymentAt,
     ],
   );
   await financeHistory(c, id, actor.id, "submitted", {
@@ -230,7 +238,7 @@ async function registrationTransition(
   if (!f.registration_id) return;
   const r = (
     await c.query(
-      "SELECT * FROM tpa.event_registrations WHERE id=$1 AND event_id=$2 FOR UPDATE",
+      "SELECT * FROM tpa.event_registrations WHERE id=$1 AND event_id IS NOT DISTINCT FROM $2 FOR UPDATE",
       [f.registration_id, event.id],
     )
   ).rows[0];
@@ -336,10 +344,10 @@ export async function financeMutation(
 ) {
   const action = String(i.action);
   if (action === "receipt.create") return createReceipt(c, actor, i);
-  const eventId = uuid(i.eventId),
-    e = await lockOperationalEvent(c, eventId);
-  editableEvent(e);
-  if (e.status === "cancelled")
+  const eventId = i.eventId == null ? null : uuid(i.eventId),
+    e = eventId ? await lockOperationalEvent(c, eventId) : null;
+  if (e) editableEvent(e);
+  if (e?.status === "cancelled" || e?.deleted_at)
     throw new OperationError(
       "Reopen or correct the event before changing finances.",
       409,
@@ -347,7 +355,7 @@ export async function financeMutation(
   if (["approve", "return"].includes(action)) {
     const f = (
       await c.query(
-        "SELECT * FROM tpa.finance_entries WHERE id=$1 AND event_id=$2 FOR UPDATE",
+        "SELECT * FROM tpa.finance_entries WHERE id=$1 AND event_id IS NOT DISTINCT FROM $2 FOR UPDATE",
         [uuid(i.id), eventId],
       )
     ).rows[0];
@@ -372,7 +380,7 @@ export async function financeMutation(
       if (f.replaces_id) {
         const prior = (
           await c.query(
-            "SELECT * FROM tpa.finance_entries WHERE id=$1 AND event_id=$2 AND status='approved' FOR UPDATE",
+            "SELECT * FROM tpa.finance_entries WHERE id=$1 AND event_id IS NOT DISTINCT FROM $2 AND status='approved' FOR UPDATE",
             [f.replaces_id, eventId],
           )
         ).rows[0];
@@ -386,7 +394,7 @@ export async function financeMutation(
           [prior.id],
         );
       }
-      if (f.kind !== "expenses" && f.registration_id && !f.replaces_id)
+      if (e && f.kind !== "expenses" && f.registration_id && !f.replaces_id)
         await registrationTransition(c, actor, f, e);
     }
     await c.query(
@@ -442,6 +450,8 @@ export async function financeMutation(
     ![
       "sheet.save",
       "sheet.add",
+      "income.save",
+      "income.add",
       "entry.resubmit",
       "receipt.correct",
       "refund.correct",
@@ -451,7 +461,7 @@ export async function financeMutation(
   const existing = i.existingId
     ? (
         await c.query(
-          "SELECT * FROM tpa.finance_entries WHERE id=$1 AND event_id=$2 FOR UPDATE",
+          "SELECT * FROM tpa.finance_entries WHERE id=$1 AND event_id IS NOT DISTINCT FROM $2 FOR UPDATE",
           [uuid(i.existingId), eventId],
         )
       ).rows[0]
@@ -476,22 +486,25 @@ export async function financeMutation(
       "Only the author can revise this submission.",
       403,
     );
+  if (!eventId && !["sheet.add","sheet.save","income.add","income.save"].includes(action)) throw new OperationError("Choose an event.");
   let lines: FinanceLine[] = [],
     amount = 0,
     label = "",
-    kind = "expenses",
+    kind = action.startsWith("income.") ? "income" : "expenses",
     registrationId = null,
     method = "",
     reference = "",
     note = text(i.note ?? "", "Note", 1000);
-  const expenseSheet = action === "sheet.save" || action === "sheet.add";
+  const expenseSheet = ["sheet.save", "sheet.add", "income.save", "income.add"].includes(String(action));
   const date = financeDate(expenseSheet ? i.date ?? financeToday() : i.date);
   let replacesId = existing?.replaces_id ?? null;
   let manualParticipant: string | null =
     existing?.manual_participant_name ?? null;
+  let participantEmail = existing?.participant_email ?? null;
+  let paymentAt = existing?.payment_at ?? null;
   if (expenseSheet) {
     try {
-      lines = i.void === true ? [] : expenseLines(i.lines, date);
+      lines = i.void === true ? [] : expenseLines(i.lines, date, i.submit !== true);
     } catch (error) {
       throw new OperationError(error instanceof Error ? error.message : "Check the expense lines.");
     }
@@ -503,22 +516,22 @@ export async function financeMutation(
         "An approved sheet and void reason are required.",
       );
     amount = lines.reduce((n, l) => n + l.amountPaise, 0);
-    label = "Event expense sheet";
-    if (existing && existing.kind !== "expenses")
+    label = kind === "income" ? "Other income" : "Expense sheet";
+    if (existing && existing.kind !== kind)
       throw new OperationError("Choose an expense sheet.");
-    if (action === "sheet.add" && (existing || i.replacesId || i.void === true))
+    if (action.endsWith(".add") && (existing || i.replacesId || i.void === true))
       throw new OperationError(
         "A new expense submission cannot replace an existing sheet.",
       );
-    if (action === "sheet.save") {
+    if (action.endsWith(".save")) {
       const target = i.replacesId ? uuid(i.replacesId) : existing?.replaces_id;
       // Unlinked existing drafts are additions. Legacy create requests still revise a single approved sheet.
       const approved =
         target || !existing
           ? (
               await c.query(
-                "SELECT id FROM tpa.finance_entries WHERE event_id=$1 AND kind='expenses' AND status='approved' AND ($2::uuid IS NULL OR id=$2) ORDER BY reviewed_at DESC NULLS LAST, id LIMIT 2",
-                [eventId, target ?? null],
+                "SELECT id FROM tpa.finance_entries WHERE event_id IS NOT DISTINCT FROM $1 AND kind=$3 AND status='approved' AND ($2::uuid IS NULL OR id=$2) ORDER BY reviewed_at DESC NULLS LAST, id LIMIT 2",
+                [eventId, target ?? null, kind],
               )
             ).rows
           : [];
@@ -555,6 +568,8 @@ export async function financeMutation(
       kind = prior.kind;
       registrationId = prior.registration_id;
       manualParticipant = prior.manual_participant_name;
+      participantEmail = prior.participant_email;
+      paymentAt = prior.payment_at;
       if (
         registrationId &&
         Number(i.amountPaise) !== Number(prior.amount_paise)
@@ -577,15 +592,15 @@ export async function financeMutation(
     if (registrationId && !replacesId) {
       const r =
         kind === "receipt"
-          ? await memberRegistration(c, eventId, registrationId)
+          ? await memberRegistration(c, eventId!, registrationId)
           : null;
       if (r && r.fee_paise !== amount)
         throw new OperationError("Submit the full fee.");
     }
   }
   const id = existing?.id ?? uuid(i.id),
-    status = i.submit === true || kind !== "expenses" ? "submitted" : "draft";
-  if (status === "submitted") await requireFinanceReviewer(c, kind === "expenses");
+    status = i.submit === true || !expenseSheet ? "submitted" : "draft";
+  if (status === "submitted") await requireFinanceReviewer(c, expenseSheet);
   if (existing)
     await c.query(
       `UPDATE tpa.finance_entries SET lines=$2,amount_paise=$3,entry_date=$4,label=$5,method=$6,reference=$7,note=$8,status=$9,manual_participant_name=$10,version=version+1 WHERE id=$1`,
@@ -604,7 +619,7 @@ export async function financeMutation(
     );
   else
     await c.query(
-      `INSERT INTO tpa.finance_entries(id,event_id,kind,source,registration_id,label,amount_paise,entry_date,method,reference,note,lines,status,replaces_id,created_by,manual_participant_name) VALUES($1,$2,$3,'admin',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+      `INSERT INTO tpa.finance_entries(id,event_id,kind,source,registration_id,label,amount_paise,entry_date,method,reference,note,lines,status,replaces_id,created_by,manual_participant_name,participant_email,payment_at) VALUES($1,$2,$3,'admin',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
       [
         id,
         eventId,
@@ -621,6 +636,8 @@ export async function financeMutation(
         replacesId,
         actor.id,
         manualParticipant,
+        participantEmail,
+        paymentAt,
       ],
     );
   await financeHistory(c, id, actor.id, status, { lines, amount, date, note });

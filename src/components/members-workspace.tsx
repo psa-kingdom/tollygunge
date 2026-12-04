@@ -1,4 +1,5 @@
 "use client";
+import { BackLink } from "@/components/back-link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ProfilePreview, ProfileInspector } from "./profile-preview";
 import { CopyValue, StatusBadge } from "./portal-values";
@@ -6,7 +7,6 @@ import { api } from "./operations-client";
 import { ParticipantDirectory } from "./participant-directory";
 import { MemberRegister } from "./member-register";
 import { useSearchParams } from "next/navigation";
-import Link from "./navigation-link";
 type Person = {
   id: string;
   person_id: string | null;
@@ -67,9 +67,7 @@ export function MembersWorkspace({
         />
       ) : (
         <>
-          <Link href="/admin/workspaces/members">
-             Back to association directory
-          </Link>
+          <BackLink href="/admin/workspaces/members">Back to association directory</BackLink>
           <AccountDirectory key={recordId ?? "accounts"} />
         </>
       )}

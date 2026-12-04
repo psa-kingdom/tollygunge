@@ -740,3 +740,8 @@
   outline: 2px solid var(--portal-focus, var(--link));
   outline-offset: 3px;
 }
+
+.tabs button[aria-pressed="true"] { border-color: var(--link); color: var(--link); font-weight: 700; }
+
+.line > label { min-width: 0; }
+.line input[type=file] { max-width: 100%; }

@@ -80,7 +80,7 @@ export function canReviewFinanceEntry(
   entry: { source: string; kind: string },
 ) {
   if (scope === "member") return entry.source === "member";
-  return entry.source !== "member" && (scope === "staff" || entry.kind === "expenses");
+  return entry.source !== "member" && (scope === "staff" || entry.kind === "expenses" || entry.kind === "income");
 }
 
 export function staffRoleLabel(role: string) { return role === "finance_approver" ? "Finance Approver" : role === "administrator" ? "Admin" : role === "super_administrator" ? "Super admin" : role.replaceAll("_", " "); }

@@ -1,4 +1,4 @@
-import { record, text } from "./operations";
+import { record, text, uuid } from "./operations";
 export type FinanceLine = {
   header: string;
   description: string;
@@ -6,6 +6,7 @@ export type FinanceLine = {
   amountPaise: number;
   vendor: string;
   note: string;
+  attachmentId?: string;
 };
 export function financeDate(value: unknown) {
   const s = text(value, "Transaction date", 10, 10);
@@ -30,17 +31,18 @@ export function financeAmount(value: unknown) {
 export function financeToday() {
   return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 }
-export function expenseLines(value: unknown, date = financeToday()): FinanceLine[] {
+export function expenseLines(value: unknown, date = financeToday(), draft = false): FinanceLine[] {
   if (!Array.isArray(value) || !value.length || value.length > 200)
     throw Error("Add between 1 and 200 expense lines.");
   return value.map((item) => {
     const v = record(item);
-    const header = text(v.header, "Expense header", 160, 1);
+    const header = text(v.header, "Header", 160, draft ? 0 : 1);
     return {
       header,
-      description: text(v.description ?? header, "Description", 1000, 1),
-      date: financeDate(v.date ?? date),
-      amountPaise: financeAmount(v.amountPaise),
+      description: text(v.description || header, "Description", 1000),
+      date: financeDate(v.date || date),
+      amountPaise: draft && !v.amountPaise ? 0 : financeAmount(v.amountPaise),
+      ...(v.attachmentId ? {attachmentId: uuid(v.attachmentId)} : {}),
       vendor: text(v.vendor ?? "", "Vendor", 160),
       note: text(v.note ?? "", "Note", 1000),
     };
@@ -68,7 +70,7 @@ export function financeTotals(
     rows
       .filter((r) => r.kind === kind && r.status === status)
       .reduce((n, r) => n + Number(r.amount_paise), 0);
-  const received = total("receipt"),
+  const received = total("receipt") + total("income"),
     refunded = total("refund"),
     expenses = total("expenses");
   return {
@@ -77,7 +79,7 @@ export function financeTotals(
     expenses,
     netCollected: received - refunded,
     netResult: received - refunded - expenses,
-    pendingReceipts: total("receipt", "submitted"),
+    pendingReceipts: total("receipt", "submitted") + total("income", "submitted"),
     pendingExpenses: total("expenses", "submitted"),
   };
 }

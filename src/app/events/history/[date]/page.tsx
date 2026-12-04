@@ -1,5 +1,5 @@
+import { BackLink } from "@/components/back-link";
 import { cache } from "react";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteShell } from "@/components/site-shell";
 import { HistoricalEventCard } from "@/components/historical-event-card";
@@ -23,6 +23,6 @@ export default async function Page({ params }: { params: Promise<{ date: string 
   return <SiteShell><main id="main" className="public-information public-page-events historical-event-detail">
     <PublicBreadcrumbs section="Events" href="/events" title={event.title} />
     <HistoricalEventCard event={event} detail />
-    <Link className="text-link" href="/member/events">Back to my events </Link>
+    <BackLink href="/member/events">Back to my events</BackLink>
   </main></SiteShell>;
 }

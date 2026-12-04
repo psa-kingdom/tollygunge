@@ -2829,3 +2829,13 @@ html[data-color-mode="dark"] .button:not(.secondary):not(.gold):not(.danger):hov
 
 .native-field-error { display: block; margin-block-start: 4px; grid-column: 1 / -1; }
 [data-missing-value] { outline: 1px solid var(--status-danger, #b42318); outline-offset: 1px; }
+
+.button.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-bottom: 12px;
+  max-width: 100%;
+  text-decoration: none;
+}

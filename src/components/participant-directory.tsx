@@ -1,5 +1,6 @@
 "use client";
 
+import { BackLink } from "@/components/back-link";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "./operations-client";
@@ -53,7 +54,7 @@ export function ParticipantDirectory({ canEmail }: { canEmail: boolean }) {
 
   return (
     <section className="member-register-workspace" data-portal-primary aria-labelledby="participant-directory">
-      <Link href="/admin/workspaces/members">← Members and accounts</Link>
+      <BackLink href="/admin/workspaces/members">Back to members and accounts</BackLink>
       <h2 id="participant-directory">Participants</h2>
       <form className="action-row member-register-filters" onSubmit={(event) => {
         event.preventDefault();

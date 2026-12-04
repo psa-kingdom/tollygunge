@@ -1,8 +1,8 @@
+import { BackLink } from "@/components/back-link";
 import { AuthLayout } from "@/components/auth-layout";
 import { SiteShell } from "@/components/site-shell";
 import { RecoveryRequest } from "@/components/password-controls";
 import { recoveryConfigured } from "@/lib/auth-email";
-import Link from "next/link";
 export const dynamic = "force-dynamic";
 export const metadata = {
   title: "Password recovery",
@@ -14,7 +14,7 @@ export default function Page() {
       <AuthLayout portalReview title="Reset your password" description="Request a private, single-use link that expires in 15 minutes.">
           <RecoveryRequest enabled={recoveryConfigured()} />
           <p>
-            <Link href="/login">Back to sign-in</Link>
+            <BackLink href="/login">Back to sign-in</BackLink>
           </p>
       </AuthLayout>
     </SiteShell>

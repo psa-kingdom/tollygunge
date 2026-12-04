@@ -1,3 +1,4 @@
+import { BackLink } from "@/components/back-link";
 import Image from "next/image";
 import Link from "next/link";
 import type { ContentBody } from "@/domain/operations";
@@ -34,7 +35,7 @@ export function ResourceArchive({ title, children }: { title: string; children: 
     <main id="main" className="public-information public-resource-archive">
       <div className="page-heading">
         <div className="page-heading-copy">
-          <Link className="text-link" href="/resources">Back to Resources</Link>
+          <BackLink href="/resources">Back to Resources</BackLink>
           <h1>{title}</h1>
         </div>
       </div>

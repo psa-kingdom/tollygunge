@@ -1,4 +1,5 @@
 "use client";
+import { BackLink } from "@/components/back-link";
 import { canReviewFinanceEntry, type financeReviewScope } from "@/domain/access";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
@@ -16,10 +17,11 @@ import {
   type FinanceLine,
 } from "@/domain/finance";
 import styles from "./finance.module.css";
+import { ProfileInspector } from "./profile-preview";
 import { MembershipPaymentList } from "./membership-payment-list";
 type Entry = {
   id: string;
-  event_id: string;
+  event_id: string | null;
   event_title: string;
   kind: string;
   source: string;
@@ -45,6 +47,8 @@ type Entry = {
   allLines?: FinanceLine[];
   participant_name: string | null;
   manual_participant_name: string | null;
+  participant_email?: string | null;
+  payment_at?: string | null;
   history: {
     action: string;
     created_at: string;
@@ -78,6 +82,7 @@ function approvalStatus(entry: Entry) {
 
 type Data = {
   filters: { eventId: string | null };
+  categories: {kind: string; name: string}[];
   entries: Entry[];
   events: {
     id: string;
@@ -93,6 +98,7 @@ type Data = {
   registrations: {
     id: string;
     name: string;
+    email: string;
     fee_paise: number;
     payment_status: string;
     status: string;
@@ -113,8 +119,8 @@ type Data = {
 type ExpenseLineDraft = Pick<FinanceLine, "header" | "amountPaise"> & Partial<FinanceLine>;
 const emptyLine = (): ExpenseLineDraft => ({ header: "", amountPaise: 0 });
 export function PaymentsWorkspace() {
-  const [view, setView] = useState("Event payments");
-  const views = ["Event payments", "Membership payments"];
+  const [view, setView] = useState("Events");
+  const views = ["Events", "Memberships", "Others"];
   return (
     <section>
       <nav className={styles.tabs} aria-label="Payment categories" role="tablist">
@@ -125,26 +131,35 @@ export function PaymentsWorkspace() {
           onKeyDown={event => {
             if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
             event.preventDefault();
-            const next = event.key === "Home" ? 0 : event.key === "End" ? 1 : 1 - index;
+            const next = event.key === "Home" ? 0 : event.key === "End" ? views.length - 1 : (index + (event.key === "ArrowRight" ? 1 : -1) + views.length) % views.length;
             setView(views[next]);
             document.getElementById(`payment-category-${next}`)?.focus();
           }}>{label}</button>)}
       </nav>
       <div role="tabpanel" id="payment-category-panel" aria-labelledby={`payment-category-${views.indexOf(view)}`}>
-        {view === "Event payments" ? <FinanceWorkspace /> : <MembershipPaymentList />}
+        {view === "Events" ? <FinanceWorkspace key="events" /> : view === "Others" ? <FinanceWorkspace key="others" general /> : <MembershipPaymentList />}
       </div>
     </section>
   );
 }
 export function FinanceWorkspace({
   eventId: fixedEventId,
+  general = false,
   onSaved,
 }: {
   eventId?: string;
+  general?: boolean;
   onSaved?: () => Promise<void>;
 }) {
   const eventId = fixedEventId;
-  const [tab, setTab] = useState(fixedEventId ? "Expenses" : "Overview"),
+  const detailView = Boolean(fixedEventId || general);
+  const [incomeView, setIncomeView] = useState("Participant income");
+  const [manualIncome, setManualIncome] = useState(false);
+  const [categoryOpen, setCategoryOpen] = useState(false);
+  const [lineFiles, setLineFiles] = useState<Record<number, File>>({});
+  const [categoryName, setCategoryName] = useState("");
+
+  const [tab, setTab] = useState(detailView ? "Expenses" : "Overview"),
     [eventQuery, setEventQuery] = useState(""),
     [eventMonths, setEventMonths] = useState<string[]>([]),
     [eventYear, setEventYear] = useState(""),
@@ -159,8 +174,9 @@ export function FinanceWorkspace({
     [showCollection, setShowCollection] = useState(false),
     [collectionKind, setCollectionKind] = useState("receipt"),
     [collectionParticipant, setCollectionParticipant] = useState("");
+  const incomeSheet = tab === "Income" && (general || incomeView === "Other income");
   const params = new URLSearchParams(
-      fixedEventId ? { eventId: fixedEventId } : {},
+      fixedEventId ? { eventId: fixedEventId } : {scope:general ? "others" : "events"},
     ),
     path = "/api/staff/finance?" + params;
   async function reload() {
@@ -199,8 +215,8 @@ export function FinanceWorkspace({
       setBusy(false);
     }
   };
-  const tabs = fixedEventId
-    ? ["Expenses", "Participant collections"]
+  const tabs = detailView
+    ? general ? ["Expenses", "Income", "Approvals"] : ["Expenses", "Income"]
     : ["Overview", "Approvals"];
   const event = data?.events.find((e) => e.id === eventId),
     closed = !!(
@@ -246,8 +262,8 @@ export function FinanceWorkspace({
     setMessage("");
     setReview(entry);
   }
-  const receipts = data?.entries.filter((e) => e.kind !== "expenses") ?? [],
-    sheets = data?.entries.filter((e) => e.kind === "expenses") ?? [];
+  const receipts = data?.entries.filter((e) => e.kind === "receipt" || e.kind === "refund") ?? [],
+    sheets = data?.entries.filter((e) => e.kind === (incomeSheet ? "income" : "expenses")) ?? [];
   const moneyCell = (value: number) => (
     <span className={styles.amount}>{rupees(Number(value))}</span>
   );
@@ -279,7 +295,8 @@ export function FinanceWorkspace({
     (r) => r.id === collectionParticipant,
   );
   const newSheetId = useRef<string>(null);
-  function beginSheet(e?: Entry) {
+  function beginSheet(e?: Entry, income = e?.kind === "income" || incomeSheet) {
+    setLineFiles({});
     newSheetId.current = crypto.randomUUID();
     setMessage("");
     setShowCollection(false);
@@ -290,11 +307,13 @@ export function FinanceWorkspace({
         ? (e.allLines ?? e.lines).map((l) => ({ ...emptyLine(), ...l }))
         : [emptyLine()],
     );
-    setTab("Expenses");
+    setTab(income ? "Income" : "Expenses");
+    if (income) setIncomeView("Other income");
   }
   function openCollection(participant = "") {
     setSheet(undefined);
-    setTab("Participant collections");
+    setTab("Income");
+    setIncomeView("Participant income");
     setReview(null);
     setCollectionParticipant(participant);
     setCollectionKind(participant ? "registered" : "receipt");
@@ -392,7 +411,7 @@ export function FinanceWorkspace({
       {fixedEventId && (
         <header className={styles.eventHeading}>
           <div className={styles.eventIdentity}>
-            <Link href="/admin/workspaces/payments"> Back to Finance</Link>
+            <BackLink href="/admin/workspaces/payments">Back to Finance</BackLink>
             <h1>{event?.title ?? "Event finance"}</h1>
             {event && (
               <p>
@@ -429,6 +448,13 @@ export function FinanceWorkspace({
           )}
         </header>
       )}
+      {general && data && <header className={styles.eventHeading}><div className={styles.eventIdentity}><h1>Other finances</h1></div>
+        <dl className={styles.eventTotals} aria-label="Other financial summary">
+          <div><dt>Total income</dt><dd>{rupees(data.totals.received)}</dd></div>
+          <div><dt>Total expenses</dt><dd>{rupees(data.totals.expenses)}</dd></div>
+          <div><dt>Net balance</dt><dd>{balanceLabel(data.totals.netResult)}</dd></div>
+        </dl>
+      </header>}
       <div className={styles.navigationRow}>
         <div
           className="workspace-tabs"
@@ -473,9 +499,9 @@ export function FinanceWorkspace({
             </button>
           ))}
         </div>
-        {data && fixedEventId && (
+        {data && detailView && (
           <div className={styles.headerActions}>
-            {data.canWriteExpenses && (
+            {data.canWriteExpenses && tab !== "Approvals" && (
               <button
                 className="button"
                 onClick={() => {
@@ -484,23 +510,23 @@ export function FinanceWorkspace({
                     setMessage("Reopen this event before adding expenses.");
                     return;
                   }
-                  if (sheet === undefined) beginSheet();
-                  else setTab("Expenses");
+                  if (sheet === undefined) beginSheet(undefined, incomeSheet);
+                  else setTab(incomeSheet ? "Income" : "Expenses");
                 }}
               >
-                Add Expense
+                {incomeSheet ? "Add income" : "Add expense"}
               </button>
             )}
-            {!data.reviewer && (
+            {fixedEventId && !data.reviewer && tab === "Income" && !incomeSheet && (
               <button
                 className="button"
                 disabled={busy || closed}
-                onClick={() => openCollection()}
+                onClick={() => setManualIncome(true)}
               >
-                Add fee collection
+                Add participant income
               </button>
             )}
-            {fixedEventId &&
+            {detailView &&
               ["pdf", "xlsx"].map((format) => (
                 <button
                   key={format}
@@ -962,7 +988,7 @@ export function FinanceWorkspace({
                   visibleEvents.map((event) => event.id),
                 );
                 const totals = financeTotals(
-                  data.entries.filter((entry) => eventIds.has(entry.event_id)),
+                  data.entries.filter((entry) => entry.event_id !== null && eventIds.has(entry.event_id)),
                 );
                 return (
                   <p className={styles.basis}>
@@ -1095,180 +1121,94 @@ export function FinanceWorkspace({
             )}
           </section>
         )}
-        {fixedEventId && tab === "Participant collections" && data && (
-          <>
-            <WorkspacePanel title="Participant fee collections">
-              <div className={styles.collectionSummary}>
-                <span>Total collected from participants</span>
-                <strong>
-                  {rupees(
-                    financeTotals(
-                      receipts.filter(
-                        (e) => e.registration_id || e.manual_participant_name,
-                      ),
-                    ).received,
+        {fixedEventId && tab === "Income" && <div className={styles.tabs} role="group" aria-label="Income categories">
+          {["Participant income", "Other income"].map(view => <button type="button" key={view}
+            aria-pressed={incomeView === view} onClick={() => {setIncomeView(view);setSheet(undefined);}}>{view}</button>)}
+        </div>}
+        {fixedEventId && tab === "Income" && !incomeSheet && data && (
+          <WorkspacePanel title="Participant income">
+            {writer && <form className="action-row" onSubmit={event => {
+              event.preventDefault();
+              const form = new FormData(event.currentTarget);
+              form.set("details", JSON.stringify({action:"participant.import",eventId}));
+              void run(async () => {
+                const response = await fetch("/api/staff/finance",{method:"POST",body:form});
+                const result = await response.json();
+                if (!response.ok) throw Error(result.error);
+              },"Payment rows imported for approval.");
+            }}>
+              <label>Upload payment spreadsheet<input name="file" type="file" accept=".xlsx,.csv" required /></label>
+              <button className="button secondary" disabled={busy}>Import payments</button>
+              <a download="participant-income.csv" href={"data:text/csv;charset=utf-8,"+encodeURIComponent("Participant name,Email,Amount,Collection mode,Payment timestamp\r\n")}>Download template</a>
+            </form>}
+            <div className="table-scroll" tabIndex={0} role="region" aria-label="Participant income">
+              <table className="operations-table">
+                <thead><tr><th>Participant</th><th>Email</th><th>Amount</th><th>Collection mode</th><th>Payment time</th><th>Status</th></tr></thead>
+                <tbody>
+                  {data.registrations.filter(row => row.payment_status === "paid").map(row => {
+                    const receipt = receipts.find(entry => entry.registration_id === row.id && entry.kind === "receipt" && entry.status === "approved");
+                    return <tr key={row.id}><td>{row.name}</td><td>{row.email}</td><td>{moneyCell(receipt?.amount_paise ?? row.fee_paise)}</td>
+                      <td>{receipt?.method || "—"}</td><td>{receipt?.payment_at ? approvalDateFormat.format(new Date(receipt.payment_at)) : receipt?.entry_date ?? "—"}</td><td>Paid</td></tr>;
+                  })}
+                  {receipts.filter(entry => entry.kind === "receipt" && entry.manual_participant_name && !entry.registration_id && entry.status !== "superseded").map(entry =>
+                    <tr key={entry.id}><td><button className="link-button" type="button" onClick={() => openReview(entry)}>{entry.manual_participant_name}</button></td>
+                      <td>{entry.participant_email ?? "—"}</td><td>{moneyCell(entry.amount_paise)}</td><td>{entry.method}</td>
+                      <td>{entry.payment_at ? new Date(entry.payment_at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"}) : "—"}</td><td>{approvalStatus(entry)}</td></tr>
                   )}
-                </strong>
-              </div>
-              <div
-                className="table-scroll"
-                tabIndex={0}
-                role="region"
-                aria-label="Participant fee collections"
-              >
-                <table className="operations-table">
-                  <thead>
-                    <tr>
-                      <th>Participant</th>
-                      <th className={styles.number}>Participation fee</th>
-                      <th className={styles.number}>Collected</th>
-                      <th className={styles.number}>Refunded</th>
-                      <th>Status / pending approval</th>
-                      <th>Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.registrations.map((r) => {
-                      const totals = financeTotals(
-                        receipts.filter((e) => e.registration_id === r.id),
-                      );
-                      return (
-                        <tr key={r.id}>
-                          <td>{r.name}</td>
-                          <td className={styles.number}>
-                            {moneyCell(r.fee_paise)}
-                          </td>
-                          <td className={styles.number}>
-                            {moneyCell(totals.received)}
-                          </td>
-                          <td className={styles.number}>
-                            {moneyCell(totals.refunded)}
-                          </td>
-                          <td>
-                            {r.status === "cancelled"
-                              ? "Registration cancelled"
-                              : r.payment_status === "paid"
-                                ? "Collected"
-                                : r.payment_status === "not_required"
-                                  ? "No fee required"
-                                  : r.payment_status === "refunded"
-                                    ? "Refunded"
-                                    : "Awaiting collection"}
-                            {totals.pendingReceipts > 0 && (
-                              <small>
-                                Awaiting approval:{" "}
-                                {rupees(totals.pendingReceipts)}
-                              </small>
-                            )}
-                          </td>
-                          <td>
-                            {writer &&
-                              r.status === "registered" &&
-                              r.fee_paise > 0 &&
-                              ["pending", "failed"].includes(
-                                r.payment_status,
-                              ) &&
-                              totals.pendingReceipts === 0 && (
-                                <button onClick={() => openCollection(r.id)}>
-                                  Add fee collection
-                                </button>
-                              )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                    {receipts
-                      .filter(
-                        (e) =>
-                          e.manual_participant_name &&
-                          e.status !== "superseded",
-                      )
-                      .map((e) => (
-                        <tr key={e.id}>
-                          <td>{e.manual_participant_name}</td>
-                          <td className={styles.number}>—</td>
-                          <td className={styles.number}>
-                            {moneyCell(
-                              e.status === "approved" ? e.amount_paise : 0,
-                            )}
-                          </td>
-                          <td className={styles.number}>—</td>
-                          <td>
-                            {e.status === "submitted"
-                              ? `Awaiting approval: ${rupees(e.amount_paise)}`
-                              : e.status === "approved"
-                                ? "Collected"
-                                : e.status}
-                          </td>
-                          <td>
-                            <button onClick={() => openReview(e)}>
-                              View receipt
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                  </tbody>
-                  <tfoot>
-                    <tr>
-                      <th colSpan={2}>Total</th>
-                      <td className={styles.number}>
-                        {moneyCell(
-                          financeTotals(
-                            receipts.filter(
-                              (e) =>
-                                e.registration_id || e.manual_participant_name,
-                            ),
-                          ).received,
-                        )}
-                      </td>
-                      <td className={styles.number}>
-                        {moneyCell(
-                          financeTotals(
-                            receipts.filter(
-                              (e) =>
-                                e.registration_id || e.manual_participant_name,
-                            ),
-                          ).refunded,
-                        )}
-                      </td>
-                      <td colSpan={2} />
-                    </tr>
-                  </tfoot>
-                </table>
-                {!data.registrations.length &&
-                  !receipts.some(
-                    (e) =>
-                      e.manual_participant_name && e.status !== "superseded",
-                  ) && <p>No participants registered for this event yet.</p>}
-              </div>
-            </WorkspacePanel>
-            <details>
-              <summary>Collection history and corrections</summary>
-              <WorkspacePanel title="Collection history">
-                {receiptTable(receipts)}
-              </WorkspacePanel>
-            </details>
-          </>
+                </tbody>
+              </table>
+            </div>
+            <details><summary>Collection history and corrections</summary>{receiptTable(receipts)}</details>
+          </WorkspacePanel>
         )}
-        {fixedEventId && tab === "Expenses" && data && (
+        {manualIncome && writer && <ProfileInspector modal label="Add participant income" barLabel="Add participant income" onClose={() => setManualIncome(false)} closeDisabled={busy}>
+          <form className="member-settings" onSubmit={event => {
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
+            const paymentAt = form.get("timestamp") ? String(form.get("timestamp")) + "+05:30" : "";
+            void run(async () => {
+              await api("/api/staff/finance",{action:"receipt.create",id:crypto.randomUUID(),eventId,
+                participantName:form.get("name"),participantEmail:form.get("email"),amountPaise:Math.round(Number(form.get("amount"))*100),
+                date:form.get("date") || (paymentAt ? paymentAt.slice(0,10) : financeToday()), method:form.get("method"),paymentAt});
+              setManualIncome(false);
+            },"Participant income submitted for approval.");
+          }}>
+            <fieldset disabled={busy} className="form-grid">
+              <label>Participant name<input name="name" required maxLength={160} /></label>
+              <label>Email<input name="email" type="email" required /></label>
+              <label>Amount (₹)<input name="amount" type="number" min="0.01" max="1000000" step="0.01" required /></label>
+              <label>Collection mode<input name="method" required maxLength={80} /></label>
+              <label>Income date<input name="date" type="date" /></label>
+              <label>Payment timestamp (IST)<input name="timestamp" type="datetime-local" /></label>
+              <button className="button">Submit for approval</button>
+            </fieldset>
+            {message && <p role="alert">{message}</p>}
+          </form>
+        </ProfileInspector>}
+        {fixedEventId && incomeSheet && receipts.some(entry => !entry.registration_id && !entry.manual_participant_name) && (
+          <WorkspacePanel title="Other income history">
+            {receiptTable(receipts.filter(entry => !entry.registration_id && !entry.manual_participant_name))}
+          </WorkspacePanel>
+        )}
+        {detailView && (tab === "Expenses" || incomeSheet) && data && (
           <WorkspacePanel>
             {!sheets.length && sheet === undefined && (
               <WorkspaceEmptyState
                 icon="wallet"
-                title="No expenses yet"
+                title={incomeSheet ? "No other income yet" : "No expenses yet"}
                 description={
                   expenseWriter
-                    ? "Add the first expense and submit it for approval."
-                    : "Expense submissions will appear here once an admin adds them."
+                    ? incomeSheet ? "Add an income entry and submit it for approval." : "Add the first expense and submit it for approval."
+                    : incomeSheet ? "Income submissions will appear here once an admin adds them." : "Expense submissions will appear here once an admin adds them."
                 }
-                actionLabel={expenseWriter ? "Add first expense" : undefined}
+                actionLabel={expenseWriter ? (incomeSheet ? "Add first income" : "Add first expense") : undefined}
                 onAction={() => beginSheet()}
               />
             )}
 
             {sheets.some((s) => s.status === "superseded") && (
               <details>
-                <summary>Previous expense sheets</summary>
+                <summary>{incomeSheet ? "Previous income sheets" : "Previous expense sheets"}</summary>
                 {sheets
                   .filter((s) => s.status === "superseded")
                   .map((s) => (
@@ -1289,7 +1229,7 @@ export function FinanceWorkspace({
                     className="table-scroll"
                     role="region"
                     tabIndex={0}
-                    aria-label="Expense sheet lines"
+                    aria-label={incomeSheet ? "Income sheet lines" : "Expense sheet lines"}
                   >
                     <table className="operations-table">
                       <thead>
@@ -1309,6 +1249,7 @@ export function FinanceWorkspace({
                               <small>
                                 {l.vendor}
                                 {l.note && ` · ${l.note}`}
+                                {l.attachmentId && <a href={`/api/staff/finance/attachments/${l.attachmentId}`}>Download attachment</a>}
                               </small>
                             </td>
                             <td>{l.date}</td>
@@ -1320,7 +1261,7 @@ export function FinanceWorkspace({
                       </tbody>
                       <tfoot>
                         <tr>
-                          <th colSpan={3}>Total expenses</th>
+                          <th colSpan={3}>{incomeSheet ? "Total income" : "Total expenses"}</th>
                           <td className={styles.number}>
                             {moneyCell(s.amount_paise)}
                           </td>
@@ -1354,8 +1295,8 @@ export function FinanceWorkspace({
                         "value",
                       ) === "submit";
                   void run(async () => {
-                    await api("/api/staff/finance", {
-                      action: sheet ? "sheet.save" : "sheet.add",
+                    const payload = {
+                      action: (incomeSheet ? "income." : "sheet.") + (sheet ? "save" : "add"),
                       id: newSheetId.current,
                       eventId,
                       existingId:
@@ -1368,27 +1309,47 @@ export function FinanceWorkspace({
                           ? sheet.id
                           : sheet?.replaces_id,
                       void: lines.length === 0 && !!sheet,
-                      date: lines[0]?.date ?? sheet?.entry_date,
+                      date: lines[0]?.date || sheet?.entry_date || financeToday(),
                       lines,
                       note: f.get("note") ?? sheet?.note ?? "",
                       submit,
-                    });
+                    };
+                    if (Object.keys(lineFiles).length) {
+                      const upload = new FormData();
+                      upload.set("details",JSON.stringify(payload));
+                      for (const [index,file] of Object.entries(lineFiles)) upload.set("file-"+index,file);
+                      const response = await fetch("/api/staff/finance",{method:"POST",body:upload});
+                      if (!response.ok) throw Error((await response.json()).error);
+                    } else await api("/api/staff/finance",payload);
                     setSheet(undefined);
-                  }, submit ? "Expenses submitted for approval." : "Expense draft saved.");
+                    setLineFiles({});
+                  }, submit ? (incomeSheet ? "Income submitted for approval." : "Expenses submitted for approval.") : (incomeSheet ? "Income draft saved." : "Expense draft saved."));
                 }}
               >
                 <fieldset disabled={busy}>
                   <legend>
                     {sheet?.status === "approved"
                       ? "Revise approved sheet"
-                      : "Draft expense sheet"}
+                      : incomeSheet ? "Draft income sheet" : "Draft expense sheet"}
                   </legend>
+                  <button type="button" className="button secondary" onClick={() => setCategoryOpen(value => !value)} aria-expanded={categoryOpen}>
+                    Add {incomeSheet ? "income" : "expense"} category
+                  </button>
+                  {categoryOpen && <div className="action-row">
+                    <label>Category name<input value={categoryName} maxLength={160} onChange={event => setCategoryName(event.target.value)} /></label>
+                    <button type="button" disabled={!categoryName.trim()} onClick={() => void run(async () => {
+                      await api("/api/staff/finance",{action:"category.add",kind:incomeSheet ? "income" : "expenses",name:categoryName});
+                      setCategoryOpen(false);setCategoryName("");
+                    },"Category saved.")}>Save category</button>
+                  </div>}
+                  <datalist id="finance-sheet-categories">{data.categories.filter(category => category.kind === (incomeSheet ? "income" : "expenses"))
+                    .map(category => <option key={category.name} value={category.name} />)}</datalist>
                   {lines.map((l, index) => (
                     <div key={index} className={styles.line}>
                       <strong>Line {index + 1}</strong>
                       <label>
-                        Expense header
-                        <input required maxLength={160} value={l.header}
+                        {incomeSheet ? "Income header" : "Expense header"}
+                        <input required list="finance-sheet-categories" maxLength={160} value={l.header}
                           onChange={(e) => {
                             const header = e.target.value;
                             setLines((rows) => rows.map((row, i) => i === index ? {
@@ -1396,6 +1357,14 @@ export function FinanceWorkspace({
                             } : row));
                           }} />
                       </label>
+                      <label>Remarks<input maxLength={1000} value={l.note ?? ""} onChange={event => {
+                        const note = event.target.value;
+                        setLines(rows => rows.map((row,i) => i === index ? {...row,note} : row));
+                      }} /></label>
+                      <label>{incomeSheet ? "Income date" : "Expense date"}<input type="date" value={l.date ?? ""} onChange={event => {
+                        const date = event.target.value;
+                        setLines(rows => rows.map((row,i) => i === index ? {...row,date} : row));
+                      }} /></label>
                       <label>
                         Amount (₹)
                         <input type="number" required min="0.01" max="1000000" step="0.01"
@@ -1405,11 +1374,25 @@ export function FinanceWorkspace({
                             setLines((rows) => rows.map((row, i) => i === index ? { ...row, amountPaise } : row));
                           }} />
                       </label>
+                      <label>Attachment (optional)<input type="file" accept="application/pdf,image/jpeg,image/png" onChange={event => {
+                        const file = event.target.files?.[0];
+                        setLineFiles(previous => {
+                          const next = {...previous};
+                          if (file) next[index] = file; else delete next[index];
+                          return next;
+                        });
+                      }} /></label>
+                      {l.attachmentId && <a href={`/api/staff/finance/attachments/${l.attachmentId}`}>Download saved attachment</a>}
                       <button
                         type="button"
                         disabled={lines.length === 1}
                         onClick={() =>
-                          setLines(lines.filter((_, i) => i !== index))
+                          {
+                            setLines(lines.filter((_, i) => i !== index));
+                            setLineFiles(previous => Object.fromEntries(Object.entries(previous)
+                              .filter(([key]) => Number(key) !== index)
+                              .map(([key,file]) => [Number(key) > index ? Number(key) - 1 : Number(key),file])));
+                          }
                         }
                       >
                         Remove line
@@ -1421,7 +1404,7 @@ export function FinanceWorkspace({
                     disabled={lines.length >= 200}
                     onClick={() => setLines([...lines, emptyLine()])}
                   >
-                    Add expense line
+                    {incomeSheet ? "Add income line" : "Add expense line"}
                   </button>
                   <p>
                     <strong>
@@ -1438,9 +1421,9 @@ export function FinanceWorkspace({
                   )}
                   {message && <p role="alert">{message}</p>}
                   <div className="action-row">
-                    <button type="submit" value="draft">Save draft</button>
+                    <button type="submit" value="draft" formNoValidate>Save draft</button>
                     <button type="submit" className="button" value="submit">
-                      Submit expenses for approval
+                      {incomeSheet ? "Submit income for approval" : "Submit expenses for approval"}
                     </button>
                     <button type="button" onClick={() => { setMessage(""); setSheet(undefined); }}>
                       Cancel edit
@@ -1557,8 +1540,8 @@ export function FinanceWorkspace({
               <div>
                 <dt>Type</dt>
                 <dd>
-                  {review.kind === "expenses"
-                    ? "Expense sheet"
+                  {["expenses","income"].includes(review.kind)
+                    ? review.kind === "income" ? "Income sheet" : "Expense sheet"
                     : review.kind === "refund"
                       ? "Refund"
                       : "Receipt"}
@@ -1593,7 +1576,7 @@ export function FinanceWorkspace({
             )}
             {review.lines.length > 0 && (
               <div className={styles.reviewSection}>
-                <h3>Expense items</h3>
+                <h3>{review.kind === "income" ? "Income lines" : "Expense items"}</h3>
                 <ul className={styles.reviewItems}>
                   {review.lines.map((line, index) => (
                     <li key={index}>
@@ -1601,6 +1584,8 @@ export function FinanceWorkspace({
                         <strong>{line.header}</strong>
                         <small>
                           {line.description} · {line.date}
+                          {line.note && <> · {line.note}</>}
+                          {line.attachmentId && <a href={`/api/staff/finance/attachments/${line.attachmentId}`}>Download attachment</a>}
                         </small>
                       </span>
                       <span className={styles.amount}>
@@ -1611,7 +1596,7 @@ export function FinanceWorkspace({
                 </ul>
               </div>
             )}
-            {review.kind !== "expenses" && (
+            {!["expenses","income"].includes(review.kind) && (
               <div className={styles.reviewSection}>
                 <h3>Payment proof</h3>
                 {review.proof_id ? (
@@ -1698,7 +1683,7 @@ export function FinanceWorkspace({
                     </label>
                     <div className={styles.reviewActions}>
                       <button type="submit" className="button" value="approve">
-                        {review.kind === "expenses"
+                        {["expenses","income"].includes(review.kind)
                           ? "Approve expense sheet"
                           : review.kind === "refund"
                             ? "Approve refund"
@@ -1713,7 +1698,7 @@ export function FinanceWorkspace({
                   </fieldset>
                 </form>
               )}
-            {(review.kind === "expenses" ? expenseWriter : writer) &&
+            {(["expenses","income"].includes(review.kind) ? expenseWriter : writer) &&
               !reviewClosed &&
               review.status === "approved" &&
               !review.registration_id && (
@@ -1727,8 +1712,8 @@ export function FinanceWorkspace({
                     void run(async () => {
                       await api("/api/staff/finance", {
                         action:
-                          review.kind === "expenses"
-                            ? "sheet.save"
+                          ["expenses","income"].includes(review.kind)
+                            ? review.kind === "income" ? "income.save" : "sheet.save"
                             : "receipt.correct",
                         id: crypto.randomUUID(),
                         eventId: review.event_id,

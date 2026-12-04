@@ -1,9 +1,9 @@
+import { BackLink } from "@/components/back-link";
 import { PortalSubsections } from "@/components/portal-subsections";
 import { redirect } from "next/navigation";
 import { currentActor } from "@/lib/actor";
 import { AccountShell as SiteShell } from "@/components/site-shell";
 import { PasswordUpdate } from "@/components/password-controls";
-import Link from "next/link";
 export const dynamic = "force-dynamic";
 export const metadata = {
   title: "Account security",
@@ -19,7 +19,7 @@ export default async function Page() {
           <h1 className="sr-only">Account security</h1>
           <PasswordUpdate signedIn />
           <p>
-            <Link href="/member">Back to your account</Link>
+            <BackLink href="/member">Back to your account</BackLink>
           </p>
         </section>
       </main>
