@@ -9,6 +9,7 @@ export type RosterRow = {
   registrationStatus: string;
   attendance: "Attended" | "Not attended" | "Not recorded";
   source: "platform" | "historical" | "imported";
+  manualPayment?: { entryId: string; amountPaise: number; method: string };
   live?: {
     id: string;
     status: string;

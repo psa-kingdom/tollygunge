@@ -1,4 +1,5 @@
 "use client";
+import { PreviewSpreadsheetButton } from "./export-preview";
 import { CopyValue } from "./portal-values";
 import { WorkspacePanel, WorkspaceSteps, WorkspaceEmptyState } from "./workspace-ui";
 import { useEffect, useState, useCallback, useRef } from "react";
@@ -161,12 +162,8 @@ export function BulkOnboarding() {
         >
           CSV template
         </a>
-        <a className="button secondary"
-          href="/api/staff/onboarding-import?template=xlsx&mode=invitation"
-          download
-        >
-          XLSX template
-        </a>
+        <PreviewSpreadsheetButton href="/api/staff/onboarding-import?template=xlsx&mode=invitation"
+          filename="tpa-accounts.xlsx">Preview Excel template</PreviewSpreadsheetButton>
       </div>
       <label className="workspace-upload-field">
         CSV/XLSX (5 MB, 1,000 users)

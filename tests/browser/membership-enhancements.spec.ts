@@ -59,8 +59,10 @@ test("personal photo, gender, review labels and mandatory drawn signature", asyn
   await expect(page.getByRole("img",{name:"Recent photograph",exact:true})).toBeVisible();
   await expect(page.getByText("Transgender", { exact: true })).toBeVisible();
   const downloadPromise = page.waitForEvent("download");
-  await page.getByRole("button", {name:"Download form to sign",exact:true}).click();
+  await page.getByRole("button", {name:"Preview form to sign",exact:true}).click();
+  await page.getByRole("link", { name: "Download PDF", exact: true }).click();
   expect((await downloadPromise).suggestedFilename()).toBe("tpa-membership-declaration.pdf");
+  await page.getByRole("button", { name: "Close details", exact: true }).click();
   const canvas=page.locator("canvas");
   await canvas.scrollIntoViewIfNeeded();
   const box=(await canvas.boundingBox())!;

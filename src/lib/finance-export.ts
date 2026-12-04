@@ -453,3 +453,93 @@ export async function financeExport(
   }
   return new Uint8Array(pdf.output("arraybuffer"));
 }
+
+export async function financeLedgerExport(data: FinanceReport, format: "pdf" | "xlsx", selection: "income" | "expenses" | "both", eventPeriod?: string) {
+  const event = data.events.find(item => item.id === data.filters.eventId);
+  const title = event?.title ?? (eventPeriod ? "Event finance" : "Other finances");
+  const date = event ? new Date(event.starts_at).toLocaleDateString("en-IN", {timeZone:"Asia/Kolkata"}) : eventPeriod ?? "";
+  const headers = ["Date","Entry","Remarks / reference","Status","Amount (INR)"];
+  const groups = [
+    ...(selection !== "expenses" ? [{ name:"Income", kinds:["receipt","refund","income"] }] : []),
+    ...(selection !== "income" ? [{ name:"Expenses", kinds:["expenses"] }] : []),
+  ].map(group => {
+    const rows = data.entries.filter(entry => group.kinds.includes(entry.kind) && ["approved","submitted"].includes(entry.status))
+      .flatMap(entry => {
+        const status = entry.status === "approved" ? "Approved" : "Pending approval";
+        const name = (label: string) => eventPeriod ? `${entry.event_title} / ${label}` : label;
+        if (entry.kind === "income" || entry.kind === "expenses")
+          return entry.lines.map((line: {date:string;header:string;note?:string;description?:string;amountPaise:number}) =>
+            ({ date:line.date, label:name(line.header), detail:line.note || (line.description === line.header ? "" : line.description) || "",status,amount:Number(line.amountPaise) }));
+        return [{ date:String(entry.entry_date).slice(0,10),label:name((entry.kind === "refund" ? "Refund: " : "") + (entry.participant_name ?? entry.label)),
+          detail:[entry.method,entry.reference].filter(Boolean).join(" · "),status,amount:Number(entry.amount_paise)*(entry.kind === "refund" ? -1 : 1) }];
+      })
+      .sort((a,b) => a.date.localeCompare(b.date) || a.label.localeCompare(b.label));
+    return { ...group, rows, approved:rows.filter(row => row.status === "Approved").reduce((sum,row) => sum+row.amount,0),
+      pending:rows.filter(row => row.status !== "Approved").reduce((sum,row) => sum+row.amount,0) };
+  });
+  if (format === "xlsx") {
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = "Tollygunge Professional Association";
+    for (const group of groups) {
+      const sheet = workbook.addWorksheet(group.name,{views:[{state:"frozen",ySplit:6}]});
+      sheet.columns = [16,45,45,23,20].map(width => ({width}));
+      sheet.addRow([title]); sheet.mergeCells("A1:E1");
+      sheet.getRow(1).font = {bold:true,size:15};
+      sheet.getRow(1).height = 30;
+      sheet.addRow([date ? group.name+" · "+date : group.name]); sheet.mergeCells("A2:E2");
+      sheet.addRow(["Approved total",null,null,null,group.approved/100]);
+      sheet.addRow(["Pending approval (excluded)",null,null,null,group.pending/100]);
+      sheet.addRow([]);
+      const heading = sheet.addRow(headers);
+      heading.font = {bold:true,color:{argb:"FFFFFFFF"}};
+      heading.fill = {type:"pattern",pattern:"solid",fgColor:{argb:"FF123047"}};
+      for (const row of group.rows) {
+        const item = sheet.addRow([row.date,row.label,row.detail,row.status,row.amount/100]);
+        item.alignment = {vertical:"top",wrapText:true};
+        item.height = 30;
+      }
+      if (!group.rows.length) sheet.addRow(["No recorded entries"]);
+      sheet.getColumn(5).numFmt = "#,##0.00;[Red]-#,##0.00";
+      sheet.autoFilter = {from:{row:6,column:1},to:{row:Math.max(6,sheet.rowCount),column:5}};
+    }
+    return new Uint8Array(await workbook.xlsx.writeBuffer());
+  }
+  const pdf = new jsPDF({orientation:"landscape"});
+  const widths = [26,72,75,43,51];
+  const left = 15;
+  let y = 20;
+  function headings(text: string, firstPage: boolean) {
+    if (!firstPage) pdf.addPage();
+    pdf.setFont("helvetica","bold"); pdf.setFontSize(17); pdf.setTextColor(18,48,71);
+    const titleLines = pdf.splitTextToSize(title,260);
+    pdf.text(titleLines,left,18);
+    y = 18 + titleLines.length*7;
+    pdf.setFontSize(11);
+    pdf.text(date ? text+" | "+date : text,left,y);
+    y += 11;
+  }
+  function tableHeader() {
+    pdf.setFillColor(18,48,71); pdf.rect(left,y-5,267,9,"F");
+    pdf.setTextColor(255); pdf.setFontSize(9);
+    let x = left;
+    headers.forEach((label,index) => {pdf.text(label,x+2,y);x+=widths[index];});
+    y += 8; pdf.setTextColor(28,43,56); pdf.setFont("helvetica","normal");
+  }
+  groups.forEach((group,index) => {
+    headings(group.name,index===0);
+    pdf.setFont("helvetica","normal");pdf.setFontSize(11);
+    pdf.text(`Approved total: ${money(group.approved)}  |  Pending approval (excluded): ${money(group.pending)}`,left,y);
+    y += 12;tableHeader();
+    if (!group.rows.length) pdf.text("No recorded entries",left+2,y+4);
+    group.rows.forEach(row => {
+      const cells = [row.date,row.label,row.detail || "-",row.status,money(row.amount)].map((cell,i) => pdf.splitTextToSize(cell,widths[i]-4) as string[]);
+      const height = Math.max(...cells.map(cell => cell.length))*4+4;
+      if (y+height > 195){ headings(group.name+" (continued)",false);tableHeader(); }
+      let x = left;
+      cells.forEach((cell,i)=>{pdf.text(cell,x+2,y+2);x+=widths[i];});
+      y += height;
+      pdf.setDrawColor(218,225,231);pdf.line(left,y-2,left+267,y-2);
+    });
+  });
+  return new Uint8Array(pdf.output("arraybuffer"));
+}

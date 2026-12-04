@@ -1,4 +1,5 @@
 "use client";
+import { ExportPreview } from "./export-preview";
 import { useState, useEffect } from "react";
 import { EventSpeakers } from "./event-speakers";
 import { eventLink, type Speaker } from "@/domain/event-flow";
@@ -31,6 +32,7 @@ export function FlyerBuilder() {
     [busy, setBusy] = useState(false);
   const [variants,setVariants]=useState<Variant[]>([]),[variant,setVariant]=useState<Variant|null>(null),[variantName,setVariantName]=useState('Standard flyer'),[headline,setHeadline]=useState(''),[accent,setAccent]=useState('gold'),[generatedAt,setGeneratedAt]=useState('');
   const [loaded, setLoaded] = useState(false);
+  const [pdfPreview,setPdfPreview] = useState<Blob>();
   useEffect(()=>{let active=true;if(event?.id) api<Variant[]>(`/api/staff/flyer-variants?eventId=${event.id}`).then(rows=>{if(active)setVariants(rows);}).catch(e=>{if(active)setMessage(e.message);});return()=>{active=false;};},[event?.id]);
   function chooseVariant(row:Variant|null) {setVariant(row);setVariantName(row?.name??'Standard flyer');setHeadline(row?.headline??'');setAccent(row?.presentation.accent??'gold');setImage('');}
   async function checkFresh() {
@@ -217,7 +219,7 @@ export function FlyerBuilder() {
                     undefined,
                     "FAST",
                   );
-                  pdf.save("tpa-event-flyer.pdf");
+                  setPdfPreview(pdf.output("blob"));
                   setMessage("PDF export prepared.");
                 } catch (error) {
                   setMessage(error instanceof Error?error.message:"PDF export failed. Please try again.");
@@ -226,12 +228,13 @@ export function FlyerBuilder() {
                 }
               }}
             >
-              Download PDF
+              Preview PDF
             </button>
           </div>
         )}
         {image&&<p className="field-help">Generated {new Date(generatedAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST. Downloaded files are static.</p>}
       </section>
+      {pdfPreview && <ExportPreview file={pdfPreview} filename="tpa-event-flyer.pdf" onClose={() => setPdfPreview(undefined)} />}
       <section aria-label="Flyer preview">
         {image ? (
           <NextImage

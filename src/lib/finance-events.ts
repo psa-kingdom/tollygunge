@@ -6,6 +6,8 @@ import { loadWorkbookAttendance } from "./workbook-attendance";
 
 const historicalFinancePrefix = "00000000-0000-5000-8000-0000";
 
+export const historicalFinanceId = (date: string) => historicalFinancePrefix + date.replaceAll("-", "");
+
 export function historicalFinanceDate(id: string) {
   if (!id.startsWith(historicalFinancePrefix)) return "";
   const date = id.slice(historicalFinancePrefix.length);
@@ -19,7 +21,7 @@ export async function historicalFinanceEvents(date = "") {
   );
   const deleted = new Set(rows.map(row => row.date));
   return events.filter(event => !deleted.has(event.date) && (!date || event.date === date)).map((event) => ({
-    id: historicalFinancePrefix + event.date.replaceAll("-", ""),
+    id: historicalFinanceId(event.date),
     date: event.date,
     title: event.title || "Association event",
     location: event.location || "",

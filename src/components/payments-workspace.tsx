@@ -17,7 +17,9 @@ import {
   type FinanceLine,
 } from "@/domain/finance";
 import styles from "./finance.module.css";
+import { ExportPreview } from "./export-preview";
 import { ProfileInspector } from "./profile-preview";
+import { PaymentReceiptActions } from "./payment-receipt-actions";
 import { MembershipPaymentList } from "./membership-payment-list";
 type Entry = {
   id: string;
@@ -152,6 +154,9 @@ export function FinanceWorkspace({
   onSaved?: () => Promise<void>;
 }) {
   const eventId = fixedEventId;
+  const [exportRequest,setExportRequest] = useState<{format:string;query:string}>();
+  const [exportPreview,setExportPreview] = useState<{href:string;filename:string}>();
+  const [exportSelection,setExportSelection] = useState("both");
   const detailView = Boolean(fixedEventId || general);
   const [incomeView, setIncomeView] = useState("Participant income");
   const [manualIncome, setManualIncome] = useState(false);
@@ -264,6 +269,9 @@ export function FinanceWorkspace({
   }
   const receipts = data?.entries.filter((e) => e.kind === "receipt" || e.kind === "refund") ?? [],
     sheets = data?.entries.filter((e) => e.kind === (incomeSheet ? "income" : "expenses")) ?? [];
+  const paidRegistrations = data?.registrations.filter(row => row.payment_status === "paid" && row.fee_paise > 0) ?? [];
+  const participantReceipts = receipts.filter(entry => entry.kind === "receipt" && entry.manual_participant_name && !entry.registration_id && entry.status !== "superseded");
+  const participantHistory = receipts.filter(entry => entry.registration_id || entry.manual_participant_name);
   const moneyCell = (value: number) => (
     <span className={styles.amount}>{rupees(Number(value))}</span>
   );
@@ -278,18 +286,9 @@ export function FinanceWorkspace({
   ]
     .sort()
     .reverse();
-  async function downloadReport(format: string, query: URLSearchParams) {
-    const response = await fetch(
-      "/api/staff/finance/export?" + query + "&format=" + format,
-    );
-    if (!response.ok)
-      throw Error((await response.json()).error ?? "Export failed.");
-    const url = URL.createObjectURL(await response.blob());
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `tpa-finance.${format}`;
-    link.click();
-    URL.revokeObjectURL(url);
+  function openExport(format: string, query: URLSearchParams) {
+    setExportSelection("both");
+    setExportRequest({format,query:query.toString()});
   }
   const selectedRegistration = formData?.registrations.find(
     (r) => r.id === collectionParticipant,
@@ -309,16 +308,6 @@ export function FinanceWorkspace({
     );
     setTab(income ? "Income" : "Expenses");
     if (income) setIncomeView("Other income");
-  }
-  function openCollection(participant = "") {
-    setSheet(undefined);
-    setTab("Income");
-    setIncomeView("Participant income");
-    setReview(null);
-    setCollectionParticipant(participant);
-    setCollectionKind(participant ? "registered" : "receipt");
-    setEditReceipt(null);
-    setShowCollection(true);
   }
   const receiptTable = (entries: Entry[]) => (
     <div
@@ -408,6 +397,24 @@ export function FinanceWorkspace({
   );
   return (
     <div className={styles.finance}>
+      {exportRequest && <ProfileInspector modal label="Choose export data" barLabel="Choose export data" onClose={() => setExportRequest(undefined)}>
+        <form className="member-settings" onSubmit={event => {
+          event.preventDefault();
+          const query = new URLSearchParams(exportRequest.query);
+          query.set("format",exportRequest.format);
+          query.set("selection",exportSelection);
+          setExportPreview({href:"/api/staff/finance/export?"+query,filename:`tpa-${exportSelection}.${exportRequest.format}`});
+          setExportRequest(undefined);
+        }}>
+          <fieldset><legend>What should the export include?</legend>
+            {[["expenses","Expenses only"],["income","Income only"],["both","Income and expenses"]].map(([value,label]) =>
+              <label key={value}><input type="radio" name="selection" value={value}
+                checked={exportSelection === value} onChange={() => setExportSelection(value)} /> {label}</label>)}
+          </fieldset>
+          <button className="button">Preview export</button>
+        </form>
+      </ProfileInspector>}
+      {exportPreview && <ExportPreview {...exportPreview} onClose={() => setExportPreview(undefined)} />}
       {fixedEventId && (
         <header className={styles.eventHeading}>
           <div className={styles.eventIdentity}>
@@ -532,7 +539,7 @@ export function FinanceWorkspace({
                   key={format}
                   className="button secondary"
                   disabled={busy}
-                  onClick={() => void run(() => downloadReport(format, params))}
+                  onClick={() => openExport(format, params)}
                 >
                   Export {format === "xlsx" ? "Excel" : "PDF"}
                 </button>
@@ -941,16 +948,9 @@ export function FinanceWorkspace({
                           event.currentTarget
                             .closest("details")
                             ?.removeAttribute("open");
-                          void run(() =>
-                            downloadReport(
-                              format,
-                              new URLSearchParams({
-                                scope: "events",
-                                ...eventFilters,
-                                months: eventMonths.join(","),
-                              }),
-                            ),
-                          );
+                          openExport(format,new URLSearchParams({
+                            scope:"events",q:eventQuery,year:eventYear,months:eventMonths.join(","),
+                          }));
                         }}
                       >
                         {format === "pdf" ? "Export PDF" : "Export Excel"}
@@ -1141,24 +1141,28 @@ export function FinanceWorkspace({
               <button className="button secondary" disabled={busy}>Import payments</button>
               <a download="participant-income.csv" href={"data:text/csv;charset=utf-8,"+encodeURIComponent("Participant name,Email,Amount,Collection mode,Payment timestamp\r\n")}>Download template</a>
             </form>}
+            {!paidRegistrations.length && !participantReceipts.length ? <WorkspaceEmptyState icon="wallet"
+              title="No participant payments recorded"
+              description={writer ? "Record a payment or import a spreadsheet. Paid event registrations will appear here automatically." : "Confirmed participant payments will appear here when they are recorded."}
+              actionLabel={writer ? "Add participant income" : undefined} onAction={() => setManualIncome(true)} /> :
             <div className="table-scroll" tabIndex={0} role="region" aria-label="Participant income">
               <table className="operations-table">
-                <thead><tr><th>Participant</th><th>Email</th><th>Amount</th><th>Collection mode</th><th>Payment time</th><th>Status</th></tr></thead>
+                <thead><tr><th>Participant</th><th>Email</th><th>Amount</th><th>Collection mode</th><th>Payment time</th><th>Status</th><th>Receipt</th></tr></thead>
                 <tbody>
-                  {data.registrations.filter(row => row.payment_status === "paid").map(row => {
+                  {paidRegistrations.map(row => {
                     const receipt = receipts.find(entry => entry.registration_id === row.id && entry.kind === "receipt" && entry.status === "approved");
                     return <tr key={row.id}><td>{row.name}</td><td>{row.email}</td><td>{moneyCell(receipt?.amount_paise ?? row.fee_paise)}</td>
-                      <td>{receipt?.method || "—"}</td><td>{receipt?.payment_at ? approvalDateFormat.format(new Date(receipt.payment_at)) : receipt?.entry_date ?? "—"}</td><td>Paid</td></tr>;
+                      <td>{receipt?.method || "—"}</td><td>{receipt?.payment_at ? approvalDateFormat.format(new Date(receipt.payment_at)) : receipt?.entry_date ?? "—"}</td><td>Paid</td><td><PaymentReceiptActions registration={row.id} email={row.email} /></td></tr>;
                   })}
-                  {receipts.filter(entry => entry.kind === "receipt" && entry.manual_participant_name && !entry.registration_id && entry.status !== "superseded").map(entry =>
+                  {participantReceipts.map(entry =>
                     <tr key={entry.id}><td><button className="link-button" type="button" onClick={() => openReview(entry)}>{entry.manual_participant_name}</button></td>
                       <td>{entry.participant_email ?? "—"}</td><td>{moneyCell(entry.amount_paise)}</td><td>{entry.method}</td>
-                      <td>{entry.payment_at ? new Date(entry.payment_at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"}) : "—"}</td><td>{approvalStatus(entry)}</td></tr>
+                      <td>{entry.payment_at ? new Date(entry.payment_at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"}) : "—"}</td><td>{approvalStatus(entry)}</td><td>{entry.status === "approved" && <PaymentReceiptActions entry={entry.id} email={entry.participant_email} />}</td></tr>
                   )}
                 </tbody>
               </table>
-            </div>
-            <details><summary>Collection history and corrections</summary>{receiptTable(receipts)}</details>
+            </div>}
+            {participantHistory.length > 0 && <details><summary>Payment history, refunds and corrections</summary>{receiptTable(participantHistory)}</details>}
           </WorkspacePanel>
         )}
         {manualIncome && writer && <ProfileInspector modal label="Add participant income" barLabel="Add participant income" onClose={() => setManualIncome(false)} closeDisabled={busy}>

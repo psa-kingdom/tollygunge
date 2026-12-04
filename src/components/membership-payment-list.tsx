@@ -1,5 +1,6 @@
 "use client";
 
+import { PreviewSpreadsheetButton } from "./export-preview";
 import { useEffect, useState } from "react";
 import { api } from "./operations-client";
 import { rupees } from "@/domain/finance";
@@ -40,7 +41,7 @@ export function MembershipPaymentList() {
         <div className={styles.template}>
           <h2>Import membership payments</h2>
           <p>Start with the template, then upload your completed file.</p>
-          <a className="button secondary" download="membership-payments-template.xlsx" href="/api/staff/membership-payment-imports?template=1">Download Excel template</a>
+          <PreviewSpreadsheetButton filename="membership-payments-template.xlsx" href="/api/staff/membership-payment-imports?template=1">Preview Excel template</PreviewSpreadsheetButton>
         </div>
         <form className={styles.upload} onSubmit={async event => {
           event.preventDefault();

@@ -458,8 +458,10 @@ try {
     if (format === "xlsx") {
       const book = new ExcelJS.Workbook();
       await book.xlsx.load(bytes as never);
-      assert.equal(book.worksheets.length, 5);
-      assert.equal(book.getWorksheet("Summary")!.getCell("B10").value, -300);
+      assert.deepEqual(book.worksheets.map(sheet => sheet.name), ["Income", "Expenses"]);
+      const income = Number(book.getWorksheet("Income")!.getCell("E3").value);
+      const spent = Number(book.getWorksheet("Expenses")!.getCell("E3").value);
+      assert.equal(income - spent, -300);
     } else assert.equal(bytes.subarray(0, 4).toString(), "%PDF");
   }
   console.log(

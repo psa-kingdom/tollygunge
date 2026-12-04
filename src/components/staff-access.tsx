@@ -43,8 +43,8 @@ const roleDescriptions: Record<StaffRole, string> = {
   event_operator: "Manage events, registrations and attendance.",
   communications_operator: "Manage campaigns, conversations and inquiries.",
   finance_operator:
-    "Manage collection accounts and verify member payment receipts.",
-  finance_approver: "Review and approve event and other expense submissions.",
+    "Set up collection accounts, record income and expenses, and review receipts submitted by members.",
+  finance_approver: "Approve or return expense sheets and other-income sheets submitted by staff.",
 };
 const roleIcons: Record<StaffRole, string> = {
   super_administrator: "shield",
@@ -357,9 +357,7 @@ export function StaffAccess() {
                       <span className={styles.roleIcon}><PortalIcon name={roleIcons[role]} /></span>
                       <span>
                         <strong>{staffRoleLabel(role)}</strong>
-                        <small>{isSuperAdmin && role === "finance_operator"
-                          ? "Manage collection accounts. Member receipt verification follows its separate approval workflow."
-                          : roleDescriptions[role]}</small>
+                        <small>{roleDescriptions[role]}</small>
                       </span>
                       {isSuperAdmin && <input type="checkbox" checked disabled aria-label={`${staffRoleLabel(role)} included`} />}
                     </li>

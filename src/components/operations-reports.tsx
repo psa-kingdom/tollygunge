@@ -1,4 +1,5 @@
 "use client";
+import { ExportPreview } from "./export-preview";
 import { WorkspacePanel, WorkspaceEmptyState } from "./workspace-ui";
 import { useEffect, useState } from "react";
 import { api } from "./operations-client";
@@ -170,8 +171,13 @@ export function OperationsReports() {
       setBusy(false);
     }
   }
+  const [exportPreview,setExportPreview] = useState<{href:string;filename:string}>();
   async function download(format: "csv" | "xlsx") {
     if (!applied) return;
+    if (format === "xlsx") {
+      setExportPreview({href:`/api/staff/reports/export?${params(applied.report,applied.filters)}&format=xlsx`,filename:`tpa-${applied.report}-report.xlsx`});
+      return;
+    }
     setBusy(true);
     setMessage(`Preparing ${format.toUpperCase()}…`);
     try {
@@ -196,6 +202,7 @@ export function OperationsReports() {
   }
   return (
     <>
+      {exportPreview && <ExportPreview {...exportPreview} onClose={() => setExportPreview(undefined)} />}
       <p>
         Reports use your current permissions. Accounts are not approved
         memberships; attendance is recorded check-ins, not accredited learning

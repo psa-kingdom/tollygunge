@@ -524,9 +524,11 @@ test(
       await expect(page.getByText("Courier", { exact: true })).toBeVisible();
       await page.getByLabel("Place", { exact: true }).fill("Kolkata");
       const download = page.waitForEvent("download");
-      await page.getByRole("button", { name: "Download form to sign", exact: true }).click();
+      await page.getByRole("button", { name: "Preview form to sign", exact: true }).click();
+      await page.getByRole("link", { name: "Download PDF", exact: true }).click();
       const declaration = await download;
       expect(declaration.suggestedFilename()).toBe("tpa-membership-declaration.pdf");
+      await page.getByRole("button", { name: "Close details", exact: true }).click();
       await declaration.saveAs(info.outputPath("membership-declaration.pdf"));
       await page.getByRole("button", { name: "Submit for profile verification", exact: true }).click();
       await expect(page.getByText("Draw and save your signature or upload a signed form.")).toBeVisible();

@@ -1,5 +1,6 @@
 "use client";
 
+import { PreviewSpreadsheetButton } from "./export-preview";
 import { useState } from "react";
 import { api } from "./operations-client";
 import type { RosterRow } from "@/domain/event-roster";
@@ -35,13 +36,7 @@ export function EventSheetUpload({
             review changes. {mode === "registrations" && "Name and Email are required."}
           </p>
         </div>
-        <a
-          className="button secondary"
-          href={url}
-          download={`event-${mode}.xlsx`}
-        >
-          Download Excel sheet
-        </a>
+        <PreviewSpreadsheetButton href={url} filename={`event-${mode}.xlsx`}>Preview Excel sheet</PreviewSpreadsheetButton>
       </div>
       <form
         className={styles.upload}

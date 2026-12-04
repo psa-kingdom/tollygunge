@@ -2,6 +2,7 @@ import { hasPermission } from "@/domain/access";
 import { text, uuid, version } from "@/domain/operations";
 import { authorized, operation, OperationError } from "@/lib/operation-api";
 import { getDatabase } from "@/lib/database";
+import { historicalFinanceId } from "@/lib/finance-events";
 import { eventRoster } from "@/lib/event-roster";
 import { membershipPlans } from "@/lib/membership-plans";
 import { recordRegistrationPayment } from "@/lib/finance";
@@ -37,6 +38,21 @@ export async function GET(request: Request) {
           row.live.payment_note = receipt.note;
           row.live.payment_proof_id = receipt.proof_id;
         }
+      }
+    }
+    const manualEmails = rows.filter(row => !row.live && row.email).map(row => row.email.trim().toLowerCase());
+    if (manualEmails.length) {
+      const eventId = /^\d{4}-\d{2}-\d{2}$/.test(key) ? historicalFinanceId(key) : key;
+      const {rows: payments} = await getDatabase().query(`
+        SELECT DISTINCT ON (lower(participant_email)) id,lower(participant_email) AS email,amount_paise,method
+        FROM tpa.finance_entries WHERE event_id=$1 AND kind='receipt' AND status='approved'
+          AND registration_id IS NULL AND manual_participant_name IS NOT NULL AND amount_paise>0
+          AND lower(participant_email)=ANY($2::text[])
+        ORDER BY lower(participant_email),reviewed_at DESC NULLS LAST,created_at DESC,id`, [eventId,manualEmails]);
+      const byEmail = new Map(payments.map(payment => [payment.email,payment]));
+      for (const row of rows) {
+        const payment = byEmail.get(row.email.trim().toLowerCase());
+        if (!row.live && payment) row.manualPayment = {entryId:payment.id,amountPaise:Number(payment.amount_paise),method:payment.method};
       }
     }
     return { rows, plans: await membershipPlans(true), canRecordPayment };

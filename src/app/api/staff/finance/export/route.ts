@@ -10,7 +10,7 @@ import {
   audit,
 } from "@/lib/operation-api";
 import { financeRead } from "@/lib/finance";
-import { financeExport } from "@/lib/finance-export";
+import { financeExport, financeLedgerExport } from "@/lib/finance-export";
 export const runtime = "nodejs";
 export async function GET(r: Request) {
   try {
@@ -19,7 +19,12 @@ export async function GET(r: Request) {
       format = params.get("format");
     if (format !== "pdf" && format !== "xlsx")
       throw new OperationError("Choose PDF or Excel.");
+    const selection = params.get("selection") ?? "both";
+    if (selection !== "income" && selection !== "expenses" && selection !== "both")
+      throw new OperationError("Choose income, expenses, or both.");
     const data = await financeRead(params);
+    if (data.filters.eventId && !data.events.some(event => event.id === data.filters.eventId))
+      throw new OperationError("Event not found.", 404);
     const filtered = params.get("scope") === "events" && !data.filters.eventId;
     let eventPeriod: string | undefined;
     if (filtered) {
@@ -54,7 +59,8 @@ export async function GET(r: Request) {
       throw new OperationError(
         "Narrow the filters to fewer than 10,000 records.",
       );
-    const body = await financeExport(data, format, eventPeriod);
+    const body = data.filters.eventId || params.get("scope") === "others" || params.has("selection")
+      ? await financeLedgerExport(data, format, selection, eventPeriod) : await financeExport(data, format, eventPeriod);
     await transaction((c) =>
       audit(
         c,

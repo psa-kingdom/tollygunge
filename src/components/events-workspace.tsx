@@ -11,6 +11,7 @@ import {
 } from "react";
 import { formatCpeHours } from "@/domain/cpe-hours";
 import { EventEngagementPanel } from "./event-engagement-panel";
+import { PaymentReceiptActions } from "./payment-receipt-actions";
 import { AddEventParticipant, EventRollCall, EventSheetUpload } from "./event-sheet-upload";
 import type { RosterRow } from "@/domain/event-roster";
 import type { MembershipPlanDetails } from "@/domain/membership-plans";
@@ -754,7 +755,7 @@ function EventDetails({
     (membership==="all" || (membership==="unknown" ? !row.plan : row.plan===membership)) &&
     (tab!=="Attendance" || attendance==="All participants" || row.attendance===attendance) &&
     (tab!=="Registrations" || paymentFilter==="all" ||
-      (row.live && registrationPaymentStatus(row.live.payment_status) === paymentFilter))
+      (row.live ? registrationPaymentStatus(row.live.payment_status) : row.manualPayment ? "Paid" : "Not recorded") === paymentFilter)
   );
   const planName=(code:string)=>plans.find(plan=>plan.code===code)?.name || code || "Not recorded";
   const frozen =
@@ -1005,12 +1006,15 @@ function EventDetails({
                       <option value="unknown">Not recorded</option>
                     </select>
                   </label>
-                  {event && tab==="Registrations" && <label>
+                  {tab==="Registrations" && <label>
                     <span className={styles.srOnly}>Payment status</span>
                     <select value={paymentFilter} onChange={event => setPaymentFilter(event.target.value)}>
                       <option value="all">All payment statuses</option>
                       <option value="Paid">Paid</option>
                       <option value="Unpaid">Unpaid</option>
+                      <option value="Free">Free</option>
+                      <option value="Refunded">Refunded</option>
+                      <option value="Not recorded">Not recorded</option>
                     </select>
                   </label>}
                   {tab==="Attendance" && <label>
@@ -1137,6 +1141,8 @@ function EventDetails({
                                   {r.live.payment_proof_id && (
                                     <small><a href={`/api/finance/proofs/${r.live.payment_proof_id}?download`}>Download payment proof</a></small>
                                   )}
+                                  {tab === "Registrations" && r.live.payment_status === "paid" && r.live.fee_paise > 0 &&
+                                    <PaymentReceiptActions registration={r.id} email={r.email} />}
                                   {tab === "Registrations" && event?.status === "published" && !frozen &&
                                     canRecordPayment && r.live.status === "registered" &&
                                     registrationPaymentStatus(r.live.payment_status) === "Unpaid" && (
@@ -1174,9 +1180,11 @@ function EventDetails({
                                     ) : <button type="button" disabled={busy} onClick={() => setRecordingPayment(r.id)}>Mark as paid</button>
                                   )}
                                 </>
-                              ) : (
-                                "Not recorded"
-                              )}
+                              ) : r.manualPayment ? <>
+                                Paid
+                                <small>{rupees(r.manualPayment.amountPaise)}{r.manualPayment.method && " · " + r.manualPayment.method}</small>
+                                {tab === "Registrations" && <PaymentReceiptActions entry={r.manualPayment.entryId} email={r.email} />}
+                              </> : "Not recorded"}
                             </td>
                             {event && tab==="Attendance" && (
                               <td>
