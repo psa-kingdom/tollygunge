@@ -65,7 +65,7 @@ export default async function ContentPage({
     page === "events" && process.env.DATABASE_URL
       ? (
           await getDatabase().query(
-            "SELECT id,title,description,location,organiser,starts_at,ends_at,(ends_at>now()) AS upcoming,speakers,EXISTS(SELECT 1 FROM tpa.event_banners b WHERE b.event_id=events.id) AS has_banner FROM tpa.events WHERE status='published' AND visibility='public' AND deleted_at IS NULL AND ($1::text='' OR to_char(starts_at AT TIME ZONE 'Asia/Kolkata','YYYY-MM')=$1) ORDER BY starts_at DESC", [month],
+            "SELECT id,title,description,location,organiser,starts_at,ends_at,(ends_at>now()) AS upcoming,speakers,EXISTS(SELECT 1 FROM tpa.event_banners b WHERE b.event_id=events.id) AS has_banner,(SELECT a.id FROM tpa.event_assets a WHERE a.event_id=events.id AND a.type='photos' AND a.status='published' AND a.eligibility='public' AND a.content_type IN ('image/jpeg','image/png') ORDER BY a.uploaded_at DESC,a.id LIMIT 1) AS photo_asset_id FROM tpa.events WHERE status='published' AND visibility='public' AND deleted_at IS NULL AND ($1::text='' OR to_char(starts_at AT TIME ZONE 'Asia/Kolkata','YYYY-MM')=$1) ORDER BY starts_at DESC", [month],
           )
         ).rows
       : [];

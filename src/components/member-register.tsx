@@ -10,6 +10,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState, useRef } from "react";
 import { api } from "./operations-client";
 import { InvitationReleaseReview } from "./invitation-release-review";
+import Image from "next/image";
 import { ProfileInspector } from "./profile-preview";
 import { CopyValue, StatusBadge } from "./portal-values";
 import styles from "./member-review.module.css";
@@ -19,6 +20,8 @@ type Member = {
   profile_tags?: ProfileTag[];
   archived_at?: string | null;
   person_id: string | null;
+  photograph_id?: string | null;
+  membership_program?: string | null;
   record_kind?: "member" | "account";
   profile_review?: string;
   membership_version: number;
@@ -111,6 +114,16 @@ export function MemberRegister({
     [tag, setTag] = useState(""),
     [message, setMessage] = useState(""),
     [selected, setSelected] = useState<Member>();
+  const eligiblePageIds = (data?.rows ?? []).flatMap(member =>
+    member.person_id && member.user_id && !member.archived_at && member.record_kind !== "account" &&
+    !["accepted", "active account"].includes(member.invitation_status) ? [member.person_id] : [],
+  );
+  const allEligiblePageSelected = eligiblePageIds.length > 0 && eligiblePageIds.every(id => chosen.includes(id));
+  function toggleEligiblePage() {
+    setChosen(old => allEligiblePageSelected
+      ? old.filter(id => !eligiblePageIds.includes(id))
+      : Array.from(new Set([...old, ...eligiblePageIds])));
+  }
   const canManageDetails = canManage && !selected?.archived_at;
   useEffect(() => {
     if (isCreating) createHeading.current?.focus();
@@ -345,8 +358,8 @@ export function MemberRegister({
         <button className="button" disabled={busy}>
           Search register
         </button>
-        {!personId && (
-          <div className={styles.tagFilters} role="group" aria-label="Quick filters">
+        <div className={styles.tagFilters} role="group" aria-label="Directory filters">
+        {!personId && <>
             <button
               type="button"
               className={`${styles.tagFilter} ${styles.clearFilters}`}
@@ -369,8 +382,7 @@ export function MemberRegister({
                 {item.name}
               </button>
             ))}
-          </div>
-        )}
+        </>}
         <details className="directory-extra-filters">
           <summary>More filters{archive === "archived" ? " (archived)" : archive === "all" ? " (all records)" : ""}</summary>
           <div className="form-grid">
@@ -395,6 +407,7 @@ export function MemberRegister({
             </label>
           </div>
         </details>
+        </div>
       </form>
       <div className="member-register-resultbar">
         <p>{data ? `${data.total} directory records` : "Loading directory…"}</p>
@@ -447,27 +460,26 @@ export function MemberRegister({
             className="button secondary"
             disabled={!canManage || busy}
             onClick={() =>
-              setChosen((old) => [
-                ...new Set([
-                  ...old,
-                  ...(data?.rows ?? [])
-                    .filter(
-                      (m) =>
-                        !m.archived_at &&
-                        m.person_id &&
-                        m.record_kind !== "account" &&
-                        m.user_id &&
-                        !["accepted", "active account"].includes(
-                          m.invitation_status,
-                        ),
-                    )
-                    .map((m) => m.person_id!),
-                ]),
-              ])
+              toggleEligiblePage()
             }
           >
-            Select all who can be invited
+            {allEligiblePageSelected ? "Clear selection on this page" : "Select eligible members on this page"}
           </button>
+          <button type="button" className="button secondary" disabled={!canManage || busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                const query = new URLSearchParams({ view: "register", records: "all", selection: "invitations",
+                  q, status, invitation, accountSetup, plan, contact, archive, ...(tag ? { tag } : {}) });
+                const result = await api<{ids: string[]}>("/api/staff/members?" + query);
+                setChosen(result.ids);
+                setMessage(result.ids.length ? `Selected ${result.ids.length} eligible members.` : "No matching members can be invited.");
+              } catch (error) {
+                setMessage((error as Error).message);
+              } finally {
+                setBusy(false);
+              }
+            }}>Select all matching members</button>
         </div>
       )}
       <div className="profile-results-layout">
@@ -486,7 +498,9 @@ export function MemberRegister({
                       scope="col"
                       className="member-register-selection-column"
                     >
-                      <span className="sr-only">Select member</span>
+                      <input type="checkbox" aria-label="Select eligible members on this page"
+                        checked={allEligiblePageSelected} onChange={toggleEligiblePage}
+                        disabled={!canManage || busy || !eligiblePageIds.length} />
                     </th>
                   )}
                   <th scope="col" className="member-register-person-column">
@@ -569,13 +583,17 @@ export function MemberRegister({
                         }}
                       >
                         <span className="member-record-avatar" aria-hidden="true">
-                          {m.person.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("")}
+                          {m.photograph_id ?
+                            <Image unoptimized src={`/api/documents/${m.photograph_id}`} alt="" width={36} height={36}
+                              style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: "50%" }} /> :
+                            m.person.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("")}
                         </span>
                         <strong>{m.person.name}</strong>
                         {m.archived_at && <StatusBadge tone="neutral">Archived</StatusBadge>}
                       </button>
                       <div className="member-record-contact">
                         <CopyValue value={m.email} />
+                        {m.mobile && <CopyValue value={m.mobile} />}
                       </div>
                     </td>
                     <td>
@@ -584,7 +602,10 @@ export function MemberRegister({
                         label="membership number"
                       />
                     </td>
-                    <td>{m.type || "No plan"}</td>
+                    <td>
+                      <div>{plans.find(plan => plan.code === m.type)?.name ?? m.type ?? "No plan"}</div>
+                      {m.membership_program && <small>{m.membership_program}</small>}
+                    </td>
                     <td>
                       <StatusBadge tone={m.login_ready ? "success" : "neutral"}>
                         {membershipStatus(m)}
@@ -704,6 +725,9 @@ export function MemberRegister({
               aria-label="Member details"
             >
               <div className={`member-detail-heading ${styles.profileHeading}`}>
+                {selected.photograph_id && <Image unoptimized src={`/api/documents/${selected.photograph_id}`}
+                  alt={`Photograph of ${selected.person.name}`} width={72} height={72}
+                  style={{ objectFit: "cover", borderRadius: "50%" }} />}
                 <h3 ref={detailHeading} tabIndex={-1}>
                   {selected.person.name}
                 </h3>

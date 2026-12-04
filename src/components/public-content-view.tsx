@@ -37,6 +37,7 @@ export type PublicContentContext = {
   media: ResourceImage[];
   events: {
     has_banner?: boolean;
+    photo_asset_id?: string;
     id: string;
     title: string;
     upcoming: boolean;
@@ -81,6 +82,11 @@ export function PublicContentView({
       : page === "resources"
         ? "/design/book-knowledge-watercolor.webp"
         : undefined;
+  const historicalCovers: Record<string, string> = {
+    "2026-08-14": "/design/events/2026-08-14-tax-audit.png",
+    "2026-09-02": "/design/events/2026-09-02-auditing.png",
+    "2026-10-03": "/design/events/2026-10-03-annual-filings.png",
+  };
   const cardsArchiveLink = () => {
     const filters = new URLSearchParams(context.eventFilters);
     filters.set("organiser", context.organiser ?? "tpa");
@@ -179,11 +185,11 @@ export function PublicContentView({
               date: new Date(event.starts_at),
               location: event.location,
               speakers: event.speakers?.map(speaker => speaker.name).filter(Boolean).join(", "),
-              image: i === 0 && event.has_banner
+              image: event.has_banner
                 ? `/api/event-banners/${event.id}`
                 : i === 0 && process.env.NODE_ENV === "development" && event.title.startsWith("[Demo] ")
                   ? "/design/contact-discussion.webp"
-                  : undefined,
+                  : event.photo_asset_id ? `/api/event-assets/${event.photo_asset_id}?view=photo` : undefined,
             }));
           if (i === 1) {
             for (const event of context.pastEvents ?? []) {
@@ -192,8 +198,8 @@ export function PublicContentView({
                 href: `/events/history/${event.date}`,
                 date: new Date(`${event.date}T12:00:00+05:30`),
                 location: event.location,
-                speakers: undefined,
-                image: undefined,
+                speakers: event.speakers.split(/[;\n]+/).map(name => name.trim()).filter(Boolean).join(", "),
+                image: historicalCovers[event.date],
               });
             }
           }
@@ -203,14 +209,14 @@ export function PublicContentView({
           return (
             <div className={i === 0 ? "public-event-grid public-event-upcoming" : "public-event-grid"}>
               {cards.map(card => (
-                <article key={card.href} className="public-event-detail-card">
+                <article key={card.href} className={i === 1 ? "public-event-detail-card public-past-event-card" : "public-event-detail-card"}>
                   <div className="public-event-card-copy">
                     <time dateTime={card.date.toISOString()}>
                       {card.date.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "long" })}
                     </time>
                     <h3><Link href={card.href}>{card.title}</Link></h3>
                     {card.location && <p>{card.location}</p>}
-                    {i === 0 && card.speakers && <p>{card.speakers}</p>}
+                    {card.speakers && <p>{card.speakers}</p>}
                   </div>
                   {card.image && (
                     <Image className="public-event-card-image" src={card.image} alt=""

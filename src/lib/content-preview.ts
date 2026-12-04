@@ -22,7 +22,7 @@ export async function previewContext(
     page === "events"
       ? (
           await db.query(
-            "SELECT id,title,starts_at,ends_at,location,(ends_at>now()) AS upcoming,speakers,EXISTS(SELECT 1 FROM tpa.event_banners b WHERE b.event_id=events.id) AS has_banner FROM tpa.events WHERE status='published' AND visibility='public' ORDER BY starts_at DESC LIMIT 100",
+            "SELECT id,title,starts_at,ends_at,location,(ends_at>now()) AS upcoming,speakers,EXISTS(SELECT 1 FROM tpa.event_banners b WHERE b.event_id=events.id) AS has_banner,(SELECT a.id FROM tpa.event_assets a WHERE a.event_id=events.id AND a.type='photos' AND a.status='published' AND a.eligibility='public' AND a.content_type IN ('image/jpeg','image/png') ORDER BY a.uploaded_at DESC,a.id LIMIT 1) AS photo_asset_id FROM tpa.events WHERE status='published' AND visibility='public' ORDER BY starts_at DESC LIMIT 100",
           )
         ).rows
       : [];

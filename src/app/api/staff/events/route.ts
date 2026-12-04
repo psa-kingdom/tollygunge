@@ -277,7 +277,7 @@ export async function POST(request: Request) {
 
           ? await client.query(
 
-              "UPDATE tpa.events SET title=$2,description=$3,location=$4,starts_at=$5,ends_at=$6,capacity=$7,updated_by=$8,registration_starts_at=$9,registration_ends_at=$10,fee_paise=$11,visibility=$12,delivery_mode=$13,schedule_revision=schedule_revision+CASE WHEN starts_at IS DISTINCT FROM $5::timestamptz OR ends_at IS DISTINCT FROM $6::timestamptz OR title IS DISTINCT FROM $2 OR location IS DISTINCT FROM $4 THEN 1 ELSE 0 END,version=version+1 WHERE id=$1 AND version=$14 AND status<>'cancelled' RETURNING *",
+              "UPDATE tpa.events SET title=$2,description=$3,location=$4,starts_at=$5,ends_at=$6,capacity=$7,updated_by=$8,registration_starts_at=$9,registration_ends_at=$10,fee_paise=$11,registration_base_fee_paise=CASE WHEN fee_paise=$11 THEN registration_base_fee_paise ELSE NULL END,registration_gst_basis_points=CASE WHEN fee_paise=$11 THEN registration_gst_basis_points ELSE NULL END,visibility=$12,delivery_mode=$13,schedule_revision=schedule_revision+CASE WHEN starts_at IS DISTINCT FROM $5::timestamptz OR ends_at IS DISTINCT FROM $6::timestamptz OR title IS DISTINCT FROM $2 OR location IS DISTINCT FROM $4 THEN 1 ELSE 0 END,version=version+1 WHERE id=$1 AND version=$14 AND status<>'cancelled' RETURNING *",
 
               [...values, input.version],
 
@@ -301,9 +301,11 @@ export async function POST(request: Request) {
 
             schedule_revision=schedule_revision+CASE WHEN reminders IS DISTINCT FROM coalesce($3::jsonb,reminders) THEN 1 ELSE 0 END,
 
-            reminders=coalesce($3::jsonb,reminders), organiser=coalesce($4::text,organiser), registration_note=coalesce($5::text,registration_note), cpe_hours=coalesce($6::text,cpe_hours) WHERE id=$1 RETURNING *`,
+            reminders=coalesce($3::jsonb,reminders), organiser=coalesce($4::text,organiser), registration_note=coalesce($5::text,registration_note), cpe_hours=coalesce($6::text,cpe_hours),
+            registration_base_fee_paise=CASE WHEN $7::int IS NULL THEN registration_base_fee_paise WHEN $7>0 THEN $8::int ELSE NULL END,
+            registration_gst_basis_points=CASE WHEN $7::int IS NULL THEN registration_gst_basis_points WHEN $7>0 THEN $7 ELSE NULL END WHERE id=$1 RETURNING *`,
 
-          [id, input.speakers === undefined ? null : JSON.stringify(input.speakers), input.reminders === undefined ? null : JSON.stringify(input.reminders), input.organiser ?? null, input.registrationNote ?? null, input.cpeHours ?? null],
+          [id, input.speakers === undefined ? null : JSON.stringify(input.speakers), input.reminders === undefined ? null : JSON.stringify(input.reminders), input.organiser ?? null, input.registrationNote ?? null, input.cpeHours ?? null, input.gstBasisPoints ?? null, input.baseFeePaise],
 
         )).rows[0];
 

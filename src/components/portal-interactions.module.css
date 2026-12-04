@@ -310,3 +310,10 @@
     transition: none;
   }
 }
+
+.inspector.modalInspector.maximizedInspector {
+  width: calc(100vw - 16px);
+  max-width: none;
+  height: calc(100dvh - 16px);
+  max-height: none;
+}

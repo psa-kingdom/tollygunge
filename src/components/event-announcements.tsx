@@ -6,7 +6,7 @@ type Announcement = { id: string; subject: string; body: string; version: number
 
 type EventAnnouncementsData = { event: { version: number }; announcements: Announcement[] };
 
-export function EventAnnouncements({ eventId, version, status }: { eventId: string; version: number; status: string }) {
+export function EventAnnouncements({ eventId, version, status, title, organiser }: { eventId: string; version: number; status: string; title: string; organiser?: string | null }) {
   const endpoint = "/api/staff/events/operations";
   const [drafts, setDrafts] = useState<Announcement[]>();
   const [eventVersion, setEventVersion] = useState(version);
@@ -53,6 +53,16 @@ export function EventAnnouncements({ eventId, version, status }: { eventId: stri
           <label>Subject<input name="subject" required minLength={3} maxLength={160} /></label>
           <label>Message<textarea name="body" required minLength={3} maxLength={4000} /></label>
           <button className="button">Save announcement draft</button>
+          <button type="button" className="button secondary" onClick={event => {
+            const form = event.currentTarget.form;
+            const subject = form?.elements.namedItem("subject") as HTMLInputElement | null;
+            const body = form?.elements.namedItem("body") as HTMLTextAreaElement | null;
+            if (subject && body) {
+              subject.value = "Event photos and session resources are available";
+              body.value = `The ${organiser === "CA CP Study Circle" ? "Study Circle" : "TPA"} team has published the photos and session resources for ${title}. Visit the website’s Events page to view them: ${window.location.origin}/events/${eventId}`;
+              subject.focus();
+            }
+          }}>Use photos and resources message</button>
         </fieldset>
       </form>
       {drafts?.map(draft => (

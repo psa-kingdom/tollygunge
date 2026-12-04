@@ -1318,3 +1318,14 @@ html[data-color-mode="dark"]
 .public-event-archive-toggle {
   margin-top: 20px;
 }
+
+.public-past-event-card .public-event-card-image {
+  grid-row: 1;
+  object-fit: cover;
+}
+.public-past-event-card h3 {
+  font-weight: 700;
+}
+
+.public-event-photo { margin: 0; }
+.public-event-photo img { width: 100%; height: auto; border-radius: 8px; }

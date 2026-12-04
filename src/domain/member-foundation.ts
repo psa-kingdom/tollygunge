@@ -29,12 +29,12 @@ export function mobile(value: unknown) {
     throw new MemberValidationError({ mobile: "Use a 10-digit Indian mobile or an international number with country code." });
   return digits;
 }
-export const prefixes = ["Mr", "Mrs", "Miss", "Ms", "Dr", "Prof", "CA", "CS", "CMA", "Adv", "Other"] as const;
+export const prefixes = ["Mr", "Mrs", "Miss", "Ms", "Dr", "Prof", "CA", "CA (Dr)", "CS", "CMA", "Adv", "Other"] as const;
 export function prefix(value: unknown) {
-  const raw = clean(value, "prefix", 30).replace(/\./g, "");
+  const raw = clean(value, "prefix", 30).replace(/\./g, "").replace(/^CA\s*\(\s*Dr\s*\)$/i, "CA (Dr)");
   if (!raw) return "";
   const found = prefixes.find((p) => p.toLowerCase() === raw.toLowerCase());
-  if (!found) throw new MemberValidationError({ prefix: "Choose a recognized prefix." });
+  if (!found) throw new MemberValidationError({ prefix: "Use a supported prefix such as CA, Dr, or CA (Dr), or leave Prefix blank." });
   return found;
 }
 export function professionalOnly(value: unknown) {
@@ -69,7 +69,8 @@ export function memberEditorIdentity(
   application?: { fullName?: string; membershipNumber?: string },
 ) {
   const parts = (application?.fullName?.trim() || person.name.trim()).split(/\s+/);
-  if (parts.length > 1 && prefixes.some((prefix) => prefix.toLowerCase() === parts[0].replace(/\.$/, "").toLowerCase()))
+  if (parts.length > 2 && /^ca\.?$/i.test(parts[0]) && /^\(dr\.?\)$/i.test(parts[1])) parts.splice(0, 2);
+  else if (parts.length > 1 && prefixes.some((prefix) => prefix.toLowerCase() === parts[0].replace(/\.$/, "").toLowerCase()))
     parts.shift();
   const [first = "", ...remaining] = parts;
   const fullName = parts.join(" ");

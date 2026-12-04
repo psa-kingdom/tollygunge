@@ -257,17 +257,17 @@ export function BulkOnboarding() {
                         </td>
                         <td><span className="import-preview-status">{status}</span></td>
                         <td>
-                          {row.error ?? row.reason ?? "—"}
+                          {row.error ?? row.reason ?? ((!Object.keys(row.fieldErrors ?? {}).length && !row.diagnosticIssues?.length) ? "—" : null)}
+                          {Object.entries(row.fieldErrors ?? {}).map(([field, error]) => (
+                            <p key={field}><strong>{field}</strong> {error}</p>
+                          ))}
+                          {row.diagnosticIssues?.map((issue, index) => (
+                            <p key={index}><strong>{issue.field}</strong> {issue.reason}</p>
+                          ))}
                           {row.warnings?.map((warning, index) => <p key={index}>{warning}</p>)}
                           {hasDetails && (
                             <details>
                               <summary>Validation details</summary>
-                              {Object.entries(row.fieldErrors ?? {}).map(([field, error]) => (
-                                <p key={field}><strong>{field}</strong> {error}</p>
-                              ))}
-                              {row.diagnosticIssues?.map((issue, index) => (
-                                <p key={index}><strong>{issue.field}</strong> {issue.reason}</p>
-                              ))}
                               {!!row.normalizations?.length && (
                                 <details>
                                   <summary>Recorded normalizations</summary>

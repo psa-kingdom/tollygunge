@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 import { getDatabase } from '@/lib/database';
 
@@ -85,6 +85,51 @@ export async function POST(request: Request) {
 
     await eventHistory(c,id,actor.id,'event.archived');return {saved:true};
 
+   }
+
+   if (action === "announcement.resources") {
+    if (e.status !== "published" || e.visibility !== "public" || e.archived_at)
+      throw new OperationError("Resource updates require an active public event page.", 409);
+    const { rows: assets } = await c.query(
+      `SELECT id,version FROM tpa.event_assets WHERE event_id=$1 AND status='published' AND eligibility='public'
+       AND type IN ('photos','notes','presentation') ORDER BY id`, [id],
+    );
+    if (!assets.length) throw new OperationError("Publish photos, notes, or a presentation before notifying registrants.", 409);
+    const { rows: recipients } = await c.query(
+      `WITH platform AS (
+        SELECT r.id,r.user_id,lower(u.email) AS email,r.status
+        FROM tpa.event_registrations r JOIN tpa.event_registration_contacts u ON u.registration_id=r.id
+        WHERE r.event_id=$1
+      ), recipients AS (
+        SELECT id,user_id,email FROM platform WHERE status='registered'
+        UNION ALL
+        SELECT NULL::uuid,NULL::text,lower(o.data->>'email')
+        FROM tpa.event_participant_overrides o
+        WHERE o.event_key=$1::text AND o.data->>'source'='imported'
+          AND o.data->>'registrationStatus'='registered'
+          AND NOT EXISTS (SELECT 1 FROM platform p WHERE p.email=lower(o.data->>'email'))
+      )
+      SELECT DISTINCT ON (email) id,user_id,email FROM recipients
+      WHERE nullif(email,'') IS NOT NULL ORDER BY email,id NULLS LAST`, [id],
+    );
+    const revision = createHash("sha256").update(JSON.stringify(assets)).digest("hex");
+    const team = e.organiser === "CA CP Study Circle" ? "Study Circle" : "TPA";
+    const link = new URL(`/events/${id}`, process.env.BETTER_AUTH_URL).href;
+    const body = `The ${team} team has published material for ${e.title}. View the available photos and session resources on the Events page: ${link}`;
+    const payload = sealMail({ subject: "Event photos and session resources", text: body,
+      html: "<p>" + body.replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]!) + "</p>" });
+    let queued = 0;
+    for (const recipient of recipients) {
+      const recipientKey = createHash("sha256").update(recipient.email).digest("hex");
+      const result = await c.query(
+        `INSERT INTO tpa.onboarding_mail(id,dedupe,user_id,recipient,kind,payload,event_id,registration_id)
+         VALUES($1,$2,$3,$4,'event_update',$5,$6,$7) ON CONFLICT(dedupe) DO NOTHING`,
+        [randomUUID(), `event-resources-${id}-${revision}-${recipientKey}`, recipient.user_id, recipient.email, payload, id, recipient.id],
+      );
+      queued += result.rowCount ?? 0;
+    }
+    await eventHistory(c,id,actor.id,"event.resources_announced",{queued});
+    return { queued };
    }
 
    editableEvent(e);

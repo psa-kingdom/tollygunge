@@ -106,6 +106,14 @@ export function MemberApplicationDetails({
       (!editing || !hiddenEditFields.has(field.id)) &&
       (applicable(field, application.category) || details[field.id]),
   );
+  const personalOrder = ["fullName", "dateOfBirth", "gender", "photograph"];
+  fields.sort((a, b) => {
+    const position = (id: string) => {
+      const index = personalOrder.indexOf(id);
+      return index < 0 ? personalOrder.length : index;
+    };
+    return position(a.id) - position(b.id);
+  });
   function update(values: Record<string, string>) {
     setChanges((previous) => ({ ...previous, ...values }));
     setMessage("");

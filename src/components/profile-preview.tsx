@@ -212,6 +212,7 @@ export function ProfileInspector({
   closeDisabled?: boolean;
   barLabel?: string;
 }) {
+  const [maximized, setMaximized] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const first = useRef<HTMLElement | null>(null);
   const close = useRef(onClose);
@@ -262,7 +263,7 @@ export function ProfileInspector({
     <dialog
       ref={dialog}
       data-modal={modal || undefined}
-      className={`${styles.inspector} ${modal ? styles.modalInspector : ""} portal-inspector`}
+      className={`${styles.inspector} ${modal ? styles.modalInspector : ""} ${modal && maximized ? styles.maximizedInspector : ""} portal-inspector`}
       aria-label={label}
       onCancel={(event) => {
         event.preventDefault();
@@ -273,6 +274,9 @@ export function ProfileInspector({
     >
       <div className={styles.inspectorBar}>
         <span>{barLabel}</span>
+        {modal && <button type="button" aria-pressed={maximized} onClick={() => setMaximized(value => !value)}>
+          {maximized ? "Restore size" : "Maximize"}
+        </button>}
         <button type="button" className={styles.inspectorClose} onClick={onClose} disabled={closeDisabled} aria-label="Close details">
           <PortalIcon name="close" />
         </button>

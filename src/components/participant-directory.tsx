@@ -23,6 +23,7 @@ export function ParticipantDirectory({ canEmail }: { canEmail: boolean }) {
   const [query, setQuery] = useState("");
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<string[]>([]);
+  const [selecting, setSelecting] = useState(false);
   const [composing, setComposing] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -34,6 +35,9 @@ export function ParticipantDirectory({ canEmail }: { canEmail: boolean }) {
       .catch((error: Error) => { if (active) setMessage(error.message); });
     return () => { active = false; };
   }, [query, offset]);
+
+  const eligible = directory?.rows.filter(row => row.subscribed).map(row => row.id) ?? [];
+  const allSelected = eligible.length > 0 && eligible.every(id => selected.includes(id));
 
   if (composing)
     return <CampaignComposer
@@ -48,10 +52,10 @@ export function ParticipantDirectory({ canEmail }: { canEmail: boolean }) {
     />;
 
   return (
-    <section data-portal-primary aria-labelledby="participant-directory">
+    <section className="member-register-workspace" data-portal-primary aria-labelledby="participant-directory">
       <Link href="/admin/workspaces/members">← Members and accounts</Link>
       <h2 id="participant-directory">Participants</h2>
-      <form className="action-row" onSubmit={(event) => {
+      <form className="action-row member-register-filters" onSubmit={(event) => {
         event.preventDefault();
         if (query !== search.trim() || offset !== 0) setDirectory(undefined);
         setQuery(search.trim());
@@ -68,15 +72,34 @@ export function ParticipantDirectory({ canEmail }: { canEmail: boolean }) {
         <button className="button secondary" disabled={!selected.length} onClick={() => setComposing(true)}>
           Email selected participants{selected.length > 0 && ` (${selected.length})`}
         </button>
+        <button className="button secondary" disabled={selecting || !directory?.total} onClick={async () => {
+          setSelecting(true);
+          try {
+            const params = new URLSearchParams({ view: "register", kind: "participant", selection: "subscribed", q: query });
+            const result = await api<{ids: string[]}>("/api/staff/members?" + params);
+            setSelected(result.ids);
+            setMessage(result.ids.length ? `Selected ${result.ids.length} subscribed participants.` : "No matching participants are subscribed.");
+          } catch (error) {
+            setMessage((error as Error).message);
+          } finally {
+            setSelecting(false);
+          }
+        }}>Select all matching participants</button>
         <Link href="/admin/workspaces/events">Send updates for a specific event →</Link>
       </div>}
       {!directory ? <p role="status">Loading participants…</p> : directory.rows.length === 0 ? (
         <p>No participants found.</p>
       ) : (
         <div className="table-scroll">
-          <table aria-label="Event participants">
+          <table className="operations-table" aria-label="Event participants">
             <thead><tr>
-              {canEmail && <th scope="col">Select</th>}
+              {canEmail && <th scope="col">
+                <input type="checkbox" aria-label="Select all subscribed participants on this page"
+                  checked={allSelected} disabled={!eligible.length}
+                  onChange={() => setSelected(ids => allSelected
+                    ? ids.filter(id => !eligible.includes(id))
+                    : Array.from(new Set([...ids, ...eligible])).slice(0, 250))} />
+              </th>}
               <th scope="col">Name</th><th scope="col">Email</th><th scope="col">Mobile</th>
               <th scope="col">Organization</th><th scope="col">Job title</th>
               <th scope="col">Bookings</th><th scope="col">Announcements</th>

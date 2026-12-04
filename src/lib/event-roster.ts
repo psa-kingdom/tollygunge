@@ -111,5 +111,5 @@ export async function eventRoster(
         source: "imported",
       });
   }
-  return rows;
+  return rows.sort((a, b) => a.name.localeCompare(b.name, "en-IN", { sensitivity: "base" }) || a.id.localeCompare(b.id));
 }

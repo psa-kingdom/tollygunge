@@ -14,7 +14,11 @@ export function historicalFinanceDate(id: string) {
 
 export async function historicalFinanceEvents(date = "") {
   const events = await loadWorkbookAttendance();
-  return events.filter((event) => !date || event.date === date).map((event) => ({
+  const { rows } = await getDatabase().query<{ date: string }>(
+    "SELECT source_date::text AS date FROM tpa.historical_event_details WHERE deleted_at IS NOT NULL",
+  );
+  const deleted = new Set(rows.map(row => row.date));
+  return events.filter(event => !deleted.has(event.date) && (!date || event.date === date)).map((event) => ({
     id: historicalFinancePrefix + event.date.replaceAll("-", ""),
     date: event.date,
     title: event.title || "Association event",
@@ -31,7 +35,7 @@ export async function historicalFinanceEvents(date = "") {
 export async function financeEventExists(id: string) {
   const date = historicalFinanceDate(id);
   if (date) return (await historicalFinanceEvents(date)).some((event) => event.id === id);
-  return Boolean((await getDatabase().query("SELECT 1 FROM tpa.events WHERE id=$1", [id])).rowCount);
+  return Boolean((await getDatabase().query("SELECT 1 FROM tpa.events WHERE id=$1 AND deleted_at IS NULL", [id])).rowCount);
 }
 
 export async function ensureHistoricalFinanceEvent(

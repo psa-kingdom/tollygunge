@@ -21,13 +21,23 @@ export async function POST(request:Request) {return operation(async()=>{
   const bytes=await boundedBody(request,MAX_DOCUMENT_BYTES+65536);
   const form=await new Response(bytes as BodyInit,{headers:{'Content-Type':request.headers.get('content-type')!}}).formData();
   body=record(JSON.parse(String(form.get('details'))));const upload=form.get('file');
-  if(!(upload instanceof File)) throw new OperationError('Choose a PDF, JPEG or PNG.');file=upload;
+  if(!(upload instanceof File)) throw new OperationError('Choose a PDF, PPTX, JPEG or PNG.');file=upload;
  }else body=record(await jsonBody(request));
  const input=assetInput(body),eventId=uuid(body.eventId),id=body.id?uuid(body.id):randomUUID();
  if(input.eligibility==='finance'&&!hasPermission(actor.roles,'payments:manage')) throw new OperationError('Financial resources require finance permission.',403);
  const url=body.url?eventResourceUrl(body.url):null;
  let bytes:Uint8Array|undefined;
- if(file) {validateDocument('supporting',file.type,file.size);bytes=new Uint8Array(await file.arrayBuffer());if(!matchesFileSignature(bytes,file.type)) throw new OperationError('File signature does not match its type.');}
+ if(file) {
+  const presentation = file.type === 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+  if(presentation && (input.type !== 'presentation' || file.size < 4 || file.size > MAX_DOCUMENT_BYTES))
+   throw new OperationError('Choose a PPTX presentation up to 5 MB.');
+  if(!presentation) validateDocument('supporting',file.type,file.size);
+  bytes=new Uint8Array(await file.arrayBuffer());
+  const valid = presentation
+    ? [80,75,3,4].every((value,index) => bytes?.[index]===value) && Buffer.from(bytes).includes("ppt/presentation.xml")
+    : matchesFileSignature(bytes,file.type);
+  if(!valid) throw new OperationError('File signature does not match its type.');
+ }
  if(!body.id&&!file&&!url) throw new OperationError('Choose a file or HTTPS recording link.');
  if(file&&url) throw new OperationError('Choose either a file or a link.');
  if(body.id&&file) throw new OperationError('Upload a new resource to replace a file.');
@@ -35,7 +45,8 @@ export async function POST(request:Request) {return operation(async()=>{
  const c=await getDatabase().connect();
  try {await c.query('BEGIN');
   const event=(await c.query('SELECT * FROM tpa.events WHERE id=$1 AND deleted_at IS NULL FOR UPDATE',[eventId])).rows[0];if(!event) throw new OperationError('Event not found.',404);
-  if(event.completed_at||event.archived_at) throw new OperationError('Reopen the event before changing resources.',409);
+  if(event.archived_at) throw new OperationError('Reopen the event before changing resources.',409);
+  if(input.type==='photos' && (url || (file && !['image/jpeg','image/png'].includes(file.type)))) throw new OperationError('Upload event photos as JPEG or PNG files.');
   if(body.id) {const prior=(await c.query('SELECT eligibility FROM tpa.event_assets WHERE id=$1 AND event_id=$2 FOR UPDATE',[id,eventId])).rows[0];if(prior?.eligibility==='finance'&&!hasPermission(actor.roles,'payments:manage')) throw new OperationError('Financial resources require finance permission.',403);}
   if(input.selectedMembers.length && (await c.query(`SELECT DISTINCT p.user_id FROM tpa.people p JOIN tpa.memberships m ON m.person_id=p.id WHERE p.user_id=ANY($1::text[])`,[input.selectedMembers])).rowCount!==input.selectedMembers.length) throw new OperationError('Select existing member accounts.');
   const values=[eventId,input.title,input.description,input.type,input.status,input.eligibility,input.selectedMembers,actor.id,id];

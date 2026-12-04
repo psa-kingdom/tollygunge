@@ -1,3 +1,4 @@
+import { hasPermission } from "@/domain/access";
 import { getDatabase } from "@/lib/database";
 import { combinedMemberDirectory } from "@/lib/combined-member-directory";
 import {
@@ -19,7 +20,7 @@ import {
 export const runtime = "nodejs";
 export async function GET(request: Request) {
   return operation(async () => {
-    await authorized(request, "members:review");
+    const actor = await authorized(request, "members:review");
     const params = new URL(request.url).searchParams;
     const filters = directoryFilters(params),
       offset = Number(params.get("offset") || 0),
@@ -37,6 +38,16 @@ export async function GET(request: Request) {
         return transaction(async (client) => {
           await client.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY");
           const filter = "concat_ws(' ',p.details->>'firstName',p.details->>'lastName',p.email,p.details->>'mobile',p.details->>'organization',p.details->>'jobTitle') ILIKE $1";
+          if (params.get("selection") === "subscribed") {
+            const result = await client.query<{ id: string }>(
+              `SELECT p.id FROM tpa.event_participants p
+               JOIN tpa.public_subscribers n ON n.email=p.email AND n.status='confirmed'
+               LEFT JOIN tpa.email_suppressions s ON s.email=p.email
+               WHERE s.email IS NULL AND ${filter} ORDER BY p.id LIMIT 251`, [query],
+            );
+            if (result.rows.length > 250) throw new OperationError("Narrow the search to select up to 250 participants.");
+            return { ids: result.rows.map(row => row.id) };
+          }
           const total = (await client.query(
             `SELECT count(*)::int AS total FROM tpa.event_participants p WHERE ${filter}`, [query],
           )).rows[0].total;
@@ -53,7 +64,7 @@ export async function GET(request: Request) {
         });
       }
       if (params.get("records") === "all")
-        return combinedMemberDirectory(params, filters, offset, id);
+        return combinedMemberDirectory(params, filters, offset, id, hasPermission(actor.roles, "documents:review"));
       const state = params.get("status") || "all";
       if (
         ![

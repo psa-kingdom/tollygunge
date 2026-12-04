@@ -53,7 +53,7 @@ export async function financeRead(params: URLSearchParams) {
  FROM tpa.finance_entries f JOIN tpa.events e ON e.id=f.event_id LEFT JOIN public."user" u ON u.id=f.created_by
  LEFT JOIN public."user" rv ON rv.id=f.reviewed_by LEFT JOIN tpa.finance_proofs p ON p.entry_id=f.id
  LEFT JOIN tpa.event_registrations r ON r.id=f.registration_id
- WHERE ($1::uuid IS NULL OR f.event_id=$1) ORDER BY f.created_at DESC,f.id`,
+ WHERE e.deleted_at IS NULL AND ($1::uuid IS NULL OR f.event_id=$1) ORDER BY f.created_at DESC,f.id`,
       [eventId],
     )
   ).rows;
@@ -95,7 +95,7 @@ export async function financeRead(params: URLSearchParams) {
       ...(await db.query(
         `SELECT e.id,e.title,e.starts_at,e.ends_at,e.location,e.status,e.completed_at,e.archived_at,
  (SELECT count(*)::int FROM tpa.event_registrations r WHERE r.event_id=e.id AND r.status='registered') AS participant_count
- FROM tpa.events e WHERE e.historical_finance_date IS NULL ORDER BY e.starts_at DESC,e.id`,
+ FROM tpa.events e WHERE e.deleted_at IS NULL AND e.historical_finance_date IS NULL ORDER BY e.starts_at DESC,e.id`,
       )).rows,
       ...await historicalFinanceEvents(),
     ].sort((a, b) => new Date(b.starts_at).getTime() - new Date(a.starts_at).getTime()),

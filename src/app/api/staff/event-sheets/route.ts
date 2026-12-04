@@ -126,21 +126,21 @@ export async function POST(request: Request) {
         ...headers,
         mode === "attendance" ? "Attendance" : "Registration status",
       ];
-      if (
-        cells.length < 2 ||
-        cells[0].length !== 7 ||
-        cells[0].some(
-          (value, i) =>
-            value.trim().toLowerCase() !== expected[i].toLowerCase(),
-        )
-      )
-        throw new OperationError(
-          "Use the downloaded sheet with all seven columns in the same order.",
-        );
+      const columns = cells[0]?.map(value => value.trim().toLowerCase()) ?? [];
+      const keys = expected.map(value => value.toLowerCase());
+      const validRegistrationColumns = columns.includes("name") && columns.includes("email") &&
+        columns.every(column => keys.includes(column)) && new Set(columns).size === columns.length;
+      const validAttendanceColumns = columns.length === keys.length &&
+        columns.every((column, i) => column === keys[i]);
+      if (cells.length < 2 || !(mode === "registrations" ? validRegistrationColumns : validAttendanceColumns))
+        throw new OperationError(mode === "registrations"
+          ? "Include Name and Email columns. Use the downloaded template for optional columns."
+          : "Use the downloaded attendance sheet with all seven columns in the same order.");
       const base = await eventRoster(getDatabase(), eventKey),
         plans = await membershipPlans(true);
       const seen = new Set<string>();
-      const preview: PreviewRow[] = cells.slice(1).map((values, i) => {
+      const preview: PreviewRow[] = cells.slice(1).map((row, i) => {
+        const values = keys.map(key => row[columns.indexOf(key)] ?? "");
         let record: RosterRow = {
           id: "",
           name: "",
@@ -157,11 +157,16 @@ export async function POST(request: Request) {
           error: string | undefined;
         try {
           const incoming = {
-            name: clean(values[0], "name", 120),
+            name: clean(values[0], "name", 120).replace(/\s+/g, " ")
+              .replace(/(^|[\s'-])(\p{L}+)/gu, (_, separator: string, word: string) => {
+                const rest = word.length > 2 && word === word.toUpperCase() ? word.slice(1).toLowerCase() : word.slice(1);
+                return separator + word[0].toUpperCase() + rest;
+              }),
             email: email(values[1]),
             phone: mobile(values[2]),
             number: clean(values[3], "membership number", 80),
           };
+          if (mode === "registrations" && (!incoming.name || !incoming.email)) throw Error("Enter both Name and Email for this registration.");
           if (!incoming.email && !incoming.phone && !incoming.number)
             throw Error(
               "Provide an email, mobile or membership number to match the attendee.",
@@ -329,6 +334,15 @@ export async function POST(request: Request) {
         );
       if (rows.some((row) => row.error))
         throw new OperationError("Correct the invalid rows and upload again.");
+      if (event && batch.mode === "registrations") {
+        const before = current.filter(record => record.registrationStatus === "registered").length;
+        const after = rows.reduce((count, { record }) => {
+          const wasRegistered = current.some(row => row.id === record.id && row.registrationStatus === "registered");
+          return count + Number(record.registrationStatus === "registered") - Number(wasRegistered);
+        }, before);
+        if (after > event.capacity && after > before)
+          throw new OperationError("These registrations would exceed event capacity. Increase capacity or remove rows.", 409);
+      }
       const overrides = (
         await client.query(
           "SELECT identity,data FROM tpa.event_participant_overrides WHERE event_key=$1 ORDER BY updated_at DESC,identity",

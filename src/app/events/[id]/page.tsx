@@ -1,3 +1,5 @@
+import Image from "next/image";
+import { PublicEventResources } from "@/components/public-event-resources";
 import { eventOrganiserUpis } from "@/lib/organiser-upi";
 import { formatCpeHours } from "@/domain/cpe-hours";
 import { Header } from "@/components/site-shell";
@@ -17,7 +19,7 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({params}:{params:Promise<{id:string}>}) {
   const {id}=await params;
   try { uuid(id); } catch { return { title: "Event not found", robots: {index:false,follow:false} }; }
-  const row=(await getDatabase().query("SELECT title,description FROM tpa.events WHERE id=$1 AND status='published' AND visibility='public'",[id])).rows[0];
+  const row=(await getDatabase().query("SELECT title,description FROM tpa.events WHERE id=$1 AND status='published' AND visibility='public' AND deleted_at IS NULL",[id])).rows[0];
   return row ? publicMetadata(`/events/${id}`,row.title,row.description) : {title:"Event not found",robots:{index:false,follow:false}};
 }
 export default async function Page({
@@ -33,7 +35,7 @@ export default async function Page({
   }
   const event = (
     await getDatabase().query(
-      "SELECT status,booking_closed,completed_at,archived_at,id,title,description,speakers,location,organiser,registration_note,cpe_hours,starts_at,ends_at,fee_paise,payment_account_ids,payment_revision,registration_starts_at,registration_ends_at,(starts_at>now() AND completed_at IS NULL AND archived_at IS NULL AND EXISTS(SELECT 1 FROM tpa.event_banners b WHERE b.event_id=events.id)) AS has_banner FROM tpa.events WHERE id=$1 AND status='published' AND visibility='public'",
+      "SELECT status,booking_closed,completed_at,archived_at,id,title,description,speakers,location,organiser,registration_note,cpe_hours,starts_at,ends_at,fee_paise,payment_account_ids,payment_revision,registration_starts_at,registration_ends_at,EXISTS(SELECT 1 FROM tpa.event_banners b WHERE b.event_id=events.id) AS has_banner FROM tpa.events WHERE id=$1 AND status='published' AND visibility='public' AND deleted_at IS NULL",
       [id],
     )
   ).rows[0];
@@ -95,6 +97,8 @@ export default async function Page({
           <div className={styles.rule} />
         </header>
 
+        {event.has_banner && !open && <Image unoptimized src={`/api/event-banners/${id}`} alt=""
+          width={1000} height={500} style={{ width: "100%", height: "auto", maxHeight: 420, objectFit: "contain" }} />}
         <section className={styles["event-card"]} aria-label="Event details">
           <div className={styles["event-topic"]}>
             <p className={styles["event-topic-label"]}>{studyCircle ? "Seminar On" : "Event"}</p>
@@ -145,6 +149,7 @@ export default async function Page({
             {open ? <Link href={`/member/events?eventId=${id}`}>View your booking</Link> : <p>{bookingLabel(event)}</p>}
           </div></section>
         )}
+        <PublicEventResources eventId={id} />
         <p className={styles["footer-note"]}>{organiser}{studyCircle && " · EIRC OF ICAI"} · KOLKATA</p>
       </div>
       </main>

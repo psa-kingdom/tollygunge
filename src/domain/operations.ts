@@ -282,8 +282,16 @@ export function eventInput(value: unknown) {
     throw new Error(
       "Check the registration window; it must close by the event start.",
     );
-  const feePaise = input.feePaise ?? 0;
+  const baseFeePaise = input.feePaise ?? 0;
+  const gstBasisPoints = input.gstBasisPoints;
+  if (gstBasisPoints !== undefined && (!Number.isInteger(gstBasisPoints) || Number(gstBasisPoints) < 0 || Number(gstBasisPoints) > 10000))
+    throw new Error("Enter a GST percentage between 0 and 100 with up to two decimal places.");
+  const feePaise = typeof baseFeePaise === "number" && gstBasisPoints
+    ? baseFeePaise + Math.round(baseFeePaise * Number(gstBasisPoints) / 10000)
+    : baseFeePaise;
   if (
+    !Number.isSafeInteger(baseFeePaise) ||
+    Number(baseFeePaise) < 0 ||
     !Number.isSafeInteger(feePaise) ||
     Number(feePaise) < 0 ||
     Number(feePaise) > 100000000
@@ -311,6 +319,8 @@ export function eventInput(value: unknown) {
     registrationStartsAt,
     registrationEndsAt,
     feePaise,
+    baseFeePaise,
+    gstBasisPoints,
     visibility,
     deliveryMode,
     organiser,

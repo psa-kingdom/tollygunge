@@ -12,6 +12,7 @@ export async function combinedMemberDirectory(
   filters: ReturnType<typeof directoryFilters>,
   offset: number,
   id: string | null,
+  canSeePhoto = false,
 ) {
   const status = params.get("status") ?? "all",
     invitation = params.get("invitation") ?? "all",
@@ -82,6 +83,18 @@ export async function combinedMemberDirectory(
   const client = await getDatabase().connect();
   try {
     await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+    if (params.get("selection") === "invitations") {
+      const { rows } = await client.query<{ person_id: string }>(records + `
+        SELECT r.person_id FROM filtered r
+        WHERE r.record_kind='member' AND r.archived_at IS NULL AND r.person_id IS NOT NULL AND r.user_id IS NOT NULL
+          AND (EXISTS (SELECT 1 FROM tpa.account_invitation_holds h WHERE h.user_id=r.user_id AND h.released_at IS NULL)
+            OR (NOT EXISTS (SELECT 1 FROM tpa.onboarding_invitations i WHERE i.user_id=r.user_id AND i.redeemed_at IS NOT NULL)
+              AND NOT EXISTS (SELECT 1 FROM public."account" a WHERE a."userId"=r.user_id AND a."providerId"='credential')))
+        ORDER BY lower(r.person->>'name'),r.person_id LIMIT 1001`, values);
+      if (rows.length > 1000) throw new OperationError("Narrow the filters to select up to 1,000 members.");
+      await client.query("COMMIT");
+      return { ids: rows.map(row => row.person_id) };
+    }
     const total = (
       await client.query(
         records + " SELECT count(*)::int AS total FROM filtered",
@@ -92,6 +105,16 @@ export async function combinedMemberDirectory(
       await client.query(
         records +
           ` SELECT r.*,
+   CASE WHEN $14::boolean THEN (
+     SELECT d.id FROM tpa.verification_submissions v
+     JOIN tpa.private_documents d ON d.id::text=v.snapshot->'details'->>'photograph'
+       AND d.owner_user_id=r.user_id AND d.kind='photograph'
+     WHERE v.user_id=r.user_id AND v.status IN ('approved','pending')
+     ORDER BY v.created_at DESC,v.id LIMIT 1
+   ) END AS photograph_id,
+   (SELECT v.snapshot->>'category' FROM tpa.verification_submissions v
+    WHERE v.user_id=r.user_id AND v.status IN ('approved','pending')
+    ORDER BY v.created_at DESC,v.id LIMIT 1) AS membership_program,
    ${protectedAccount("r.user_id")} AS protected_account,
    (SELECT u."createdAt" FROM public."user" u WHERE u.id=r.user_id) AS account_created_at,
    CASE WHEN EXISTS(SELECT 1 FROM tpa.account_invitation_holds h WHERE h.user_id=r.user_id AND h.released_at IS NULL) THEN 'invitation held' WHEN EXISTS(SELECT 1 FROM tpa.onboarding_invitations i WHERE i.user_id=r.user_id AND i.redeemed_at IS NOT NULL) THEN 'accepted' WHEN EXISTS(SELECT 1 FROM public."account" a WHERE a."userId"=r.user_id AND a."providerId"='credential') THEN 'active account' ELSE coalesce((SELECT CASE WHEN i.expires_at<now() THEN 'expired' ELSE 'pending' END FROM tpa.onboarding_invitations i WHERE i.user_id=r.user_id ORDER BY expires_at DESC LIMIT 1),'not invited') END AS invitation_status,
@@ -104,7 +127,7 @@ export async function combinedMemberDirectory(
       UNION SELECT tag_id FROM tpa.member_profile_tag_assignments WHERE user_id=r.user_id
     ) a ON a.tag_id=t.id) AS profile_tags
    FROM filtered r ORDER BY lower(r.person->>'name'),r.person_id NULLS LAST,r.user_id LIMIT 25 OFFSET $13`,
-        [...values, offset],
+        [...values, offset, canSeePhoto],
       )
     ).rows;
     const { rows: tags } = await client.query("SELECT id,name FROM tpa.member_profile_tags ORDER BY lower(name),id");

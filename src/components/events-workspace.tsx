@@ -9,8 +9,9 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { cpeHoursInput, formatCpeHours } from "@/domain/cpe-hours";
-import { EventSheetUpload } from "./event-sheet-upload";
+import { formatCpeHours } from "@/domain/cpe-hours";
+import { EventEngagementPanel } from "./event-engagement-panel";
+import { AddEventParticipant, EventRollCall, EventSheetUpload } from "./event-sheet-upload";
 import type { RosterRow } from "@/domain/event-roster";
 import type { MembershipPlanDetails } from "@/domain/membership-plans";
 import { EventSpeakers } from "./event-speakers";
@@ -41,6 +42,8 @@ type Event = {
   registrations: number;
   has_registrations?: boolean;
   capacity: number;
+  registration_base_fee_paise?: number | null;
+  registration_gst_basis_points?: number | null;
   fee_paise: number;
   visibility: string;
   delivery_mode: string;
@@ -442,9 +445,45 @@ function EventForm({
 }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const [startDate, setStartDate] = useState(event ? istInput(event.starts_at).slice(0, 10) : "");
+  const [startTime, setStartTime] = useState(event ? istInput(event.starts_at).slice(11) : "");
+  const [endDate, setEndDate] = useState(event ? istInput(event.ends_at).slice(0, 10) : "");
+  const [endTime, setEndTime] = useState(event ? istInput(event.ends_at).slice(11) : "");
+  const [sameDate, setSameDate] = useState(false);
+  const [venue, setVenue] = useState(event?.location ?? "");
+  const [venues, setVenues] = useState<string[]>([]);
+  useEffect(() => {
+    let active = true;
+    api<string[]>("/api/staff/event-venues")
+      .then(result => { if (active) setVenues(result); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+  async function saveVenue() {
+    const value = venue.trim();
+    if (!value) return;
+    setError("");
+    try {
+      await api("/api/staff/event-venues", { name: value });
+      setVenues(await api<string[]>("/api/staff/event-venues"));
+    } catch (failure) {
+      setError((failure as Error).message);
+    }
+  }
+  const startsAt = startDate && startTime ? istInstant(`${startDate}T${startTime}`) : "";
+  const effectiveEndDate = sameDate ? startDate : endDate;
+  const endsAt = effectiveEndDate && endTime ? istInstant(`${effectiveEndDate}T${endTime}`) : "";
+  const duration = (Date.parse(endsAt ?? "") - Date.parse(startsAt ?? "")) / 3600000;
+  const cpeHours = duration > 0 ? String(Math.round(duration * 100) / 100) : "";
   const [speakers, setSpeakers] = useState<Speaker[]>(event?.speakers ?? []);
   const [organiser,setOrganiser]=useState(event?.organiser??"TPA");
-  const [fee, setFee] = useState(((event?.fee_paise ?? 0) / 100).toFixed(2));
+  const [fee, setFee] = useState(((event?.registration_base_fee_paise ?? event?.fee_paise ?? 0) / 100).toFixed(2));
+  const [gstEnabled, setGstEnabled] = useState(Boolean(event?.registration_gst_basis_points));
+  const [gstPercent, setGstPercent] = useState(event?.registration_gst_basis_points ? String(event.registration_gst_basis_points / 100) : "");
+  const feeLocked = Boolean(event?.has_registrations || event?.registrations);
+  const gstBasisPoints = gstEnabled ? Math.round(Number(gstPercent) * 100) : 0;
+  const basePaise = Math.round(Number(fee) * 100);
+  const totalPaise = basePaise + Math.round(basePaise * gstBasisPoints / 10000);
   const [organiserUpis,setOrganiserUpis]=useState<(OrganiserUpi & {organiser:string})[]>();
   useEffect(()=>{
     let active=true;
@@ -471,15 +510,16 @@ function EventForm({
             organiser: data.get("organiser") || undefined,
             description: data.get("description"),
             registrationNote: event?.registration_note ?? "",
-            cpeHours: data.get("cpeHours"),
+            cpeHours,
             speakers,
             location: data.get("location"),
-            startsAt: istInstant(String(data.get("startsAt"))),
-            endsAt: istInstant(String(data.get("endsAt"))),
-            capacity: event?.capacity ?? 10000,
+            startsAt,
+            endsAt,
+            capacity: Number(data.get("capacity")),
             visibility: event?.visibility ?? "public",
             deliveryMode: data.get("deliveryMode"),
-            feePaise: Math.round(Number(data.get("fee")) * 100),
+            feePaise: basePaise,
+            gstBasisPoints,
             registrationStartsAt: event?.registration_starts_at ?? null,
             registrationEndsAt: event?.registration_ends_at ?? null,
             removeBanner: data.get("removeBanner") === "on",
@@ -547,45 +587,48 @@ function EventForm({
           <small id="event-fee-help">{event?.has_registrations || event?.registrations ? "The fee is locked because registrations exist." : "Enter 0 for a free event."}</small>
         </label>
         </div>
+        <div className={styles.twoColumns}>
+          <label><span><input type="checkbox" checked={gstEnabled} disabled={feeLocked}
+            onChange={e => setGstEnabled(e.target.checked)} /> Add GST to registration fee</span></label>
+          {gstEnabled && <label>GST percentage<input type="number" min="0.01" max="100" step="0.01" required
+            readOnly={feeLocked} value={gstPercent} onChange={e => setGstPercent(e.target.value)} /></label>}
+        </div>
         <section className={styles.paymentSummary} aria-label="Participant payment summary" aria-live="polite">
           <strong>Participant payment</strong>
           {Number(fee) > 0 ? <>
-            <p>{`Participants will be asked to pay ${rupees(Math.round(Number(fee) * 100))}${organiserUpis?.some(account=>account.organiser===organiser) ? " to the following UPI ID" + (organiserUpis.filter(account=>account.organiser===organiser).length > 1 ? "s" : "") + ":" : "."}`}</p>
+            <p>{`Participants will be asked to pay ${rupees(totalPaise)}${organiserUpis?.some(account=>account.organiser===organiser) ? " to the following UPI ID" + (organiserUpis.filter(account=>account.organiser===organiser).length > 1 ? "s" : "") + ":" : "."}`}</p>
             {organiserUpis ? organiserUpis.filter(account=>account.organiser===organiser).length ? <ul>{organiserUpis.filter(account=>account.organiser===organiser).map(account=><li key={account.id}><span>{account.details.upiId}</span> <small>{account.details.payee}</small></li>)}</ul> : <p>No UPI ID linked to {organiser}. Add one in Settings  Collection accounts  UPI IDs.</p> : <p>Loading linked UPI IDs…</p>}
           </> : <p>This is a free event. No payment will be requested.</p>}
         </section>
         <div className={styles.twoColumns}>
-          <label>
-            Starts · IST
-            <input
-              name="startsAt"
-              type="datetime-local"
-              required
-              defaultValue={event ? istInput(event.starts_at) : ""}
-            />
+          <div>
+            <div className={styles.twoColumns}>
+              <label>Start date · IST<input type="date" required value={startDate} onChange={e => setStartDate(e.target.value)} /></label>
+              <label>Start time · IST<input type="time" required value={startTime} onChange={e => setStartTime(e.target.value)} /></label>
+            </div>
+          </div>
+          <div>
+            <div className={styles.twoColumns}>
+              <label>End date · IST<input type="date" required disabled={sameDate} value={sameDate ? startDate : endDate} onChange={e => setEndDate(e.target.value)} /></label>
+              <label>End time · IST<input type="time" required value={endTime} onChange={e => setEndTime(e.target.value)} /></label>
+            </div>
+            <label><span><input type="checkbox" checked={sameDate} onChange={e => setSameDate(e.target.checked)} /> Same date as start</span></label>
+          </div>
+        </div>
+        <div className={styles.twoColumns}>
+          <label>Venue or meeting link
+            <input name="location" list="saved-event-venues" required maxLength={200}
+              value={venue} onChange={e => setVenue(e.target.value)}
+              placeholder="Where will the event take place?" />
+            <datalist id="saved-event-venues">
+              {venues.map(value => <option key={value} value={value} />)}
+            </datalist>
           </label>
-          <label>
-            Ends · IST
-            <input
-              name="endsAt"
-              type="datetime-local"
-              required
-              defaultValue={event ? istInput(event.ends_at) : ""}
-            />
-          </label>
+          <button type="button" className="button secondary"
+            disabled={!venue.trim() || venues.includes(venue.trim())} onClick={saveVenue}>Save venue</button>
         </div>
         <label>
-          Venue or meeting link
-          <input
-            name="location"
-            required
-            maxLength={200}
-            defaultValue={event?.location}
-            placeholder="Where will the event take place?"
-          />
-        </label>
-        <label>
-          <span>Display image or banner</span>
+          <span>Display image / banner / speaker(s)</span>
           <input name="banner" type="file" accept="image/jpeg,image/png" />
           <small>JPEG or PNG, up to 2 MB. A wide image works best.</small>
         </label>
@@ -607,19 +650,8 @@ function EventForm({
           />
         </label>
         <div className={styles.twoColumns}>
-        <label>
-          CPE hours
-          <input
-            name="cpeHours"
-            type={cpeHoursInput(event?.cpe_hours) === null ? "text" : "number"}
-            min="0"
-            step="any"
-            inputMode="decimal"
-            maxLength={80}
-            placeholder="e.g. 3 or 1.5"
-            defaultValue={cpeHoursInput(event?.cpe_hours) ?? event?.cpe_hours}
-          />
-        </label>
+        <label>CPE hours<input readOnly value={cpeHours} placeholder="Calculated from the schedule" /></label>
+        <label>Capacity<input name="capacity" type="number" required min={1} max={10000} defaultValue={event?.capacity ?? 10000} /></label>
         <label>
           Event type
           <select name="deliveryMode" defaultValue={event?.delivery_mode ?? "location"}>
@@ -820,7 +852,7 @@ function EventDetails({
               </p>
             )}
             {tab === "Announcements" && event ? (
-              <EventAnnouncements key={event.id} eventId={event.id} version={event.version} status={event.status} />
+              <EventAnnouncements key={event.id} eventId={event.id} version={event.version} status={event.status} title={event.title} organiser={event.organiser} />
             ) : tab === "Details" ? (
               <>
                 {event?.has_banner && (
@@ -897,6 +929,8 @@ function EventDetails({
                     <p>{event?.description || entry.historical?.description}</p>
                   </section>
                 )}
+                {!frozen && <AddEventParticipant eventKey={eventKey} saved={async () => { await load(); await refresh(); }} />}
+                {event && !event.archived_at && <EventEngagementPanel eventId={event.id} eventVersion={event.version} resourcesOnly />}
                 {publishError && <p role="alert">{publishError}</p>}
                 {event?.status === "draft" && !frozen && (
                   <footer className={styles.actions}>
@@ -928,6 +962,9 @@ function EventDetails({
               </>
             ) : (
               <>
+                {!frozen && (tab === "Registrations" ?
+                  <AddEventParticipant eventKey={eventKey} saved={async () => { await load(); await refresh(); }} /> :
+                  <EventRollCall eventKey={eventKey} rows={rows} saved={async () => { await load(); await refresh(); }} />)}
                 <EventSheetUpload key={tab} eventKey={eventKey} mode={tab==="Registrations"?"registrations":"attendance"}
                   saved={async()=>{await load();await refresh();}} />
                 {tab==="Registrations" ? (
