@@ -2737,6 +2737,14 @@ html[data-color-mode="dark"] :is(.eyebrow,.member-optional-section summary,.memb
 .event-speakers fieldset { min-width:0;border-radius:10px;background:var(--surface-muted);padding:18px; }
 .event-speakers .field-help { color:var(--muted);font-size:13px;margin:0; }
 .event-engagement { min-width:0;overflow-wrap:anywhere; }
+.event-upload-section { border:1px solid var(--line);border-radius:10px;padding:16px;margin-block:12px; }
+.event-upload-section h4 { margin:0; }
+.event-upload-section h4 small { font-weight:400; }
+.event-upload-section .event-upload-feedback { margin:0;font-size:.875rem; }
+.event-upload-section .event-upload-feedback:not(:empty) { margin-block-start:8px; }
+.event-upload-check { color:var(--status-success);font-weight:700;margin-inline-end:6px; }
+.event-upload-section form { margin:0; }
+.event-engagement .event-upload-section fieldset { border:0;padding:0;margin:0; }
 .event-engagement form { display:grid;gap:12px;margin:16px 0; }
 .event-engagement fieldset { min-width:0;border:1px solid var(--line);border-radius:10px;padding:16px; }
 .event-engagement label { display:grid;gap:6px;margin:12px 0; }

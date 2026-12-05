@@ -37,7 +37,7 @@ test("member groups include verification, payments and account security at their
   const groups = portalNavigation([]);
   assert.deepEqual(
     groups.map((group) => group.label),
-    ["Events", "Membership", "Inquiries", "Profile"],
+    ["Events", "Membership", "Inquiries", "Settings"],
   );
   assert.deepEqual(
     groups.flatMap((group) => group.items.map((item) => item.href)),
@@ -46,7 +46,6 @@ test("member groups include verification, payments and account security at their
       "/member/application",
       "/member/payments",
       "/member/inquiries",
-      "/account/profile",
       "/member/settings",
       "/member/security",
     ],

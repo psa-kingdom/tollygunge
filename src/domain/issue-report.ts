@@ -9,7 +9,7 @@ export function diagnosticRoute(path: string | null | undefined) {
   if (/^\/events\/[^/]+$/.test(pathname)) return "/events/[id]";
   if (/^\/resources\/[^/]+$/.test(pathname)) return "/resources/[slug]";
   if (/^\/admin\/content\/[^/]+$/.test(pathname)) return "/admin/content/[id]";
-  return ["/", "/about", "/governance", "/membership", "/events", "/resources", "/contact", "/privacy", "/login", "/signup", "/join", "/forgot-password", "/reset-password", "/invitation", "/email-verification", "/admin", "/member", "/account", "/account/profile", "/member/application", "/member/events", "/member/inquiries", "/member/security", "/member/payments"].includes(pathname) ? pathname : "/other";
+  return ["/", "/about", "/governance", "/membership", "/events", "/resources", "/contact", "/privacy", "/login", "/signup", "/join", "/forgot-password", "/reset-password", "/invitation", "/email-verification", "/admin", "/member", "/account", "/account/profile", "/member/application", "/member/events", "/member/inquiries", "/member/security", "/member/settings", "/member/payments"].includes(pathname) ? pathname : "/other";
 }
 export function browserFamily(agent: string) {
   if (/Edg\//.test(agent)) return "Edge";

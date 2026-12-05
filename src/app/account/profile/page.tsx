@@ -21,6 +21,7 @@ export default async function Page() {
   const actor = await currentActor();
 
   if (!actor) redirect("/login");
+  if (!actor.roles.length) redirect("/member/settings");
 
   return (
     <AccountShell>

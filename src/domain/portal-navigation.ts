@@ -66,9 +66,8 @@ export function portalNavigation(roles: readonly string[]): PortalGroup[] {
         items: [{ label: "Inquiries", href: "/member/inquiries" }],
       },
       {
-        label: "Profile",
+        label: "Settings",
         items: [
-          { label: "Profile", href: "/account/profile" },
           { label: "Membership plan", href: "/member/settings" },
           { label: "Security", href: "/member/security" },
         ],

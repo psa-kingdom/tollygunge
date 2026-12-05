@@ -223,7 +223,11 @@ export function AccountControls({
                   )}
                 </div>
                 <small>{portal ? <CopyValue value={actor.email} /> : actor.email}</small>
-                <Link href="/account/profile">Your profile</Link>
+                {actor.roles.length ? (
+                  <Link href="/account/profile">Your profile</Link>
+                ) : (
+                  <Link href="/member/settings">Settings</Link>
+                )}
                 <Link href="/member/security">Account security</Link>
                 <ReportIssueLink member />
                 {!portal && <Link href={actor.roles.length ? "/admin" : "/member"}>

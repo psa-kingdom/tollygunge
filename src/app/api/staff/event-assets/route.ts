@@ -51,6 +51,10 @@ export async function POST(request:Request) {return operation(async()=>{
   throw new OperationError("Add the historical event’s public details before publishing a public resource.");
  if(input.eligibility==='finance'&&!hasPermission(actor.roles,'payments:manage')) throw new OperationError('Financial resources require finance permission.',403);
  const url=body.url?eventResourceUrl(body.url):null;
+ const rawLinks=body.links??[];
+ if(!Array.isArray(rawLinks)||rawLinks.length>10) throw new OperationError('Add up to 10 resource links.');
+ const links=[...new Set(rawLinks.map(eventResourceUrl))];
+ if(links.length && (body.id || url || input.type==='photos')) throw new OperationError('Add links when creating a session resource.');
  let bytes:Uint8Array|undefined;
  if(file) {
   const presentation = file.type === 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
@@ -63,7 +67,7 @@ export async function POST(request:Request) {return operation(async()=>{
     : matchesFileSignature(bytes,file.type);
   if(!valid) throw new OperationError('File signature does not match its type.');
  }
- if(!body.id&&!file&&!url) throw new OperationError('Choose a file or HTTPS recording link.');
+ if(!body.id&&!file&&!url&&!links.length) throw new OperationError('Choose a file or add an HTTPS resource link.');
  if(file&&url) throw new OperationError('Choose either a file or a link.');
  if(body.id&&file) throw new OperationError('Upload a new resource to replace a file.');
  if(file&&!privateStorageConfigured()) throw new OperationError('Private storage is unavailable.',503);
@@ -75,9 +79,23 @@ export async function POST(request:Request) {return operation(async()=>{
   if(body.id) {const prior=(await c.query('SELECT eligibility FROM tpa.event_assets WHERE id=$1 AND event_id=$2 FOR UPDATE',[id,eventId])).rows[0];if(prior?.eligibility==='finance'&&!hasPermission(actor.roles,'payments:manage')) throw new OperationError('Financial resources require finance permission.',403);}
   if(input.selectedMembers.length && (await c.query(`SELECT DISTINCT p.user_id FROM tpa.people p JOIN tpa.memberships m ON m.person_id=p.id WHERE p.user_id=ANY($1::text[])`,[input.selectedMembers])).rowCount!==input.selectedMembers.length) throw new OperationError('Select existing member accounts.');
   const values=[eventId,input.title,input.description,input.type,input.status,input.eligibility,input.selectedMembers,actor.id,id];
+  const insert=async(assetId:string,title:string,resourceFile:File|null,resourceUrl:string|null)=>{
+   const {rows:[row]}=await c.query(`INSERT INTO tpa.event_assets(event_id,title,description,type,status,eligibility,selected_members,updated_by,id,content_type,byte_size,url) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
+    [eventId,title,input.description,input.type,input.status,input.eligibility,input.selectedMembers,actor.id,assetId,resourceFile?.type??null,resourceFile?.size??null,resourceUrl]);
+   await audit(c,actor.id,'event.asset_saved',assetId);
+   return row;
+  };
   const persist=async()=>{
-   const row=!body.id?(await c.query(`INSERT INTO tpa.event_assets(event_id,title,description,type,status,eligibility,selected_members,updated_by,id,content_type,byte_size,url) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,[...values,file?.type??null,file?.size??null,url])).rows[0]
-    :(await c.query(`UPDATE tpa.event_assets SET title=$2,description=$3,type=$4,status=$5,eligibility=$6,selected_members=$7,updated_by=$8,version=version+1,updated_at=now() WHERE event_id=$1 AND id=$9 AND version=$10 RETURNING *`,[...values,version(body.version)])).rows[0];
+   if(!body.id){
+    let row=file||url ? await insert(id,input.title,file,url) : undefined;
+    for(const [index,link] of links.entries()){
+     const suffix=links.length>1||file ? ` (Link ${index+1})` : '';
+     const entry=await insert(row?randomUUID():id,input.title.slice(0,120-suffix.length)+suffix,null,link);
+     row??=entry;
+    }
+    return row;
+   }
+   const row=(await c.query(`UPDATE tpa.event_assets SET title=$2,description=$3,type=$4,status=$5,eligibility=$6,selected_members=$7,updated_by=$8,version=version+1,updated_at=now() WHERE event_id=$1 AND id=$9 AND version=$10 RETURNING *`,[...values,version(body.version)])).rows[0];
    if(!row) throw new OperationError('Resource changed. Reload first.',409);
    await audit(c,actor.id,'event.asset_saved',id);return row;
   };
