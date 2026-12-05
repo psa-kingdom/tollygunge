@@ -1,5 +1,5 @@
 import "server-only";
-import { financeTotals } from "@/domain/finance";
+import { financeTotals, type FinanceLine } from "@/domain/finance";
 import ExcelJS from "exceljs";
 import { jsPDF } from "jspdf";
 import { readFile } from "node:fs/promises";
@@ -468,8 +468,8 @@ export async function financeLedgerExport(data: FinanceReport, format: "pdf" | "
         const status = entry.status === "approved" ? "Approved" : "Pending approval";
         const name = (label: string) => eventPeriod ? `${entry.event_title} / ${label}` : label;
         if (entry.kind === "income" || entry.kind === "expenses")
-          return entry.lines.map((line: {date:string;header:string;note?:string;description?:string;amountPaise:number}) =>
-            ({ date:line.date, label:name(line.header), detail:line.note || (line.description === line.header ? "" : line.description) || "",status,amount:Number(line.amountPaise) }));
+          return entry.lines.map((line: FinanceLine) =>
+            ({ date:line.date, label:name(line.header), detail:[line.category, line.vendor, line.voucherNumber && `Voucher ${line.voucherNumber}`, line.taxKind && `${line.taxKind.toUpperCase()} ${(line.taxBasisPoints ?? 0)/100}%`, line.note || (line.description === line.header ? "" : line.description)].filter(Boolean).join(" · "),status,amount:Number(line.amountPaise) }));
         return [{ date:String(entry.entry_date).slice(0,10),label:name((entry.kind === "refund" ? "Refund: " : "") + (entry.participant_name ?? entry.label)),
           detail:[entry.method,entry.reference].filter(Boolean).join(" · "),status,amount:Number(entry.amount_paise)*(entry.kind === "refund" ? -1 : 1) }];
       })

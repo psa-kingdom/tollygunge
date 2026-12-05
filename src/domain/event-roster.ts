@@ -25,6 +25,7 @@ export type RosterRow = {
     payment_note?: string;
     payment_proof_id?: string;
     receipt_source?: string;
+    receipt_status?: string;
   };
 };
 export function rosterIdentity(

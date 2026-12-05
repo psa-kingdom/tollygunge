@@ -176,13 +176,10 @@ async function saveRosterRows(eventKey: string, mode: "registrations" | "attenda
 }
 
 export function AddEventParticipant({ eventKey, saved }: { eventKey: string; saved: () => Promise<void> }) {
-  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  return <section className={styles.panel}>
-    <button type="button" className="button secondary" aria-expanded={open}
-      onClick={() => { setMessage(""); setOpen(value => !value); }}>Add participant</button>
-    {open && <form className={styles.upload} onSubmit={async event => {
+  return <section className={styles.panel} aria-label="Add participant">
+    <form className={styles.upload} onSubmit={async event => {
       event.preventDefault();
       const form = new FormData(event.currentTarget);
       setBusy(true);
@@ -191,8 +188,6 @@ export function AddEventParticipant({ eventKey, saved }: { eventKey: string; sav
         await saveRosterRows(eventKey, "registrations", [
           ["Name", "Email", "Mobile"], ["name", "email", "mobile"].map(key => String(form.get(key) ?? "")),
         ], true);
-        setOpen(false);
-        setMessage("Participant added to registrations.");
         await saved();
       } catch (error) {
         setMessage((error as Error).message);
@@ -204,7 +199,7 @@ export function AddEventParticipant({ eventKey, saved }: { eventKey: string; sav
       <label>Email<input type="email" name="email" required /></label>
       <label>Mobile (optional)<input type="tel" name="mobile" /></label>
       <button className="button" disabled={busy}>Save participant</button>
-    </form>}
+    </form>
     {message && <p role="status">{message}</p>}
   </section>;
 }

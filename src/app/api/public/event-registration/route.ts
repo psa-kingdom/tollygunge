@@ -3,6 +3,7 @@ import { isSameOrigin } from "@/lib/request-policy";
 import { email as normalizeEmail } from "@/domain/member-foundation";
 import { uuid } from "@/domain/operations";
 import { registerEvent, registrationDetails, registrationRequest } from "@/lib/event-registration";
+import { subscribeFromRegistration } from "@/lib/public-newsletter";
 import { paymentProofTransaction } from "@/lib/finance-upload";
 
 export async function POST(request: Request) {
@@ -21,6 +22,7 @@ export async function POST(request: Request) {
       )).rows[0];
       const result = await registerEvent(client, { participantId: participant.id, email }, eventId, details, true, payNow ? attach : undefined);
       if (result.created) {
+        if (input.announcements === true) await subscribeFromRegistration(client, email);
         await client.query("UPDATE tpa.event_participants SET details=$2,updated_at=now() WHERE id=$1", [participant.id, details]);
       } else if (result.registration.participant_id !== participant.id) {
         // An account-backed booking already holds the seat. Roll back the participant insert.

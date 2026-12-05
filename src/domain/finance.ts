@@ -7,6 +7,11 @@ export type FinanceLine = {
   vendor: string;
   note: string;
   attachmentId?: string;
+  category?: string;
+  voucherNumber?: string;
+  taxKind?: "gst" | "cgst";
+  taxBasisPoints?: number;
+  baseAmountPaise?: number;
 };
 export function financeDate(value: unknown) {
   const s = text(value, "Transaction date", 10, 10);
@@ -37,11 +42,22 @@ export function expenseLines(value: unknown, date = financeToday(), draft = fals
   return value.map((item) => {
     const v = record(item);
     const header = text(v.header, "Header", 160, draft ? 0 : 1);
+    const base = draft && !v.amountPaise ? 0 : financeAmount(v.amountPaise);
+    const category = text(v.category ?? "", "Category", 160);
+    const voucherNumber = text(v.voucherNumber ?? "", "Supplier voucher number", 100);
+    const taxKind = v.taxKind;
+    const rate = v.taxBasisPoints ?? 0;
+    if (taxKind !== undefined && taxKind !== "gst" && taxKind !== "cgst") throw Error("Choose GST or CGST.");
+    if (taxKind && (typeof rate !== "number" || !Number.isInteger(rate) || rate < (draft ? 0 : 1) || rate > 10000))
+      throw Error("Enter a tax rate between 0.01% and 100%.");
     return {
       header,
       description: text(v.description || header, "Description", 1000),
       date: financeDate(v.date || date),
-      amountPaise: draft && !v.amountPaise ? 0 : financeAmount(v.amountPaise),
+      amountPaise: base + (taxKind ? Math.round(base * Number(rate) / 10000) : 0),
+      ...(category ? { category } : {}),
+      ...(voucherNumber ? { voucherNumber } : {}),
+      ...(taxKind ? { taxKind, taxBasisPoints: Number(rate), baseAmountPaise: base } : {}),
       ...(v.attachmentId ? {attachmentId: uuid(v.attachmentId)} : {}),
       vendor: text(v.vendor ?? "", "Vendor", 160),
       note: text(v.note ?? "", "Note", 1000),

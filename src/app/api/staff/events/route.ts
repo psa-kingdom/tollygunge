@@ -64,7 +64,7 @@ export async function POST(request: Request) {
     let raw: Record<string, unknown>;
     let banner: { type: string; image: Buffer } | undefined;
     if (contentType.startsWith("multipart/form-data")) {
-      const bytes = await boundedBody(request, 2097152 + 65536);
+      const bytes = await boundedBody(request, 2097152 + 350000);
       const form = await new Response(bytes as BodyInit, {
         headers: { "Content-Type": contentType },
       }).formData();
@@ -79,7 +79,7 @@ export async function POST(request: Request) {
         throw new OperationError("The banner file does not match its image format.");
       banner = { type: file.type, image };
     } else {
-      raw = record(await jsonBody(request, 16000));
+      raw = record(await jsonBody(request, 350000));
     }
 
     if (raw.action === "delete") {

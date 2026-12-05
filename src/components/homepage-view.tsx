@@ -1,3 +1,4 @@
+import { eventTime } from "@/domain/event-flow";
 import type { ReactNode } from "react";
 import Image from "next/image";
 import { homeDefaults } from "@/domain/website-home";
@@ -16,7 +17,7 @@ export function HomeView({
   home: typeof homeDefaults;
   media?: ReactNode;
   events?: ReactNode;
-  upcomingEvent?: { id: string; title: string };
+  upcomingEvent?: { id: string; title: string; starts_at: Date; location: string; speakers: { name: string }[] };
   readOnly?: boolean;
   brandMark?: string;
 }) {
@@ -36,7 +37,13 @@ export function HomeView({
         {upcomingEvent && (
           <Link className={motion.eventRibbon} href={`/events/${upcomingEvent.id}`}>
             <strong>Upcoming event</strong>
-            <span>{upcomingEvent.title}</span>
+            <span className={motion.ribbonDetails}>
+              <b>{upcomingEvent.title}</b>
+              <time dateTime={new Date(upcomingEvent.starts_at).toISOString()}>{eventTime(upcomingEvent.starts_at)}</time>
+              {upcomingEvent.location && <span>{upcomingEvent.location}</span>}
+              {upcomingEvent.speakers?.length > 0 && <span>{upcomingEvent.speakers.map(speaker => speaker.name).join(", ")}</span>}
+              <span aria-hidden="true">→</span>
+            </span>
 
           </Link>
         )}

@@ -5,6 +5,18 @@ import { newsletterConsentVersion, subscriptionRequested, subscriptionToken } fr
 import { sealMail } from "./onboarding-mail";
 import { emailTransaction, EmailOperationError } from "./email-service";
 
+export async function subscribeFromRegistration(client: PoolClient, email: string) {
+  const { rows: [subscriber] } = await client.query(
+    `INSERT INTO tpa.public_subscribers(id,email,status,consent_version,confirmed_at)
+     SELECT $1,$2,'confirmed',$3,now() WHERE NOT EXISTS(SELECT 1 FROM tpa.email_suppressions WHERE email=$2)
+     ON CONFLICT(email) DO UPDATE SET status='confirmed',consent_version=$3,confirmed_at=now(),
+       unsubscribed_at=NULL,version=tpa.public_subscribers.version+1,updated_at=now()
+     WHERE tpa.public_subscribers.status<>'confirmed' RETURNING id`, [randomUUID(),email.toLowerCase(),newsletterConsentVersion]);
+  if (subscriber) {
+    await client.query("UPDATE tpa.email_jobs SET status='cancelled',reason='subscription_confirmed',updated_at=now() WHERE subscriber_id=$1 AND kind='subscription_confirmation' AND status='queued'", [subscriber.id]);
+  }
+}
+
 export async function publicUnsubscribeToken(client: PoolClient, id: string, version: number) {
   const token = randomBytes(32).toString("base64url");
   await client.query("INSERT INTO tpa.public_subscription_tokens(token_hash,subscriber_id,purpose,subscriber_version) VALUES($1,$2,'unsubscribe',$3)", [tokenHash(token), id, version]);

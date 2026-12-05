@@ -7,6 +7,7 @@ export function eventEmail(event: MailEvent, state: string, origin: string, regi
     event_cancelled: "This event has been cancelled. Any payment already made remains recorded for staff refund review. No automatic refund has been made.",
     pending: "Your place is reserved pending manual payment verification. This is not a payment confirmation.",
     paid: "Thank you for registering. Your seat is confirmed and your payment has been verified by staff.",
+    proof_received: "We received your payment proof. Staff will verify the deposit before confirming your payment.",
     paid_from_proof: "Thank you for registering. Your seat is confirmed and your payment is marked paid based on the proof you uploaded.",
     not_required: "Thank you for registering. Your seat is confirmed. We look forward to welcoming you.",
     failed: "Your payment could not be verified. Contact the association for help completing payment.",

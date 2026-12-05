@@ -24,7 +24,7 @@ export async function paymentProofForm(request: Request) {
     }).formData();
     return { input: record(JSON.parse(String(form.get("details")))), file: form.get("file") };
   } catch {
-    throw new OperationError("Check the submitted details and attach a file up to 5 MB.");
+    throw new OperationError("Check the submitted details and attach a file up to 5 MB.", 400, undefined, { proof: "Attach a valid payment proof up to 5 MB." });
   }
 }
 
@@ -41,11 +41,11 @@ export async function paymentProofTransaction<T>(
   try {
     validateDocument("supporting", upload.type, upload.size);
   } catch (error) {
-    throw new OperationError((error as Error).message);
+    throw new OperationError((error as Error).message, 400, undefined, { proof: (error as Error).message });
   }
   const proofBytes = new Uint8Array(await upload.arrayBuffer());
   if (!matchesFileSignature(proofBytes, upload.type))
-    throw new OperationError("File content does not match its type.");
+    throw new OperationError("File content does not match its type.", 400, undefined, { proof: "Choose a valid JPEG, PNG or PDF." });
   if (!privateStorageConfigured())
     throw new OperationError("Private proof storage is unavailable. Please try again later.", 503);
 

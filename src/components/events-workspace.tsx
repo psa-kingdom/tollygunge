@@ -613,10 +613,10 @@ function EventForm({
               <label>End date · IST<input type="date" required disabled={sameDate} value={sameDate ? startDate : endDate} onChange={e => setEndDate(e.target.value)} /></label>
               <label>End time · IST<input type="time" required value={endTime} onChange={e => setEndTime(e.target.value)} /></label>
             </div>
-            <label><span><input type="checkbox" checked={sameDate} onChange={e => setSameDate(e.target.checked)} /> Same date as start</span></label>
+            <label className={styles.sameDate}><input type="checkbox" checked={sameDate} onChange={e => setSameDate(e.target.checked)} /> Same date as start</label>
           </div>
         </div>
-        <div className={styles.twoColumns}>
+        <div className={styles.venueRow}>
           <label>Venue or meeting link
             <input name="location" list="saved-event-venues" required maxLength={200}
               value={venue} onChange={e => setVenue(e.target.value)}
@@ -711,6 +711,7 @@ function EventDetails({
 }) {
   const [event, setEvent] = useState(entry.live),
     [tab, setTab] = useState("Details"),
+    [addingParticipant, setAddingParticipant] = useState(false),
     [editing, setEditing] = useState(false);
   const [rows, setRows] = useState<RosterRow[]>([]);
   const [canRecordPayment, setCanRecordPayment] = useState(false);
@@ -825,11 +826,6 @@ function EventDetails({
         />
       ) : (
         <>
-          <div className={styles.modalMeta}>
-            <StatusBadge>{event ? status(event) : entry.status}</StatusBadge>
-            <span>{dateLabel(event?.starts_at || entry.date)}</span>
-            <span>{rows.length} participant records</span>
-          </div>
           <div
             className={styles.tabs}
             role="group"
@@ -844,8 +840,16 @@ function EventDetails({
                 {t}{t==="Registrations" ? ` (${rows.filter(row=>row.registrationStatus!=="cancelled").length})` : t==="Attendance" ? ` (${recordsUnknown ? "—" : rows.filter(row=>row.attendance==="Attended").length})` : ""}
               </button>
             ))}
+            {!frozen && <button type="button" className={`button secondary ${styles.addParticipant}`} aria-expanded={addingParticipant}
+              onClick={() => setAddingParticipant(open => !open)}>Add participant</button>}
           </div>
           <div className={styles.modalBody}>
+            {!frozen && addingParticipant && <AddEventParticipant eventKey={eventKey} saved={async () => {
+              setAddingParticipant(false);
+              setTab("Registrations");
+              await load();
+              await refresh();
+            }} />}
             {deleteError && <p role="alert">{deleteError}</p>}
             {error && (
               <p role="alert">
@@ -930,7 +934,6 @@ function EventDetails({
                     <p>{event?.description || entry.historical?.description}</p>
                   </section>
                 )}
-                {!frozen && <AddEventParticipant eventKey={eventKey} saved={async () => { await load(); await refresh(); }} />}
                 <EventEngagementPanel key={eventKey} eventId={eventKey} eventVersion={event?.version} historical={!event} resourcesOnly />
                 {publishError && <p role="alert">{publishError}</p>}
                 {event?.status === "draft" && !frozen && (
@@ -963,9 +966,7 @@ function EventDetails({
               </>
             ) : (
               <>
-                {!frozen && (tab === "Registrations" ?
-                  <AddEventParticipant eventKey={eventKey} saved={async () => { await load(); await refresh(); }} /> :
-                  <EventRollCall eventKey={eventKey} rows={rows} saved={async () => { await load(); await refresh(); }} />)}
+                {!frozen && tab === "Attendance" && <EventRollCall eventKey={eventKey} rows={rows} saved={async () => { await load(); await refresh(); }} />}
                 <EventSheetUpload key={tab} eventKey={eventKey} mode={tab==="Registrations"?"registrations":"attendance"}
                   saved={async()=>{await load();await refresh();}} />
                 {tab==="Registrations" ? (
@@ -1131,7 +1132,7 @@ function EventDetails({
                                   {r.live.receipt_source && (
                                     <small>
                                       {r.live.receipt_source === "member"
-                                        ? "Receipt uploaded by participant"
+                                        ? r.live.receipt_status === "submitted" ? "Payment proof awaiting bank verification" : "Payment proof uploaded by participant"
                                         : r.live.receipt_source === "admin"
                                           ? "Receipt entered by staff"
                                           : "Legacy receipt"}
@@ -1139,11 +1140,12 @@ function EventDetails({
                                   )}
                                   {r.live.payment_note && <small>Remark: {r.live.payment_note}</small>}
                                   {r.live.payment_proof_id && (
-                                    <small><a href={`/api/finance/proofs/${r.live.payment_proof_id}?download`}>Download payment proof</a></small>
+                                    <a className="button secondary" target="_blank" rel="noreferrer" href={`/api/finance/proofs/${r.live.payment_proof_id}`}>View payment proof</a>
                                   )}
                                   {tab === "Registrations" && r.live.payment_status === "paid" && r.live.fee_paise > 0 &&
                                     <PaymentReceiptActions registration={r.id} email={r.email} />}
-                                  {tab === "Registrations" && event?.status === "published" && !frozen &&
+                                  {event && r.live.receipt_source === "member" && r.live.receipt_status === "submitted" && <a className="button secondary" href={`/admin/workspaces/payments/events/${event.id}?tab=Income`}>Review in Finance</a>}
+                                  {tab === "Registrations" && event?.status === "published" && !frozen && r.live.receipt_status !== "submitted" &&
                                     canRecordPayment && r.live.status === "registered" &&
                                     registrationPaymentStatus(r.live.payment_status) === "Unpaid" && (
                                     recordingPayment === r.id ? (

@@ -76,16 +76,22 @@
   margin-inline: calc(-1 * var(--page-gutter));
   padding: 0.7rem var(--page-gutter);
   border-block: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--ink);
+  background: linear-gradient(110deg, #102638 12%, #23485c 49%, #102638 87%);
+  background-size: 180% 100%;
+  color: #fff8e9;
   text-align: center;
+  animation: ribbon-sweep 7s ease-in-out infinite alternate;
   text-decoration: none;
   font-size: 0.9rem;
   overflow-wrap: anywhere;
 }
 
-.root .eventRibbon:hover {
-  background: color-mix(in srgb, var(--gold) 10%, var(--surface));
+.ribbonDetails { display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px; }
+.root .eventRibbon > strong { color:#ffe09a; }
+@keyframes ribbon-sweep { from {background-position:100% 0} to {background-position:0 0} }
+@media (prefers-reduced-motion:reduce) { .root .eventRibbon { animation:none; } }
+.root .eventRibbon:hover, .root .eventRibbon:focus-visible {
+  animation-play-state: paused;
   text-decoration: none;
 }
 

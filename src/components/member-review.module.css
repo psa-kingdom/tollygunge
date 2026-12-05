@@ -283,6 +283,12 @@ form.memberDetailsEditor:global(.member-settings) {
   max-width: none;
   margin-block: 12px 0;
 }
+.memberDetailsEditor > label { font-weight:600; }
+.memberDetailsEditor > label :is(input,select,textarea) { font-weight:400; }
+.accountStatus { display:flex;align-items:baseline;gap:8px;margin-top:5px; }
+.accountStatus > span { color:var(--status-danger);font-weight:600; }
+.accountStatus summary { cursor:pointer;list-style:none; }
+.accountStatus small { display:block;margin-top:4px; }
 .memberDetailsEditor > label {
   margin: 0;
   min-width: 0;

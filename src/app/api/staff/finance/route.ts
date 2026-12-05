@@ -24,6 +24,7 @@ export async function GET(r: Request) {
       reviewer: financeReviewScope(actor.roles) !== "member",
       reviewScope: financeReviewScope(actor.roles),
       canWriteExpenses: canWriteFinance(actor.roles, true),
+      canEditSubmittedSheets: actor.roles.includes("administrator"),
     };
   });
 }

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { formatCpeHours } from "@/domain/cpe-hours";
-import { bookingLabel, eventTime, type Speaker } from "@/domain/event-flow";
+import { bookingLabel, eventTime, speakerDesignation, type Speaker } from "@/domain/event-flow";
 import { api } from "./operations-client";
 import styles from "./public-event-popup.module.css";
 
@@ -85,10 +85,14 @@ export function PublicEventPopup() {
           </dl>
           {event.description && <p className="prose-text">{event.description}</p>}
           {event.speakers.length > 0 && <section><h3>Speakers</h3>
-            {event.speakers.map((speaker, i) => <p key={i}><strong>{speaker.name}</strong>
-              <br />{[speaker.credentials, speaker.designation, speaker.organization].filter(Boolean).join(" · ")}
-              {speaker.description && <><br />{speaker.description}</>}
-            </p>)}
+            {event.speakers.map((speaker, i) => <div className={styles.speaker} key={i}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {speaker.photo && <img className="event-speaker-photo" src={speaker.photo} alt="" />}
+              <div><strong>{speaker.name}</strong>
+                {speakerDesignation(speaker) && <p>{speakerDesignation(speaker)}</p>}
+                {speaker.description && <p>{speaker.description}</p>}
+              </div>
+            </div>)}
           </section>}
           {bookingLabel(event) === "Registration open" ? (
             <Link className="button" href={"/events/" + event.id} onClick={() => setEventId(undefined)}>Register now</Link>

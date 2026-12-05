@@ -55,6 +55,16 @@
   padding: 16px 0;
   border-bottom: 1px solid rgba(127, 127, 127, 0.25);
 }
+.line.compactLine { grid-template-columns:repeat(5,minmax(0,1fr));gap:8px 12px;align-items:start; }
+.compactLine > button { align-self:end;justify-self:start; }
+.taxOptions { display:grid;gap:5px; }
+.taxOptions > div { display:flex;flex-wrap:wrap;gap:8px; }
+.taxOptions > div label { display:flex;align-items:center;gap:4px; }
+.taxOptions input[type=checkbox] { width:1rem;min-height:0;margin:0; }
+.taxOptions summary { cursor:pointer; }
+@media (max-width:1050px) { .line.compactLine { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media (max-width:620px) { .line.compactLine { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:380px) { .line.compactLine { grid-template-columns:1fr; } }
 .line strong {
   grid-column: 1/-1;
 }

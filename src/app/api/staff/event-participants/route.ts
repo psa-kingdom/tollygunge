@@ -20,7 +20,7 @@ export async function GET(request: Request) {
     ) {
       const receipts = (
         await getDatabase().query(
-          `SELECT DISTINCT ON (f.registration_id) f.registration_id,f.method,f.reference,f.source,f.note,p.id AS proof_id
+          `SELECT DISTINCT ON (f.registration_id) f.registration_id,f.method,f.reference,f.source,f.status,f.note,p.id AS proof_id
            FROM tpa.finance_entries f LEFT JOIN tpa.finance_proofs p ON p.entry_id=f.id
            WHERE f.event_id=$1 AND f.kind='receipt' AND f.registration_id IS NOT NULL AND f.status<>'superseded'
            ORDER BY f.registration_id,(f.status='approved') DESC,f.created_at DESC,f.id`,
@@ -35,6 +35,7 @@ export async function GET(request: Request) {
           row.live.payment_method = receipt.method;
           row.live.payment_reference = receipt.reference;
           row.live.receipt_source = receipt.source;
+          row.live.receipt_status = receipt.status;
           row.live.payment_note = receipt.note;
           row.live.payment_proof_id = receipt.proof_id;
         }

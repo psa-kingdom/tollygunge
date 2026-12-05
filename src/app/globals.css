@@ -2736,6 +2736,9 @@ html[data-color-mode="dark"] :is(.eyebrow,.member-optional-section summary,.memb
 .event-speakers { display:grid;gap:16px;min-width:0; }
 .event-speakers fieldset { min-width:0;border-radius:10px;background:var(--surface-muted);padding:18px; }
 .event-speakers .field-help { color:var(--muted);font-size:13px;margin:0; }
+.event-speaker-row { display:flex;align-items:start;gap:12px; }
+.event-speaker-photo { width:64px;height:64px;object-fit:cover;border-radius:50%;flex:none; }
+.participant-directory-toolbar { align-items:end; }
 .event-engagement { min-width:0;overflow-wrap:anywhere; }
 .event-upload-section { border:1px solid var(--line);border-radius:10px;padding:16px;margin-block:12px; }
 .event-upload-section h4 { margin:0; }

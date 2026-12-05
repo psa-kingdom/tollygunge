@@ -85,6 +85,7 @@ function approvalStatus(entry: Entry) {
 type Data = {
   filters: { eventId: string | null };
   categories: {kind: string; name: string}[];
+  suppliers: string[];
   entries: Entry[];
   events: {
     id: string;
@@ -108,6 +109,7 @@ type Data = {
   actorId: string;
   reviewer: boolean;
   canWriteExpenses: boolean;
+  canEditSubmittedSheets: boolean;
   reviewScope: ReturnType<typeof financeReviewScope>;
   totals: {
     received: number;
@@ -147,10 +149,12 @@ export function PaymentsWorkspace() {
 export function FinanceWorkspace({
   eventId: fixedEventId,
   general = false,
+  initialIncome = false,
   onSaved,
 }: {
   eventId?: string;
   general?: boolean;
+  initialIncome?: boolean;
   onSaved?: () => Promise<void>;
 }) {
   const eventId = fixedEventId;
@@ -164,7 +168,7 @@ export function FinanceWorkspace({
   const [lineFiles, setLineFiles] = useState<Record<number, File>>({});
   const [categoryName, setCategoryName] = useState("");
 
-  const [tab, setTab] = useState(detailView ? "Expenses" : "Overview"),
+  const [tab, setTab] = useState(detailView ? initialIncome ? "Income" : "Expenses" : "Overview"),
     [eventQuery, setEventQuery] = useState(""),
     [eventMonths, setEventMonths] = useState<string[]>([]),
     [eventYear, setEventYear] = useState(""),
@@ -303,7 +307,7 @@ export function FinanceWorkspace({
     setSheet(e ?? null);
     setLines(
       e
-        ? (e.allLines ?? e.lines).map((l) => ({ ...emptyLine(), ...l }))
+        ? (e.allLines ?? e.lines).map((l) => ({ ...emptyLine(), ...l, amountPaise: l.baseAmountPaise ?? l.amountPaise }))
         : [emptyLine()],
     );
     setTab(income ? "Income" : "Expenses");
@@ -353,7 +357,7 @@ export function FinanceWorkspace({
               <td className={styles.number}>{moneyCell(e.amount_paise)}</td>
               <td>
                 <button className="link-button" onClick={() => openReview(e)}>
-                  View {e.status === "submitted" ? " / review" : ""}
+                  {e.status === "submitted" ? "Review payment" : "View payment"}
                 </button>
                 {writer &&
                   e.source !== "member" &&
@@ -428,7 +432,7 @@ export function FinanceWorkspace({
                   year: "numeric",
                   timeZone: "Asia/Kolkata",
                 })}{" "}
-                · {event.location || "Venue not specified"} ·{" "}
+                ·{" "}
                 {event.participant_count}{" "}
                 {event.participant_count === 1 ? "participant" : "participants"}
               </p>
@@ -459,7 +463,7 @@ export function FinanceWorkspace({
         <dl className={styles.eventTotals} aria-label="Other financial summary">
           <div><dt>Total income</dt><dd>{rupees(data.totals.received)}</dd></div>
           <div><dt>Total expenses</dt><dd>{rupees(data.totals.expenses)}</dd></div>
-          <div><dt>Net balance</dt><dd>{balanceLabel(data.totals.netResult)}</dd></div>
+          <div><dt>Net balance</dt><dd>{data.totals.netResult > 0 ? "+" : data.totals.netResult < 0 ? "−" : ""}{rupees(Math.abs(data.totals.netResult))}</dd></div>
         </dl>
       </header>}
       <div className={styles.navigationRow}>
@@ -1162,7 +1166,7 @@ export function FinanceWorkspace({
                 </tbody>
               </table>
             </div>}
-            {participantHistory.length > 0 && <details><summary>Payment history, refunds and corrections</summary>{receiptTable(participantHistory)}</details>}
+            {participantHistory.length > 0 && <details open={initialIncome || undefined}><summary className="button secondary">Payment history, refunds and corrections{participantHistory.some(entry => entry.status === "submitted") ? " · Review pending" : ""}</summary>{receiptTable(participantHistory)}</details>}
           </WorkspacePanel>
         )}
         {manualIncome && writer && <ProfileInspector modal label="Add participant income" barLabel="Add participant income" onClose={() => setManualIncome(false)} closeDisabled={busy}>
@@ -1251,7 +1255,8 @@ export function FinanceWorkspace({
                             <td>
                               {l.description}
                               <small>
-                                {l.vendor}
+                                {[l.category, l.vendor, l.voucherNumber && `Voucher ${l.voucherNumber}`,
+                                  l.taxKind && `${l.taxKind.toUpperCase()} ${(l.taxBasisPoints ?? 0) / 100}%`].filter(Boolean).join(" · ")}
                                 {l.note && ` · ${l.note}`}
                                 {l.attachmentId && <a href={`/api/staff/finance/attachments/${l.attachmentId}`}>Download attachment</a>}
                               </small>
@@ -1278,12 +1283,12 @@ export function FinanceWorkspace({
                   </span>
                   {expenseWriter &&
                     (s.status === "approved" ||
-                      (["draft", "returned"].includes(s.status) &&
-                        s.created_by === data?.actorId)) && (
+                      (["draft", "returned", "submitted"].includes(s.status) &&
+                        (s.created_by === data?.actorId || (s.status === "submitted" && data?.canEditSubmittedSheets)))) && (
                       <button onClick={() => beginSheet(s)}>
                         {s.status === "approved"
                           ? "Create revised sheet"
-                          : "Continue sheet"}
+                          : "Edit sheet"}
                       </button>
                     )}
                 </section>
@@ -1304,7 +1309,7 @@ export function FinanceWorkspace({
                       id: newSheetId.current,
                       eventId,
                       existingId:
-                        sheet && ["draft", "returned"].includes(sheet.status)
+                        sheet && ["draft", "returned", "submitted"].includes(sheet.status)
                           ? sheet.id
                           : undefined,
                       version: sheet?.version,
@@ -1346,14 +1351,19 @@ export function FinanceWorkspace({
                       setCategoryOpen(false);setCategoryName("");
                     },"Category saved.")}>Save category</button>
                   </div>}
-                  <datalist id="finance-sheet-categories">{data.categories.filter(category => category.kind === (incomeSheet ? "income" : "expenses"))
-                    .map(category => <option key={category.name} value={category.name} />)}</datalist>
-                  {lines.map((l, index) => (
-                    <div key={index} className={styles.line}>
+                  <datalist id="finance-sheet-categories">{Array.from(new Set([
+                    ...(incomeSheet ? ["Sponsorship", "Donation", "Other income"] : ["Venue", "Catering", "Travel", "Printing", "Other expense"]),
+                    ...data.categories.filter(category => category.kind === (incomeSheet ? "income" : "expenses")).map(category => category.name),
+                  ])).map(name => <option key={name} value={name} />)}</datalist>
+                  {!incomeSheet && <datalist id="finance-sheet-suppliers">{data.suppliers.map(name => <option key={name} value={name} />)}</datalist>}
+                  {lines.map((l, index) => {
+                    const updateLine = (changes: Partial<ExpenseLineDraft>) => setLines(rows => rows.map((row,i) => i === index ? { ...row, ...changes } : row));
+                    return <div key={index} className={`${styles.line} ${styles.compactLine}`}>
                       <strong>Line {index + 1}</strong>
+                      <label>{incomeSheet ? "Income date" : "Expense date"}<input type="date" value={l.date ?? ""} onChange={event => updateLine({date:event.target.value})}/></label>
                       <label>
                         {incomeSheet ? "Income header" : "Expense header"}
-                        <input required list="finance-sheet-categories" maxLength={160} value={l.header}
+                        <input required maxLength={160} value={l.header}
                           onChange={(e) => {
                             const header = e.target.value;
                             setLines((rows) => rows.map((row, i) => i === index ? {
@@ -1365,12 +1375,9 @@ export function FinanceWorkspace({
                         const note = event.target.value;
                         setLines(rows => rows.map((row,i) => i === index ? {...row,note} : row));
                       }} /></label>
-                      <label>{incomeSheet ? "Income date" : "Expense date"}<input type="date" value={l.date ?? ""} onChange={event => {
-                        const date = event.target.value;
-                        setLines(rows => rows.map((row,i) => i === index ? {...row,date} : row));
-                      }} /></label>
+                      <label>Category<input list="finance-sheet-categories" maxLength={160} value={l.category ?? ""} onChange={e => updateLine({category:e.target.value})}/></label>
                       <label>
-                        Amount (₹)
+                        {l.taxKind ? "Amount before tax (₹)" : "Amount (₹)"}
                         <input type="number" required min="0.01" max="1000000" step="0.01"
                           value={l.amountPaise / 100 || ""}
                           onChange={(e) => {
@@ -1378,6 +1385,22 @@ export function FinanceWorkspace({
                             setLines((rows) => rows.map((row, i) => i === index ? { ...row, amountPaise } : row));
                           }} />
                       </label>
+                      {!incomeSheet && <>
+                        <label>Supplier name<input list="finance-sheet-suppliers" maxLength={160} value={l.vendor ?? ""} onChange={e => updateLine({vendor:e.target.value})}/></label>
+                        <label>Supplier voucher no.<input maxLength={100} value={l.voucherNumber ?? ""} onChange={e => updateLine({voucherNumber:e.target.value})}/></label>
+                        <div className={styles.taxOptions}>
+                          <span>Tax</span>
+                          <div>{(["gst","cgst"] as const).map(kind => <label key={kind}>
+                            <input type="checkbox" checked={l.taxKind===kind} onChange={e => updateLine({taxKind:e.target.checked?kind:undefined,taxBasisPoints:0})}/>{kind.toUpperCase()}
+                          </label>)}</div>
+                          {l.taxKind && <details key={l.taxKind} open>
+                            <summary>Tax settings</summary>
+                            <label>{l.taxKind.toUpperCase()} rate (%)<input key={l.taxKind} type="number" min="0.01" max="100" step="0.01" required
+                              defaultValue={l.taxBasisPoints ? l.taxBasisPoints / 100 : ""}
+                              onChange={e => updateLine({taxBasisPoints: Math.round(Number(e.target.value) * 100)})}/></label>
+                          </details>}
+                        </div>
+                      </>}
                       <label>Attachment (optional)<input type="file" accept="application/pdf,image/jpeg,image/png" onChange={event => {
                         const file = event.target.files?.[0];
                         setLineFiles(previous => {
@@ -1401,8 +1424,8 @@ export function FinanceWorkspace({
                       >
                         Remove line
                       </button>
-                    </div>
-                  ))}
+                    </div>;
+                  })}
                   <button
                     type="button"
                     disabled={lines.length >= 200}
@@ -1413,7 +1436,7 @@ export function FinanceWorkspace({
                   <p>
                     <strong>
                       Total:{" "}
-                      {rupees(lines.reduce((n, l) => n + l.amountPaise, 0))}
+                      {rupees(lines.reduce((n, l) => n + l.amountPaise + (l.taxKind ? Math.round(l.amountPaise * (l.taxBasisPoints ?? 0) / 10000) : 0), 0))}
                     </strong>
                   </p>
                   {(sheet?.status === "approved" || sheet?.replaces_id) && (
@@ -1425,7 +1448,7 @@ export function FinanceWorkspace({
                   )}
                   {message && <p role="alert">{message}</p>}
                   <div className="action-row">
-                    <button type="submit" value="draft" formNoValidate>Save draft</button>
+                    {sheet?.status !== "submitted" && <button type="submit" value="draft" formNoValidate>Save draft</button>}
                     <button type="submit" className="button" value="submit">
                       {incomeSheet ? "Submit income for approval" : "Submit expenses for approval"}
                     </button>
@@ -1676,6 +1699,7 @@ export function FinanceWorkspace({
                     className={styles.reviewDecision}
                     disabled={busy || reviewClosed}
                   >
+                    {review.source === "member" && review.kind === "receipt" && <p>Check the deposit against the bank statement before approving.</p>}
                     <label>
                       Review reason
                       <textarea
@@ -1688,10 +1712,10 @@ export function FinanceWorkspace({
                     <div className={styles.reviewActions}>
                       <button type="submit" className="button" value="approve">
                         {["expenses","income"].includes(review.kind)
-                          ? "Approve expense sheet"
+                          ? review.kind === "income" ? "Approve income sheet" : "Approve expense sheet"
                           : review.kind === "refund"
                             ? "Approve refund"
-                            : "Approve receipt"}
+                            : "Approve payment"}
                       </button>
                       <button type="submit" value="return">
                         {review.source === "member"

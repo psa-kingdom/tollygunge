@@ -93,6 +93,10 @@ export async function financeRead(params: URLSearchParams) {
     totals: financeTotals(rows),
     filters: { eventId, from, to },
     categories: (await db.query("SELECT kind,name FROM tpa.finance_categories ORDER BY lower(name)")).rows,
+    suppliers: (await db.query<{name: string}>(`SELECT min(line->>'vendor') AS name
+      FROM tpa.finance_entries f CROSS JOIN LATERAL jsonb_array_elements(f.lines) line
+      WHERE f.kind='expenses' AND nullif(btrim(line->>'vendor'),'') IS NOT NULL
+      GROUP BY lower(btrim(line->>'vendor')) ORDER BY lower(btrim(line->>'vendor'))`)).rows.map(row => row.name),
     events: [
       ...(await db.query(
         `SELECT e.id,e.title,e.starts_at,e.ends_at,e.location,e.status,e.completed_at,e.archived_at,
@@ -315,27 +319,33 @@ export async function recordRegistrationPayment(
     throw new OperationError("Registration changed. Reload before recording payment.", 409);
 
   const id = randomUUID();
+  if (!member && (await c.query("SELECT 1 FROM tpa.finance_entries WHERE registration_id=$1 AND kind='receipt' AND source='member' AND status='submitted'", [registration.id])).rowCount)
+    throw new OperationError("Review the participant’s submitted payment proof in Finance.", 409);
   const method = member ? "UPI" : "On-site";
   const action = member ? "registration_proof_recorded" : "on_site_payment_recorded";
-  await c.query(
-    `INSERT INTO tpa.finance_entries(id,event_id,kind,source,registration_id,label,amount_paise,entry_date,method,note,status,created_by,review_note)
-     VALUES($1,$2,'receipt',$3,$4,'Participant fee',$5,(now() AT TIME ZONE 'Asia/Kolkata')::date,$6,$7,'approved',$8,$9)`,
-    [id, event.id, payment.source, registration.id, registration.fee_paise, method, payment.note, actor?.id ?? null,
-      member ? "Payment recorded from the participant's registration proof." : "Payment recorded by event staff."],
-  );
   const previous = await c.query(
     `UPDATE tpa.finance_entries SET status='superseded',version=version+1
      WHERE registration_id=$1 AND kind='receipt' AND status IN ('draft','submitted') RETURNING id`,
     [registration.id],
   );
+  await c.query(
+    `INSERT INTO tpa.finance_entries(id,event_id,kind,source,registration_id,label,amount_paise,entry_date,method,note,status,created_by,review_note)
+     VALUES($1,$2,'receipt',$3,$4,'Participant fee',$5,(now() AT TIME ZONE 'Asia/Kolkata')::date,$6,$7,$10,$8,$9)`,
+    [id, event.id, payment.source, registration.id, registration.fee_paise, method, payment.note, actor?.id ?? null,
+      member ? "" : "Payment recorded by event staff.", member ? "submitted" : "approved"],
+  );
   for (const entry of previous.rows)
     await financeHistory(c, entry.id, actor?.id ?? null, "superseded", { receiptId: id });
   await financeHistory(c, id, actor?.id ?? null, action, { registrationId: registration.id, amount: registration.fee_paise, method, note: payment.note });
-  await registrationTransition(c, actor, {
-    kind: "receipt", registration_id: registration.id, amount_paise: registration.fee_paise, reference: "", note: payment.note,
-  }, event, member ? "paid_from_proof" : undefined);
+  if (member) {
+    await queueEventMail(c, registration.user_id, event.title, "proof_received", registration.id + "-" + registration.version);
+  } else {
+    await registrationTransition(c, actor, {
+      kind: "receipt", registration_id: registration.id, amount_paise: registration.fee_paise, reference: "", note: payment.note,
+    }, event);
+  }
   await c.query("UPDATE tpa.events SET financial_reviewed_at=NULL WHERE id=$1", [event.id]);
-  return { id, registration: { ...registration, payment_status: "paid", version: registration.version + 1 } };
+  return { id, registration: member ? registration : { ...registration, payment_status: "paid", version: registration.version + 1 } };
 }
 export async function financeMutation(
   c: PoolClient,
@@ -373,8 +383,11 @@ export async function financeMutation(
         "This submission requires its designated reviewer.",
         403,
       );
-    if (f.created_by === actor.id)
-      throw new OperationError("You cannot review your own submission.", 403);
+    const lastSubmission = ["expenses", "income"].includes(f.kind)
+      ? (await c.query("SELECT actor_id FROM tpa.finance_history WHERE entry_id=$1 AND action='submitted' ORDER BY id DESC LIMIT 1", [f.id])).rows[0]
+      : null;
+    if (f.created_by === actor.id || lastSubmission?.actor_id === actor.id)
+      throw new OperationError("A different reviewer must review this submission.", 403);
     const reason = text(i.reason, "Review reason", 1000, 3);
     if (action === "approve") {
       if (f.replaces_id) {
@@ -470,7 +483,8 @@ export async function financeMutation(
     i.existingId &&
     (!existing ||
       existing.version !== version(i.version) ||
-      !["draft", "returned"].includes(existing.status) ||
+      (!["draft", "returned"].includes(existing.status) &&
+        !(existing.status === "submitted" && ["sheet.save", "income.save"].includes(action) && ["expenses", "income"].includes(existing.kind))) ||
       existing.source === "member")
   )
     throw new OperationError("Entry changed or is locked.", 409);
@@ -481,7 +495,8 @@ export async function financeMutation(
     throw new OperationError("Choose a returned receipt or refund.", 409);
   if (existing && ["receipt.correct", "refund.correct"].includes(action))
     throw new OperationError("Revise the returned entry instead.", 409);
-  if (existing && existing.created_by !== actor.id)
+  const adminSheetEdit = existing?.status === "submitted" && ["sheet.save", "income.save"].includes(action) && actor.roles.includes("administrator");
+  if (existing && existing.created_by !== actor.id && !adminSheetEdit)
     throw new OperationError(
       "Only the author can revise this submission.",
       403,
@@ -504,7 +519,7 @@ export async function financeMutation(
   let paymentAt = existing?.payment_at ?? null;
   if (expenseSheet) {
     try {
-      lines = i.void === true ? [] : expenseLines(i.lines, date, i.submit !== true);
+      lines = i.void === true ? [] : expenseLines(i.lines, date, i.submit !== true && !adminSheetEdit);
     } catch (error) {
       throw new OperationError(error instanceof Error ? error.message : "Check the expense lines.");
     }
@@ -599,7 +614,7 @@ export async function financeMutation(
     }
   }
   const id = existing?.id ?? uuid(i.id),
-    status = i.submit === true || !expenseSheet ? "submitted" : "draft";
+    status = i.submit === true || adminSheetEdit || !expenseSheet ? "submitted" : "draft";
   if (status === "submitted") await requireFinanceReviewer(c, expenseSheet);
   if (existing)
     await c.query(
@@ -640,6 +655,12 @@ export async function financeMutation(
         paymentAt,
       ],
     );
+  if (expenseSheet) {
+    const categories = [...new Set(lines.flatMap(line => line.category ? [line.category] : []))];
+    if (categories.length) await c.query(
+      "INSERT INTO tpa.finance_categories(kind,name) SELECT $1,name FROM unnest($2::text[]) AS names(name) ON CONFLICT DO NOTHING", [kind, categories],
+    );
+  }
   await financeHistory(c, id, actor.id, status, { lines, amount, date, note });
   return { id };
 }

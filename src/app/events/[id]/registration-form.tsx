@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { CopyValue } from "@/components/portal-values";
-import { api } from "@/components/operations-client";
+import { api, ApiError } from "@/components/operations-client";
 import { registrationFields } from "@/domain/event-registration-fields";
 import { prefixes } from "@/domain/member-foundation";
 import styles from "./registration.module.css";
@@ -64,10 +64,10 @@ export function EventRegistrationForm({ id, email, verified, profile, fee, study
   upiAccounts: { id: string; details: { upiId: string; payee: string; organiser: string; qrId: string | null } }[];
 }) {
   const [announcements, setAnnouncements] = useState(false);
-  const [subscriptionNotice, setSubscriptionNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [registration, setRegistration] = useState<RegistrationResult>();
   const [error, setError] = useState("");
+  const [proofError, setProofError] = useState("");
   const [draft, setDraft] = useState<Record<string, string>>({});
   const key = "tpa-event-registration:" + id;
   const [lookupStatus, setLookupStatus] = useState("");
@@ -144,9 +144,8 @@ export function EventRegistrationForm({ id, email, verified, profile, fee, study
           ? "Your registration is marked paid. Check your email for the event details."
           : registration.payment_status === "not_required"
             ? "Your seat is confirmed. Check your email for the event details."
-            : "Your registration is unpaid. You can pay later."}</p>
+            : payNow ? "Payment proof received. Your payment is awaiting bank verification." : "Your registration is unpaid. You can pay later."}</p>
         {verified && <p><Link className={styles["booking-link"]} href={booking}>View your booking</Link></p>}
-        {subscriptionNotice && <p role="status">{subscriptionNotice}</p>}
       </div>
     </section>
   );
@@ -187,14 +186,19 @@ export function EventRegistrationForm({ id, email, verified, profile, fee, study
           if (payNow && !upiAccounts.length) return;
           const form = new FormData(event.currentTarget);
           const file = form.get("file");
+          if (payNow && file instanceof File && file.size > 5 * 1024 * 1024) {
+            setProofError("Payment proof must be 5 MB or smaller.");
+            return;
+          }
           form.delete("file");
           form.delete("paymentMode");
           const input = {
             action: "register", email: contactEmail, eventId: id,
-            details: Object.fromEntries(form), paymentMode: draft.paymentMode,
+            details: Object.fromEntries(form), paymentMode: draft.paymentMode, announcements,
           };
           setBusy(true);
           setError("");
+          setProofError("");
           try {
             const endpoint = verified ? "/api/member/events" : "/api/public/event-registration";
             const upload = new FormData();
@@ -204,19 +208,10 @@ export function EventRegistrationForm({ id, email, verified, profile, fee, study
             }
             const booking = await api<RegistrationResult>(endpoint, payNow ? upload : input);
             try { sessionStorage.removeItem(key); } catch {}
-            if (announcements) {
-              try {
-                const subscription = await api<{ message: string }>("/api/newsletter/subscribe", {
-                  email: contactEmail.trim().toLowerCase(), consent: true,
-                });
-                setSubscriptionNotice(subscription.message);
-              } catch {
-                setSubscriptionNotice("Your booking was saved. The announcement subscription could not be requested.");
-              }
-            }
             setRegistration(booking);
           } catch (failure) {
-            setError((failure as Error).message);
+            if (failure instanceof ApiError && failure.fieldErrors.proof) setProofError(failure.fieldErrors.proof);
+            else setError((failure as Error).message);
           } finally {
             setBusy(false);
           }
@@ -262,7 +257,7 @@ export function EventRegistrationForm({ id, email, verified, profile, fee, study
                 {["Yes", "No"].map(value => (
                   <label className={`${styles["payment-option"]} ${draft.paymentMode === value ? styles.checked : ""}`} key={value}>
                     <input type="radio" name="paymentMode" value={value} required checked={draft.paymentMode === value}
-                      onChange={() => update("paymentMode", value)} />
+                      onChange={() => { setProofError(""); update("paymentMode", value); }} />
                     <span>{value}</span>
                   </label>
                 ))}
@@ -293,7 +288,14 @@ export function EventRegistrationForm({ id, email, verified, profile, fee, study
                   {upiAccounts.length > 0 ? (
                     <div className={styles.field}>
                       <label htmlFor="registration-proof">Payment proof (JPEG, PNG or PDF, up to 5 MB)</label>
-                      <input id="registration-proof" name="file" type="file" accept="image/jpeg,image/png,application/pdf" required />
+                      <input id="registration-proof" name="file" type="file" accept="image/jpeg,image/png,application/pdf" required
+                        aria-invalid={!!proofError} aria-describedby={proofError ? "registration-proof-error" : undefined}
+                        onChange={e => {
+                          const oversized = (e.currentTarget.files?.[0]?.size ?? 0) > 5 * 1024 * 1024;
+                          setProofError(oversized ? "Payment proof must be 5 MB or smaller." : "");
+                          e.currentTarget.setCustomValidity(oversized ? "Payment proof must be 5 MB or smaller." : "");
+                        }} />
+                      {proofError && <small id="registration-proof-error" role="alert">{proofError}</small>}
                     </div>
                   ) : <p>UPI payment is unavailable for this event. Choose No to register and pay later.</p>}
                 </section>
@@ -302,7 +304,7 @@ export function EventRegistrationForm({ id, email, verified, profile, fee, study
           )}
 
           <div className={styles["submit-row"]}>
-            {!verified && <label>
+            {!verified && <label className={styles["newsletter-opt-in"]}>
               <input type="checkbox" checked={announcements} onChange={event => setAnnouncements(event.target.checked)} />
               Send me TPA newsletters and general announcements
             </label>}

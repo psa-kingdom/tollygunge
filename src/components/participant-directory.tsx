@@ -1,6 +1,5 @@
 "use client";
 
-import { BackLink } from "@/components/back-link";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "./operations-client";
@@ -13,7 +12,6 @@ type Participant = {
   mobile: string;
   organization: string;
   job_title: string;
-  registrations: number;
   subscribed: boolean;
 };
 type Directory = { rows: Participant[]; total: number; pageSize: number };
@@ -53,9 +51,8 @@ export function ParticipantDirectory({ canEmail }: { canEmail: boolean }) {
     />;
 
   return (
-    <section className="member-register-workspace" data-portal-primary aria-labelledby="participant-directory">
-      <BackLink href="/admin/workspaces/members">Back to members and accounts</BackLink>
-      <h2 id="participant-directory">Participants</h2>
+    <section className="member-register-workspace" data-portal-primary aria-label="Participant directory">
+      <div className="action-row participant-directory-toolbar">
       <form className="action-row member-register-filters" onSubmit={(event) => {
         event.preventDefault();
         if (query !== search.trim() || offset !== 0) setDirectory(undefined);
@@ -68,7 +65,6 @@ export function ParticipantDirectory({ canEmail }: { canEmail: boolean }) {
         </label>
         <button className="button">Search</button>
       </form>
-      {message && <p role="status">{message}</p>}
       {canEmail && <div className="action-row">
         <button className="button secondary" disabled={!selected.length} onClick={() => setComposing(true)}>
           Email selected participants{selected.length > 0 && ` (${selected.length})`}
@@ -88,6 +84,8 @@ export function ParticipantDirectory({ canEmail }: { canEmail: boolean }) {
         }}>Select all matching participants</button>
         <Link href="/admin/workspaces/events">Send updates for a specific event →</Link>
       </div>}
+      </div>
+      {message && <p role="status">{message}</p>}
       {!directory ? <p role="status">Loading participants…</p> : directory.rows.length === 0 ? (
         <p>No participants found.</p>
       ) : (
@@ -103,7 +101,7 @@ export function ParticipantDirectory({ canEmail }: { canEmail: boolean }) {
               </th>}
               <th scope="col">Name</th><th scope="col">Email</th><th scope="col">Mobile</th>
               <th scope="col">Organization</th><th scope="col">Job title</th>
-              <th scope="col">Bookings</th><th scope="col">Announcements</th>
+              <th scope="col">Announcements</th>
             </tr></thead>
             <tbody>{directory.rows.map((participant) => (
               <tr key={participant.id}>
@@ -116,7 +114,7 @@ export function ParticipantDirectory({ canEmail }: { canEmail: boolean }) {
                   }} /></td>}
                 <td>{participant.name}</td><td>{participant.email}</td><td>{participant.mobile || "—"}</td>
                 <td>{participant.organization || "—"}</td><td>{participant.job_title || "—"}</td>
-                <td>{participant.registrations}</td><td>{participant.subscribed ? "Subscribed" : "Unsubscribed"}</td>
+                <td>{participant.subscribed ? "Subscribed" : "Unsubscribed"}</td>
               </tr>
             ))}</tbody>
           </table>

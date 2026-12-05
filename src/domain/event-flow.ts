@@ -1,4 +1,4 @@
-export type Speaker = { name: string; credentials: string; designation?: string; organization?: string; designationOrganisation?: string; description?: string };
+export type Speaker = { name: string; credentials: string; designation?: string; organization?: string; designationOrganisation?: string; description?: string; photo?: string };
 export const speakerDesignationLimit = 406;
 export function speakerDesignation(speaker: Speaker) {
   return speaker.designationOrganisation ?? [speaker.credentials, speaker.designation, speaker.organization].filter(Boolean).join(" · ");
@@ -20,7 +20,10 @@ export function speakersInput(value: unknown): Speaker[] {
       // Optional fields preserve the old wire shape when omitted.
       if(key in entry) extra[key]=value.trim();
     }
-    return { name: name.trim(), credentials: credentials.trim(), ...extra };
+    const photo = (entry as Record<string, unknown>).photo;
+    if (photo !== undefined && (typeof photo !== "string" || photo.length > 48000 || !/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(photo)))
+      throw Error("Choose a valid speaker photo.");
+    return { name: name.trim(), credentials: credentials.trim(), ...extra, ...(photo ? { photo } : {}) };
   });
 }
 export function remindersInput(value: unknown): ReminderSettings {

@@ -124,11 +124,13 @@ export default async function Page({
               <div className={`${styles["event-item"]} ${styles["fact-speakers"]}`}>
                 <span className={styles["event-label"]}>{event.speakers.length === 1 ? "Eminent Speaker" : "Eminent Speakers"}</span>
                 <ul className={styles["speaker-list"]}>{event.speakers.map((speaker: Speaker, index: number) => (
-                  <li key={index}>
-                    {speaker.name}
-                    {speakerDesignation(speaker) && (
-                      <span className={styles["speaker-role"]}>{speakerDesignation(speaker)}</span>
-                    )}
+                  <li key={index} className="event-speaker-row">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {speaker.photo && <img className="event-speaker-photo" src={speaker.photo} alt="" />}
+                    <div><strong>{speaker.name}</strong>
+                      {speakerDesignation(speaker) && <span className={styles["speaker-role"]}>{speakerDesignation(speaker)}</span>}
+                      {speaker.description && <span className={styles["speaker-role"]}>{speaker.description}</span>}
+                    </div>
                   </li>
                 ))}</ul>
               </div>

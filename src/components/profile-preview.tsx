@@ -274,12 +274,16 @@ export function ProfileInspector({
     >
       <div className={styles.inspectorBar}>
         <span>{barLabel}</span>
-        {modal && <button type="button" aria-pressed={maximized} onClick={() => setMaximized(value => !value)}>
-          {maximized ? "Restore size" : "Maximize"}
-        </button>}
-        <button type="button" className={styles.inspectorClose} onClick={onClose} disabled={closeDisabled} aria-label="Close details">
-          <PortalIcon name="close" />
-        </button>
+        <div className={styles.inspectorActions}>
+          {modal && <button type="button" className={styles.inspectorClose} aria-label={maximized ? "Restore size" : "Maximize"} title={maximized ? "Restore size" : "Maximize"} onClick={() => setMaximized(value => !value)}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+              {maximized ? <path d="M9 4v5H4m11-5v5h5M4 15h5v5m11-5h-5v5" /> : <path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5" />}
+            </svg>
+          </button>}
+          <button type="button" className={styles.inspectorClose} onClick={onClose} disabled={closeDisabled} aria-label="Close details">
+            <PortalIcon name="close" />
+          </button>
+        </div>
       </div>
       {children}
     </dialog>

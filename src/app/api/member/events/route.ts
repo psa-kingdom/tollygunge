@@ -1,3 +1,4 @@
+import { subscribeFromRegistration } from "@/lib/public-newsletter";
 import { queueEventMail } from "@/lib/event-mail";
 import { registerEvent, registrationDetails, registrationRequest } from "@/lib/event-registration";
 import { paymentProofTransaction } from "@/lib/finance-upload";
@@ -37,6 +38,7 @@ export async function POST(request: Request) {
       return paymentProofTransaction(file, payNow, async (client, attach) => {
         const result = await registerEvent(client, actor.id, eventId,
           input.details === undefined ? null : registrationDetails(input.details), false, payNow ? attach : undefined);
+        if (result.created && actor.emailVerified && input.announcements === true) await subscribeFromRegistration(client, actor.email);
         return { ...result.registration, alreadyRegistered: !result.created };
       });
     }

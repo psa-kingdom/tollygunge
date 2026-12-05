@@ -484,6 +484,9 @@
   }
 
 
+  .submit-row .newsletter-opt-in { display:inline-flex; align-items:center; justify-content:center; gap:8px; text-align:left; }
+  .newsletter-opt-in input[type="checkbox"] { flex:none; margin:0; }
+  .card small[role="alert"] { color:#9c252a; display:block; margin-top:5px; }
   .submit-row{
     margin-top: 8px;
     display:flex;

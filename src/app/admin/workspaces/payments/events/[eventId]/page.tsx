@@ -10,8 +10,10 @@ export const metadata = {
 };
 export default async function EventFinancePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ eventId: string }>;
+  searchParams: Promise<{ tab?: string }>;
 }) {
   const actor = await currentActor();
   if (!actor) redirect("/login?portal=admin");
@@ -27,7 +29,7 @@ export default async function EventFinancePage({
   return (
     <main id="main" className="workspace-main workspace-page">
       <div className="workspace-body" data-workspace="payments">
-        <FinanceWorkspace eventId={eventId} />
+        <FinanceWorkspace eventId={eventId} initialIncome={(await searchParams).tab === "Income"} />
       </div>
     </main>
   );

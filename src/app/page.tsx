@@ -20,10 +20,10 @@ export default async function Home() {
     publishedSettings("home"),
     publishedSettings("shared"),
     process.env.DATABASE_URL
-      ? getDatabase().query<{ id: string; title: string }>(
-          `SELECT id, title FROM tpa.events
+      ? getDatabase().query<{ id: string; title: string; starts_at: Date; location: string; speakers: { name: string }[] }>(
+          `SELECT id, title, starts_at, location, speakers FROM tpa.events
            WHERE status = 'published' AND visibility = 'public'
-             AND starts_at > now() AND completed_at IS NULL AND archived_at IS NULL
+             AND deleted_at IS NULL AND starts_at > now() AND completed_at IS NULL AND archived_at IS NULL
            ORDER BY starts_at, id LIMIT 1`,
         )
       : undefined,

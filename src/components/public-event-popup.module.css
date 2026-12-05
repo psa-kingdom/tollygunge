@@ -1,3 +1,5 @@
+.speaker { display:flex; align-items:start; gap:14px; margin-block:12px; }
+.speaker p { margin:3px 0 0; }
 .dialog { width: min(740px, calc(100vw - 32px)); max-height: calc(100dvh - 40px); padding: 0; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); overflow: auto; font-family: var(--font-dm-sans); }
 .dialog::backdrop { background: rgb(15 30 45 / 55%); }
 .bar { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 14px 24px; border-bottom: 1px solid var(--line); }

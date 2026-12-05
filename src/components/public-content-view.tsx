@@ -216,7 +216,7 @@ export function PublicContentView({
                     </time>
                     <h3><Link href={card.href}>{card.title}</Link></h3>
                     {card.location && <p>{card.location}</p>}
-                    {card.speakers && <p>{card.speakers}</p>}
+                    {card.speakers && <p>{card.speakers.includes(", ") ? "Speakers" : "Speaker"}: {card.speakers}</p>}
                   </div>
                   {card.image && (
                     <Image className="public-event-card-image" src={card.image} alt=""

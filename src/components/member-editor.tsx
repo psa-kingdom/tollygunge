@@ -125,7 +125,7 @@ export function MemberCreator({
           onChange={(e) => updateField("prefix", e.target.value)}
         >
           <option value="">None</option>
-          {prefixes.map((p) => (
+          {prefixes.filter(p => !["Mr", "Mrs", "Miss", "Ms"].includes(p)).map((p) => (
             <option key={p} value={p}>
               {p}
             </option>
@@ -268,9 +268,13 @@ export function MemberCreator({
       </label>
 
       <div>
-        <span>Account status</span>
-        <p>Inactive</p>
-        <small>Becomes active when the member sets their password using the invitation.</small>
+        <strong>Account status</strong>
+        <div className={styles.accountStatus}>
+          <span>Inactive</span>
+          <details><summary aria-label="Why is this account inactive?" title="Why is this account inactive?">ⓘ</summary>
+            <small>The account becomes active when the member sets their password using the invitation.</small>
+          </details>
+        </div>
       </div>
 
       <label className="check-label consent">
@@ -279,7 +283,7 @@ export function MemberCreator({
           checked={form.provisionAccount}
           onChange={(e) => updateField("provisionAccount", e.target.checked)}
         />
-        <span>Provision user account and prepare onboarding invitation</span>
+        <span>Create a sign-in account and prepare an invitation</span>
       </label>
 
       <div className="action-row">

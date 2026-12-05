@@ -1243,6 +1243,9 @@ html[data-color-mode="dark"]
   align-items: center;
   gap: 20px;
 }
+.public-event-detail-card { position: relative; }
+.public-event-card-copy h3 a::after { content: ""; position: absolute; inset: 0; }
+.public-event-detail-card:focus-within { outline: 2px solid var(--accent-text); outline-offset: 3px; }
 .public-event-card-copy {
   display: grid;
   gap: 8px;
