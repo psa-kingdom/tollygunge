@@ -16,6 +16,7 @@ const artifactRelative = relative(resolve(".local"), browserArtifacts);
 assert.ok(artifactRelative && !artifactRelative.startsWith("..") && !isAbsolute(artifactRelative), "Browser artifacts must belong to this worktree's ignored .local directory.");
 url.pathname = "/" + name;
 const env = { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot,
+  TPA_NEXT_DIST_DIR: process.env.TPA_NEXT_DIST_DIR,
   TEMP: process.env.TEMP, TMP: process.env.TMP, USERPROFILE: process.env.USERPROFILE,
   DATABASE_URL: url.href, DATABASE_SSL: "false", TPA_DATABASE_NAME: name,
   BETTER_AUTH_URL: `http://127.0.0.1:${port}`, BETTER_AUTH_SECRET: "synthetic-launch-isolated-secret-32-characters",

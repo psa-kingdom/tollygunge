@@ -52,6 +52,7 @@ export function ParticipantDirectory({ canEmail }: { canEmail: boolean }) {
 
   return (
     <section className="member-register-workspace" data-portal-primary aria-label="Participant directory">
+      <h2>Participants</h2>
       <div className="action-row participant-directory-toolbar">
       <form className="action-row member-register-filters" onSubmit={(event) => {
         event.preventDefault();

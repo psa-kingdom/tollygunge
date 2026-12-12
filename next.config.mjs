@@ -1,5 +1,6 @@
 /** @type {import('next').NextConfig} */
 const config = {
+  distDir: process.env.TPA_NEXT_DIST_DIR || ".next",
   output: "standalone",
   outputFileTracingRoot: process.cwd(),
   turbopack: { root: process.cwd() },

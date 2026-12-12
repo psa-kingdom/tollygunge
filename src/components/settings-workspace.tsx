@@ -19,7 +19,7 @@ export function SettingsWorkspace({
       ?.items ?? [];
   return (
     <section className={`${ui.workspace} ${styles.workspace}`}>
-      <h1 className="sr-only">Settings</h1>
+      <h2 className="sr-only">Settings</h2>
       <div className={ui.layout}>
         <aside className={ui.sidebar}>
           <nav className={styles.navigation} aria-label="Settings">

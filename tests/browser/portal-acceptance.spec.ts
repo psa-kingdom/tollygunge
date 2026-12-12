@@ -156,6 +156,10 @@ async function geometry(page: Page) {
         .height,
       nav: document.querySelector(".portal-navigation")?.getBoundingClientRect()
         .height,
+      navIsRail: (() => {
+        const nav = document.querySelector(".portal-navigation")?.getBoundingClientRect();
+        return !!nav && nav.right <= main.getBoundingClientRect().left;
+      })(),
       nestedActions: document.querySelectorAll(
         "button button,button a,a button",
       ).length,
@@ -218,7 +222,7 @@ test("all portal routes reflow in both appearances with useful content near the 
             await expect(page.locator(".portal-sidebar")).toHaveCount(0);
             if (role && width >= 1024) {
               expect(layout.heading).toBeLessThanOrEqual(200);
-              expect(layout.header! + layout.nav!).toBeLessThanOrEqual(110);
+              expect(layout.navIsRail ? layout.header! : layout.header! + layout.nav!).toBeLessThanOrEqual(110);
               expect(
                 layout.primary,
                 `First operational region: ${route}`,

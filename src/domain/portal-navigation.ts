@@ -58,6 +58,7 @@ export function portalNavigation(roles: readonly string[]): PortalGroup[] {
         label: "Membership",
         items: [
           { label: "Verification", href: "/member/application" },
+          { label: "Profile", href: "/account/profile" },
           { label: "Payment details", href: "/member/payments" },
         ],
       },

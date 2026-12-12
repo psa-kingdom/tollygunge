@@ -411,43 +411,32 @@
 
 /* Executive staff workspace. Member pages retain their own navigation. */
 .horizontal.horizontal:global(.staff-shell) {
-  --paper: #f4f6f8;
+  --paper: #f6f8f7;
   --surface: #ffffff;
-  --surface-muted: #f2f5f7;
-  --line: #e2e7eb;
-  --ink: #17212b;
-  --muted: #697784;
-  --link: #086f77;
-  --accent-text: #086f77;
-  --action-bg: #086f77;
-  --action-hover: #075c64;
+  --surface-muted: #f0f4f2;
+  --line: #dce5e1;
+  --ink: #182a2d;
+  --muted: #5d6f70;
+  --link: #087567;
+  --accent-text: #087567;
+  --action-bg: #087567;
+  --action-hover: #075f54;
   --action-text: #ffffff;
-  --portal-active: #dff1ee;
-  --portal-hover: #edf5f3;
-  --admin-membership-surface: linear-gradient(135deg, #132c36, #16747a);
-  --admin-review-surface: #fff1d9;
-  --admin-events-surface: #e3f5ef;
-  --admin-participation-surface: #eff1fa;
-  --admin-finance-surface: #ffffff;
-  --admin-communications-surface: #faedf2;
+  --portal-active: #dcefe9;
+  --portal-hover: #ecf5f1;
   padding-left: 208px;
-  background: radial-gradient(circle at 96% 0%, #e3f1ee 0, transparent 32%), var(--paper);
+  background: var(--paper);
 }
 :global(html[data-color-mode="dark"]) .horizontal.horizontal:global(.staff-shell) {
-  --paper: #111c24; --surface: #1c2a34; --surface-muted: #253640;
-  --line: #354752; --ink: #ecf3f2; --muted: #a7b9be;
-  --link: #8bd3ca; --accent-text: #8bd3ca; --portal-active: #284c4c;
-  --action-bg: #126b73; --action-hover: #17818a; --action-text: #ffffff;
-  --portal-hover: #273e47;
-  --admin-review-surface: #4b382c;
-  --admin-events-surface: #203f3d;
-  --admin-participation-surface: #292f47;
-  --admin-finance-surface: #1c2a34;
-  --admin-communications-surface: #3e2b3b;
-  background: radial-gradient(circle at 96% 0%, #1c4242 0, transparent 32%), var(--paper);
+  --paper: #111b20; --surface: #1b2a30; --surface-muted: #23363b;
+  --line: #35494d; --ink: #edf4f1; --muted: #aabdbb;
+  --link: #8bd8c7; --accent-text: #8bd8c7; --portal-active: #254a45;
+  --action-bg: #178674; --action-hover: #1a9b86; --action-text: #ffffff;
+  --portal-hover: #243c3e;
+  background: var(--paper);
 }
 .horizontal.horizontal:global(.staff-shell) :global(.portal-topbar) {
-  position: sticky; top: 0; z-index: 65; height: 72px; min-height: 72px;
+  position: sticky; top: 0; z-index: 65; height: 68px; min-height: 68px;
   padding: 10px clamp(22px, 3vw, 48px); border-bottom: 1px solid var(--line);
   background: rgb(255 255 255 / 87%); backdrop-filter: blur(18px);
 }
@@ -457,7 +446,7 @@
   position: fixed; left: 12px; top: 12px; bottom: 12px; z-index: 80;
   display: flex; flex-direction: column; justify-content: flex-start; gap: 6px;
   width: 184px; height: auto; padding: 92px 10px 16px; overflow-y: auto; overflow-x: hidden;
-  border: 1px solid #293641; border-radius: 24px; background: #15222c;
+  border: 1px solid #29393d; border-radius: 18px; background: #152227;
   box-shadow: 0 16px 36px rgb(15 31 39 / 18%);
 }
 .horizontal.horizontal:global(.staff-shell) :global(.portal-content > .portal-navigation::before) {
@@ -474,7 +463,7 @@
   background: #263943; color: white; transform: translateX(2px);
 }
 .horizontal.horizontal:global(.staff-shell) :global(.portal-navigation a[aria-current="page"]) {
-  background: #d9eee9; color: #153a40; font-weight: 750;
+  background: #def2eb; color: #153c35; font-weight: 750;
 }
 .horizontal.horizontal:global(.staff-shell) :global(.portal-content > :is(.workspace-main, .page-content)) {
   max-width: 1600px; padding: 32px clamp(22px, 3vw, 48px) 80px;
@@ -484,7 +473,7 @@
 }
 .horizontal.horizontal:global(.staff-shell) :global(.portal-subsections a) { border-radius: 999px; }
 .horizontal.horizontal:global(.staff-shell) :global(:is(.workspace-panel, .bento-card, .dashboard-bento, .service-shortcuts a)) {
-  border-radius: 18px; box-shadow: 0 8px 28px rgb(29 52 63 / 4%);
+  border-radius: 13px; box-shadow: 0 8px 28px rgb(29 52 63 / 4%);
 }
 .horizontal.horizontal:global(.staff-shell) :global(.executive-heading) {
   display: flex; justify-content: space-between; align-items: end; gap: 24px; margin: 6px 0 24px;
@@ -512,7 +501,9 @@
   .horizontal.horizontal:global(.staff-shell) :global(.portal-content > .portal-navigation) {
     order: 1; position: sticky; top: 0; flex-direction: row; width: auto; height: 47px; margin: 0 12px;
     padding: 3px; border-radius: 13px; overflow-x: auto; overflow-y: hidden; box-shadow: none;
+    scrollbar-width: none;
   }
+  .horizontal.horizontal:global(.staff-shell) :global(.portal-content > .portal-navigation::-webkit-scrollbar) { display: none; }
   .horizontal.horizontal:global(.staff-shell) :global(.portal-content > .portal-navigation::before) { display: none; }
   .horizontal.horizontal:global(.staff-shell) :global(.portal-navigation a) { width: auto; min-height: 35px; white-space: nowrap; }
   .horizontal.horizontal:global(.staff-shell) :global(.portal-content > :is(.workspace-main, .page-content)) { order: 2; }
@@ -575,25 +566,15 @@
 }
 .horizontal.horizontal:global(.staff-shell) :global(.portal-page-intro) { margin: 0 0 16px; }
 .horizontal.horizontal:global(.staff-shell) :global(.admin-module-heading) {
-  --module-accent: #087f7c; display:flex; align-items:center; gap:14px; margin: 0 0 9px;
+  --module-accent: var(--link); display:flex; align-items:center; gap:14px; margin: 0 0 9px;
 }
 .horizontal.horizontal:global(.staff-shell) :global(.admin-module-heading::before) {
   content:""; display:block; align-self:stretch; width:4px; min-height:48px; border-radius:99px; background:var(--module-accent);
 }
-.horizontal.horizontal:global(.staff-shell) :global(.admin-module-heading[data-module="events"]) { --module-accent:#138e78; }
-.horizontal.horizontal:global(.staff-shell) :global(.admin-module-heading[data-module="payments"]) { --module-accent:#b37b23; }
-.horizontal.horizontal:global(.staff-shell) :global(.admin-module-heading[data-module="content"]) { --module-accent:#5367ad; }
-.horizontal.horizontal:global(.staff-shell) :global(.admin-module-heading[data-module="communications"]) { --module-accent:#a4577c; }
-.horizontal.horizontal:global(.staff-shell) :global(.admin-module-heading[data-module="access"]) { --module-accent:#566b85; }
 .horizontal.horizontal:global(.staff-shell) :global(.admin-module-eyebrow) { color:var(--module-accent); font-size:10px; font-weight:750; letter-spacing:.11em; text-transform:uppercase; }
 .horizontal.horizontal:global(.staff-shell) :global(.admin-module-heading h1) { margin:2px 0 0; font-size:clamp(22px,2.1vw,30px); letter-spacing:-.04em; line-height:1.13; }
 .horizontal.horizontal:global(.staff-shell) :global(.admin-module-heading p) { margin:4px 0 0; color:var(--muted); font-size:12px; }
-.horizontal.horizontal:global(.staff-shell) :global(.workspace-body) { --workspace-accent:#087f7c; }
-.horizontal.horizontal:global(.staff-shell) :global(.workspace-body[data-workspace="events"]) { --workspace-accent:#138e78; }
-.horizontal.horizontal:global(.staff-shell) :global(.workspace-body[data-workspace="payments"]) { --workspace-accent:#a66d1c; }
-.horizontal.horizontal:global(.staff-shell) :global(.workspace-body[data-workspace="content"]) { --workspace-accent:#5367ad; }
-.horizontal.horizontal:global(.staff-shell) :global(.workspace-body[data-workspace="communications"]) { --workspace-accent:#a4577c; }
-.horizontal.horizontal:global(.staff-shell) :global(.workspace-body[data-workspace="access"]) { --workspace-accent:#566b85; }
+.horizontal.horizontal:global(.staff-shell) :global(.workspace-body) { --workspace-accent:var(--link); }
 .horizontal.horizontal:global(.staff-shell) :global(.workspace-body :is(.workspace-tabs, .segmented, [role="tablist"])) { border-bottom-color:var(--line); }
 .horizontal.horizontal:global(.staff-shell) :global(.workspace-body :is(.workspace-tabs, .segmented, [role="tablist"]) :is(button, a)[aria-selected="true"]),
 .horizontal.horizontal:global(.staff-shell) :global(.workspace-body :is(.workspace-tabs, .segmented, [role="tablist"]) :is(button, a)[aria-pressed="true"]) {
@@ -1013,6 +994,9 @@
 }
 .horizontal.horizontal :global(.member-register-table table) {
   min-width: 960px;
+}
+@media (min-width: 1100px) {
+  .horizontal.horizontal:global(.staff-shell) :global(.member-register-table table) { min-width: 0; width: 100%; }
 }
 .horizontal.horizontal
   :global(.member-register-table :is(th, td):nth-child(2)) {

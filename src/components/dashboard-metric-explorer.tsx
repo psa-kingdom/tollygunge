@@ -18,12 +18,11 @@ export function DashboardMetricExplorer({ metrics, attention }: { metrics: Metri
 
   return (
     <section className={styles.explorer} aria-label="Operational metrics">
-      <div className={styles.grid}>
+      <div className={styles.grid} data-dense={metrics.length >= 7 || undefined}>
         {metrics.map((item, index) => {
           const presentation = dashboardMetricPresentation(item.label, item.count);
           const open = selected === item.label;
-          return <button type="button" key={item.label} className={styles.card} data-tone={presentation.tone} data-position={index}
-            style={{ background: ["var(--admin-membership-surface)", "var(--admin-review-surface)", "var(--admin-events-surface)", "var(--admin-participation-surface)", "var(--admin-finance-surface)", "var(--admin-communications-surface)"][index % 6], color: index === 0 ? "#ffffff" : "var(--ink)" }}
+          return <button type="button" key={item.label} className={styles.card} data-metric-card data-tone={presentation.tone} data-position={index}
             aria-expanded={open} aria-controls="metric-detail" onClick={() => setSelected(open ? null : item.label)}>
             <span className={styles.kicker}>{item.label.toLowerCase().includes("member") || item.label.toLowerCase().includes("profile") ? "Membership" : item.label.toLowerCase().includes("event") || item.label.toLowerCase().includes("registration") ? "Events" : item.label.toLowerCase().includes("payment") || item.label.toLowerCase().includes("finance") ? "Finance" : "Communications"}</span>
             <span className={styles.icon}><PortalIcon name={presentation.icon} /></span>

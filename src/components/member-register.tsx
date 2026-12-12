@@ -199,7 +199,7 @@ export function MemberRegister({
       setStatus("all");
       setInvitation("all");
       setAccountSetup("all");
-      setArchive("all");
+      setArchive("current");
       setPlan("all");
       setContact("all");
       void load(0, {
@@ -207,7 +207,7 @@ export function MemberRegister({
         status: "all",
         invitation: "all",
         accountSetup: "all",
-        archive: "all",
+        archive: "current",
         plan: "all",
         contact: "all",
         tag: "",
@@ -360,7 +360,7 @@ export function MemberRegister({
         </button>
         <div className={styles.tagFilters} role="group" aria-label="Directory filters">
         {!personId && <>
-            <button
+            {(q || status !== "all" || invitation !== "all" || accountSetup !== "all" || plan !== "all" || contact !== "all" || archive !== "current" || tag) && <button
               type="button"
               className={`${styles.tagFilter} ${styles.clearFilters}`}
               aria-label="Clear all filters"
@@ -369,7 +369,7 @@ export function MemberRegister({
               onClick={clearFilters}
             >
               <span aria-hidden="true">×</span>
-            </button>
+            </button>}
             {data?.tags?.map((item) => (
               <button
                 key={item.id}

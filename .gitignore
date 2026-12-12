@@ -1,5 +1,6 @@
 node_modules/
 .next/
+.next-modernization/
 out/
 *.tsbuildinfo
 .env*
