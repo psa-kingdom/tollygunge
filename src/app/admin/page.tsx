@@ -41,6 +41,7 @@ export default async function Admin() {
       adminName={actor.name}
       subsections={<PortalSubsections />}
       metrics={overview.metrics}
+      membershipTrend={overview.membershipTrend}
       attentionItems={attention}
       workspaceCount={workspaceCount}
       activity={activity}

@@ -411,28 +411,14 @@
 
 /* Executive staff workspace. Member pages retain their own navigation. */
 .horizontal.horizontal:global(.staff-shell) {
-  --paper: #f6f8f7;
-  --surface: #ffffff;
-  --surface-muted: #f0f4f2;
-  --line: #dce5e1;
-  --ink: #182a2d;
-  --muted: #5d6f70;
-  --link: #087567;
-  --accent-text: #087567;
-  --action-bg: #087567;
-  --action-hover: #075f54;
-  --action-text: #ffffff;
-  --portal-active: #dcefe9;
-  --portal-hover: #ecf5f1;
+  --portal-active: var(--tpa-soft-blue);
+  --portal-hover: #f0f4fc;
   padding-left: 208px;
   background: var(--paper);
 }
 :global(html[data-color-mode="dark"]) .horizontal.horizontal:global(.staff-shell) {
-  --paper: #111b20; --surface: #1b2a30; --surface-muted: #23363b;
-  --line: #35494d; --ink: #edf4f1; --muted: #aabdbb;
-  --link: #8bd8c7; --accent-text: #8bd8c7; --portal-active: #254a45;
-  --action-bg: #178674; --action-hover: #1a9b86; --action-text: #ffffff;
-  --portal-hover: #243c3e;
+  --portal-active: #2a4578;
+  --portal-hover: #203756;
   background: var(--paper);
 }
 .horizontal.horizontal:global(.staff-shell) :global(.portal-topbar) {
@@ -440,30 +426,30 @@
   padding: 10px clamp(22px, 3vw, 48px); border-bottom: 1px solid var(--line);
   background: rgb(255 255 255 / 87%); backdrop-filter: blur(18px);
 }
-:global(html[data-color-mode="dark"]) .horizontal.horizontal:global(.staff-shell) :global(.portal-topbar) { background: rgb(28 42 52 / 87%); }
+:global(html[data-color-mode="dark"]) .horizontal.horizontal:global(.staff-shell) :global(.portal-topbar) { background: rgb(25 40 62 / 87%); }
 .horizontal.horizontal:global(.staff-shell) :global(.portal-brand-row .brand-name) { font-size: 20px; }
 .horizontal.horizontal:global(.staff-shell) :global(.portal-content > .portal-navigation) {
   position: fixed; left: 12px; top: 12px; bottom: 12px; z-index: 80;
   display: flex; flex-direction: column; justify-content: flex-start; gap: 6px;
   width: 184px; height: auto; padding: 92px 10px 16px; overflow-y: auto; overflow-x: hidden;
-  border: 1px solid #29393d; border-radius: 18px; background: #152227;
-  box-shadow: 0 16px 36px rgb(15 31 39 / 18%);
+  border: 1px solid #213d63; border-radius: 18px; background: var(--tpa-navy);
+  box-shadow: 0 16px 36px rgb(17 41 70 / 18%);
 }
 .horizontal.horizontal:global(.staff-shell) :global(.portal-content > .portal-navigation::before) {
   content: "TPA  /  ADMIN"; position: absolute; top: 32px; left: 19px;
-  color: #a6c8c6; font-size: 10px; font-weight: 800; letter-spacing: .17em;
+  color: #b4c9eb; font-size: 10px; font-weight: 800; letter-spacing: .17em;
 }
 .horizontal.horizontal:global(.staff-shell) :global(.portal-navigation a) {
   display: flex; justify-content: flex-start; gap: 12px; width: 100%; min-height: 45px;
-  padding: 10px 14px; border-radius: 12px; color: #b4c2cb; font-size: 13px;
+  padding: 10px 14px; border-radius: 12px; color: #c5d4ec; font-size: 13px;
   transition: background 180ms ease, color 180ms ease, transform 180ms ease;
 }
 .horizontal.horizontal:global(.staff-shell) :global(.portal-navigation a .portal-icon) { width: 17px; height: 17px; flex: none; }
 .horizontal.horizontal:global(.staff-shell) :global(.portal-navigation a:hover) {
-  background: #263943; color: white; transform: translateX(2px);
+  background: #25466f; color: white; transform: translateX(2px);
 }
 .horizontal.horizontal:global(.staff-shell) :global(.portal-navigation a[aria-current="page"]) {
-  background: #def2eb; color: #153c35; font-weight: 750;
+  background: #e8eef9; color: #112946; font-weight: 750;
 }
 .horizontal.horizontal:global(.staff-shell) :global(.portal-content > :is(.workspace-main, .page-content)) {
   max-width: 1600px; padding: 32px clamp(22px, 3vw, 48px) 80px;
@@ -487,7 +473,7 @@
 .horizontal.horizontal:global(.staff-shell) :global(.executive-heading p) { margin: 0; color: var(--muted); font-size: 14px; }
 .horizontal.horizontal:global(.staff-shell) :global(.executive-heading > a) {
   flex-shrink: 0; display: inline-flex; gap: 16px; align-items: center; padding: 12px 18px;
-  border-radius: 999px; background: #172c32; color: white; font-weight: 650; text-decoration: none;
+  border-radius: 999px; background: var(--tpa-navy); color: white; font-weight: 650; text-decoration: none;
 }
 .horizontal.horizontal:global(.staff-shell) :global(.executive-briefing) {
   display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(310px, .8fr); gap: 16px; align-items: start;

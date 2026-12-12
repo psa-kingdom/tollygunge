@@ -61,6 +61,24 @@ export async function operationalOverview(roles: string[]) {
     );
   }
   await Promise.all(pending);
+  const membershipTrend = hasPermission(roles, "members:review")
+    ? (
+        await db.query<{ month: string; count: number }>(
+          `WITH months AS (
+             SELECT generate_series(date_trunc('month', current_date) - interval '11 months',
+                                    date_trunc('month', current_date), interval '1 month')::date AS month
+           )
+           SELECT to_char(months.month, 'YYYY-MM') AS month,
+                  count(m.id)::int AS count
+           FROM months
+           LEFT JOIN tpa.memberships m
+             ON m.valid_from >= months.month AND m.valid_from < months.month + interval '1 month'
+           LEFT JOIN tpa.people p ON p.id = m.person_id
+           WHERE m.id IS NULL OR p.archived_at IS NULL
+           GROUP BY months.month ORDER BY months.month`,
+        )
+      ).rows
+    : [];
   const activity = (roles.includes("administrator") || roles.includes("super_administrator"))
     ? (
         await db.query(
@@ -68,5 +86,5 @@ export async function operationalOverview(roles: string[]) {
         )
       ).rows
     : [];
-  return { metrics, activity };
+  return { metrics, activity, membershipTrend };
 }

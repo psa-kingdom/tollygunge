@@ -1,6 +1,6 @@
 # Modernization visual direction — decision record
 
-12 December 2026. This is a design target for the local feature branch, not a claim of completed implementation. Refero live search was unavailable because the connected subscription is inactive. Research inputs are the two user reference images, the live public/admin pages, the local rendered preview, existing TPA assets, and the Refero skill's bundled typography, color and interaction guidance.
+12 December 2026. Superseded by the user's approved 01–05 reference set and the seven-stage specification. The former teal “Civic signal” selection below is historical research, not the current implementation target. The current design lock and rendered evidence are in `DESIGN_CHECKPOINT.md`.
 
 ## Design brief
 

@@ -1,6 +1,7 @@
 import { DashboardAttention } from "./dashboard-attention";
 import { DashboardActivity } from "./dashboard-activity";
 import { DashboardMetricExplorer } from "./dashboard-metric-explorer";
+import { MembershipTrend } from "./membership-trend";
 import type { ReactNode } from "react";
 
 export type MetricItem = {
@@ -29,6 +30,7 @@ export type AdminDashboardViewProps = {
   badge?: ReactNode;
   subsections?: ReactNode;
   metrics: MetricItem[];
+  membershipTrend?: { month: string; count: number }[];
   attentionItems: AttentionItem[];
   workspaceCount: number;
   activity: ActivityItem[];
@@ -38,6 +40,7 @@ export type AdminDashboardViewProps = {
 
 export function AdminDashboardView({
   metrics,
+  membershipTrend = [],
   attentionItems,
   workspaceCount,
   activity,
@@ -53,6 +56,7 @@ export function AdminDashboardView({
       </div>
 
       <DashboardMetricExplorer metrics={metrics} attention={attentionItems} />
+      {membershipTrend.length > 0 && <MembershipTrend points={membershipTrend} />}
 
       <div className="executive-briefing">
         <DashboardAttention live={liveAttention} initialItems={attentionItems.map(item => ({ ...item, count: item.count ?? 0 }))} workspaceCount={workspaceCount} />

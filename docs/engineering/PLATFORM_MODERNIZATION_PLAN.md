@@ -62,11 +62,13 @@ Source inventory: `src/app`, `src/components`, `src/domain/staff-navigation.ts`,
 
 ## Design direction
 
-Create a single TPA design language with a credible Kolkata association character. The current selected direction is recorded in `MODERNIZATION_VISUAL_DIRECTION.md`: an ink navigation rail, calm light canvas, compact analytical surfaces, and restrained teal operational emphasis. Public pages may use expressive composition and imagery; staff pages should prioritize legible density, clear hierarchy, and rapid movement from summary to record. Avoid repeated oversized cards, excessive whitespace, and color alone as status. The direction is provisional until each actual route is visually verified.
+Create a single TPA design language with a credible Kolkata association character. The December approved references replace the earlier teal proposal: use the Admin Login for brand and color, the TPA Component Language for controls, and the Executive Dashboard for analytical hierarchy. Deep navy navigation, royal blue action, crisp white surfaces, cool neutral backgrounds, restrained gold identity details, and semantic status colors are now the design lock. Public pages may use expressive composition and imagery; staff pages should prioritize legible density and rapid movement from summary to record. Avoid repeated oversized cards, excessive whitespace, and color alone as status.
 
 Centralize semantic tokens for type, spacing, color, surface, border, focus, motion and status. Build reusable page headers, subnavigation, filters, tables, detail panels, empty states, confirmations and chart shells. Keep module-specific layouts where the work differs. Motion should explain navigation or state changes, respect reduced-motion preferences, and never delay core actions. Maintain light/dark/system semantics already present in the portal.
 
 ## Execution sequence
+
+The user's latest seven-stage specification supersedes the phase order below. The required order is: style and route audit; central identity; shared component system; six representative functional experiences; rendered desktop/laptop/tablet/phone visual review and user acceptance; broad route migration; legacy cleanup and final validation. Stage 6 must wait for the Stage 5 visual acceptance checkpoint. Current checkpoint evidence is tracked in `DESIGN_CHECKPOINT.md`.
 
 | Phase | Deliverable | Dependency / acceptance |
 | --- | --- | --- |

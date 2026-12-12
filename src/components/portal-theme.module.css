@@ -1,27 +1,25 @@
-/* Starry Night palette: tweakcn preset; existing horizontal navigation, grouped forms and
-   compact working lists. Motion: feedback only, named properties, reduced motion.
-   This local class is attached only to authenticated portal shells. */
+/* Shared TPA portal language. Values are sourced from the central token layer. */
 .portal {
-  --navy: #1a2238;
-  --gold: #f7c873;
-  --paper: #f5f7fa;
-  --ink: #1a2238;
-  --muted: #465979;
-  --line: #b0b8c1;
-  --surface: #e3eaf2;
-  --surface-muted: #d8e2ef;
-  --control: #f5f7fa;
-  --link: #3a5ba0;
-  --accent-text: #3a5ba0;
-  --action-bg: #3a5ba0;
-  --action-hover: #304d8b;
-  --action-text: #fffbe6;
-  --portal-active: #d5e1ef;
-  --portal-focus: #3a5ba0;
-  --portal-sidebar: #e3eaf2;
-  --portal-hover: #d5e1ef;
+  --navy: var(--tpa-portal-navy);
+  --gold: var(--tpa-gold);
+  --paper: var(--tpa-paper);
+  --ink: var(--tpa-ink);
+  --muted: var(--tpa-muted);
+  --line: var(--tpa-line);
+  --surface: var(--tpa-surface);
+  --surface-muted: var(--tpa-surface-muted);
+  --control: var(--tpa-control);
+  --link: var(--tpa-blue);
+  --accent-text: var(--tpa-blue);
+  --action-bg: var(--tpa-blue);
+  --action-hover: var(--tpa-blue-hover);
+  --action-text: #fff;
+  --portal-active: var(--tpa-soft-blue);
+  --portal-focus: var(--tpa-focus);
+  --portal-sidebar: var(--tpa-surface);
+  --portal-hover: var(--tpa-soft-blue);
   --radius-control: 8px;
-  --radius-panel: 8px;
+  --radius-panel: 14px;
   --shadow-popover: 0 16px 40px #1a22381c, 0 2px 8px #1a223810;
   --portal-ease: cubic-bezier(.23, 1, .32, 1);
   --motion-control: 140ms;
@@ -37,32 +35,10 @@
 }
 
 :global(html[data-color-mode="dark"]) .portal {
-  --navy: #e6eaf3;
-  --gold: #ffe066;
-  --paper: #181a24;
-  --ink: #e6eaf3;
-  --muted: #a4adc2;
-  --line: #3f4359;
-  --surface: #23243a;
-  --surface-muted: #1d1e2f;
-  --control: #1d1e2f;
-  --link: #bccdf0;
-  --accent-text: #bccdf0;
-  --action-bg: #3a5ba0;
-  --action-hover: #4266b1;
-  --action-text: #ffe066;
-  --portal-active: #30334c;
-  --portal-focus: #ffe066;
-  --portal-sidebar: #23243a;
-  --portal-hover: #30334c;
-  --status-success: #9dd6bb;
-  --status-success-bg: #203d35;
-  --status-warning: #ffe066;
-  --status-warning-bg: #403721;
-  --status-danger: #f0b2ca;
-  --status-danger-bg: #432a3c;
-  --status-info: #bccdf0;
-  --status-info-bg: #283858;
+  --link: #9bb9ff;
+  --accent-text: #a9c2ff;
+  --portal-active: #2a4578;
+  --portal-hover: #203756;
 }
 
 .portal:global(.workspace) { display: grid; grid-template-columns: 232px minmax(0, 1fr); }
@@ -812,33 +788,17 @@
 /* One component language for both member and staff portals. Palette roles are
    shared; selected navigation uses secondary gold, primary actions stay cobalt. */
 .portal.portal {
-  --secondary-bg: #f7c873;
-  --secondary-text: #1a2238;
-  --popover: #fffbe6;
-  --control-border: #6b819b;
-  --status-success: #225c46;
-  --status-success-bg: #d9ebe2;
-  --status-warning: #77531a;
-  --status-warning-bg: #f7e9c9;
-  --status-danger: #873d60;
-  --status-danger-bg: #f3dfe8;
-  --status-info: #304d8b;
-  --status-info-bg: #d5e1f3;
+  --secondary-bg: var(--tpa-soft-blue);
+  --secondary-text: var(--tpa-blue);
+  --popover: var(--surface);
+  --control-border: var(--line);
   color-scheme: light;
 }
 :global(html[data-color-mode="dark"]) .portal.portal {
-  --secondary-bg: #ffe066;
-  --secondary-text: #23243a;
-  --popover: #23243a;
-  --control-border: #6a7898;
-  --status-success: #9dd6bb;
-  --status-success-bg: #203d35;
-  --status-warning: #ffe066;
-  --status-warning-bg: #403721;
-  --status-danger: #f0b2ca;
-  --status-danger-bg: #432a3c;
-  --status-info: #bccdf0;
-  --status-info-bg: #283858;
+  --secondary-bg: #2a4578;
+  --secondary-text: #e9f0ff;
+  --popover: var(--surface);
+  --control-border: var(--line);
   --shadow-popover: 0 18px 48px #08091166, 0 2px 8px #08091133;
   color-scheme: dark;
 }
@@ -930,13 +890,13 @@
   border-color: var(--line);
 }
 .portal.portal.portal :global(.member-stepper .button[aria-current="step"]) {
-  background: #ffe066;
-  color: #1a2238;
-  border-color: #ffe066;
+  background: var(--action-bg);
+  color: var(--action-text);
+  border-color: var(--action-bg);
 }
 .portal.portal.portal :global(.member-stepper .button[aria-current="step"] .member-step-number) {
-  background: #1a2238;
-  color: #ffe066;
+  background: #fff;
+  color: var(--tpa-blue);
 }
 .portal.portal.portal :global(.member-stepper .button:hover:not(:disabled):not([aria-current="step"])) {
   background: var(--portal-hover);

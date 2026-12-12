@@ -9,8 +9,8 @@
     sans-serif;
   letter-spacing: 0.025em;
   text-transform: uppercase;
-  color: #526074;
-  background: #edf0f5;
+  color: var(--muted);
+  background: var(--surface-muted);
   white-space: nowrap;
 }
 .badge::before {
@@ -21,24 +21,24 @@
   background: currentColor;
 }
 .badge[data-tone="success"] {
-  color: #17613b;
-  background: #e4f5e9;
+  color: var(--status-success);
+  background: var(--status-success-bg);
 }
 .badge[data-tone="active"] {
-  color: #08645d;
-  background: #dff4ef;
+  color: var(--status-success);
+  background: var(--status-success-bg);
 }
 .badge[data-tone="testing"] {
-  color: #6941aa;
-  background: #f0e9fb;
+  color: var(--status-info);
+  background: var(--status-info-bg);
 }
 .badge[data-tone="pending"] {
-  color: #815211;
-  background: #fff1d5;
+  color: var(--status-warning);
+  background: var(--status-warning-bg);
 }
 .badge[data-tone="error"] {
-  color: #a22f42;
-  background: #fde8ed;
+  color: var(--status-danger);
+  background: var(--status-danger-bg);
 }
 .copyGroup {
   display: inline-flex;
@@ -218,28 +218,28 @@
   font: inherit;
 }
 :global(html[data-color-mode="dark"]) .badge {
-  color: #c3cedd;
-  background: #303d50;
+  color: var(--muted);
+  background: var(--surface-muted);
 }
 :global(html[data-color-mode="dark"]) .badge[data-tone="success"] {
-  color: #9de0b9;
-  background: #173d30;
+  color: var(--status-success);
+  background: var(--status-success-bg);
 }
 :global(html[data-color-mode="dark"]) .badge[data-tone="active"] {
-  color: #97ded5;
-  background: #173c3d;
+  color: var(--status-success);
+  background: var(--status-success-bg);
 }
 :global(html[data-color-mode="dark"]) .badge[data-tone="testing"] {
-  color: #d4b7ff;
-  background: #382956;
+  color: var(--status-info);
+  background: var(--status-info-bg);
 }
 :global(html[data-color-mode="dark"]) .badge[data-tone="pending"] {
-  color: #f2d18a;
-  background: #42351e;
+  color: var(--status-warning);
+  background: var(--status-warning-bg);
 }
 :global(html[data-color-mode="dark"]) .badge[data-tone="error"] {
-  color: #ffb3bb;
-  background: #47232f;
+  color: var(--status-danger);
+  background: var(--status-danger-bg);
 }
 :global(html[data-color-mode="dark"]) :is(.quickCard, .inspector) {
   --ink: #e6edf7;

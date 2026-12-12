@@ -1,45 +1,6 @@
-
+@import "./tpa-tokens.css";
 @font-face { font-family: "TPA Cormorant"; font-style: normal; font-weight: 300 700; font-display: swap; src: url("/design/fonts/cormorant-latin.woff2") format("woff2"); }
 @font-face { font-family: "TPA Jakarta"; font-style: normal; font-weight: 200 800; font-display: swap; src: url("/design/fonts/jakarta-latin.woff2") format("woff2"); }
-:root {
-  --navy: #17364e;
-  --gold: #b38e4a;
-  --paper: #f8fafc;
-  --ink: #1e293b;
-  --muted: #64748b;
-  --line: #e2e8f0;
-  --white: #fff;
-  --radius: 6px;
-  --surface: #ffffff;
-  --surface-muted: #f1f5f9;
-  --control: #ffffff;
-  --status-danger: #dc2626;
-  --status-success: #16a34a;
-  --status-success-bg: #ecfdf5;
-  --status-warning-bg: #fffbeb;
-  --status-warning: #b45309;
-  --status-info-bg: #f0f9ff;
-  --status-info: #0284c7;
-  --status-danger-bg: #fef2f2;
-  --link: #1d4ed8;
-  --accent-text: #806026;
-  --member-header-offset: 112px;
-  --font-dm-sans: "TPA Jakarta";
-  --font-manrope: "TPA Jakarta";
-  --font-editorial: "TPA Cormorant", Georgia, serif;
-  --page-gutter: clamp(20px, 5.5vw, 88px);
-  --motion-enter: 450ms;
-  --motion-atlas: 450ms;
-  --motion-control: 180ms;
-  --motion-distance: 8px;
-  --radius-control: 6px;
-  --radius-panel: 10px;
-  --shadow-popover: 0 16px 48px #08152422;
-  --space-section: clamp(24px, 3vw, 40px);
-  --action-bg: #17364e;
-  --action-hover: #24465e;
-  --action-text: #fff;
-}
 * {
   box-sizing: border-box;
 }
@@ -76,7 +37,7 @@ textarea {
 a:focus-visible,
 button:focus-visible,
 summary:focus-visible {
-  outline: 2px solid var(--gold);
+  outline: 2px solid var(--tpa-focus);
 }
 h1,
 h2,
@@ -216,15 +177,15 @@ html[data-color-mode="dark"] .brand-wordmark-description {
 .button {
   display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 30px;
+  justify-content: center;
+  gap: 9px;
   background: var(--action-bg);
   color: var(--action-text);
   min-height: 44px;
   max-width: 100%;
   white-space: normal;
   transition: background-color var(--motion-control) ease, border-color var(--motion-control) ease;
-  padding: 15px 22px;
+  padding: 10px 16px;
   border: 1px solid var(--action-bg);
   border-radius: var(--radius-control);
   font-weight: 600;
@@ -240,9 +201,9 @@ html[data-color-mode="dark"] .brand-wordmark-description {
   font-size: 12px;
 }
 .button.gold {
-  background: #d2b373;
-  color: var(--navy);
-  border-color: #d2b373;
+  background: var(--surface);
+  color: var(--tpa-blue);
+  border-color: var(--line);
 }
 .button.secondary {
   background: transparent;
@@ -2420,6 +2381,8 @@ button:disabled {
 .member-shell .member-stepper .button[aria-current="step"] {background:var(--surface);border-color:var(--line);color:var(--navy);}
 .member-step-number {flex:none;width:28px;height:28px;display:grid;place-items:center;border-radius:50%;background:var(--surface-muted);color:var(--muted);}
 .member-stepper [aria-current="step"] .member-step-number {background:var(--action-bg);color:var(--action-text);}
+.member-form-card input[type="file"]::file-selector-button { margin-right:14px;padding:9px 13px;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--surface-muted);color:var(--ink);font-weight:650;cursor:pointer; }
+.member-form-card input[type="file"]::file-selector-button:hover { border-color:var(--tpa-blue);color:var(--link); }
 .member-shell .member-form-card {max-width:none;padding:32px;gap:24px;}
 .member-form-heading {padding-bottom:20px;border-bottom:1px solid var(--line);}
 .member-form-heading h2 {font-size:24px;letter-spacing:-.6px;margin:8px 0;}
@@ -2468,31 +2431,6 @@ button:disabled {
 .member-form-card label.member-check-field {display:flex;align-items:flex-start;gap:12px;}
 .member-form-card label.member-check-field input {order:-1;width:18px;height:18px;flex-shrink:0;margin:4px 0 0;}
 /* Shared appearance and compact account controls. Brand and authored canvases retain their own colours. */
-html[data-color-mode="dark"] {
-  --paper: #101f2a;
-  --ink: #edf1ee;
-  --muted: #b5c3cc;
-  --line: #364955;
-  --surface: #192c38;
-  --surface-muted: #203542;
-  --control: #162a36;
-  --white: #192936;
-  --status-danger: #ffabb3;
-  --status-success: #91d8b7;
-  --status-success-bg: #183d31;
-  --status-warning-bg: #42391e;
-  --status-warning: #f1ce86;
-  --status-info-bg: #1d374c;
-  --status-info: #a3cde9;
-  --status-danger-bg: #42282e;
-  --gold: #d5b878;
-  --link: #c5dce9;
-  --accent-text: #e2c58a;
-  --navy: #bfd3e3;
-  --action-bg: #254961;
-  --action-hover: #345f79;
-  --action-text: #fff;
-}
 .workspace-topbar { min-height:76px; display:flex; align-items:center; justify-content:space-between; gap:20px; padding:14px 4%; border-bottom:1px solid var(--line); background:var(--paper); }
 .account-controls { display:flex; align-items:center; gap:10px; flex-shrink:0; }
 .account-popover { position:relative; }
@@ -2576,7 +2514,7 @@ html[data-color-mode="dark"] .brand-name { color:var(--ink); }
 .notice { background:var(--surface-muted); color:var(--muted); border:1px solid var(--line); border-radius:10px; font-size:13px; }
 .workspace-main :is(input:not([type="checkbox"]):not([type="radio"]),textarea,select) { max-width:100%; min-height:44px; padding:10px 12px; border:1px solid var(--line); border-radius:var(--radius-control); background:var(--control); color:var(--ink); }
 .workspace-main textarea { resize:vertical; }.workspace-main table { max-width:100%; }.workspace-main .operations-table[tabindex] { display:block; overflow-x:auto; }.workspace-main { min-width:0; }
-input:focus-visible,textarea:focus-visible,select:focus-visible { outline:2px solid var(--gold); outline-offset:3px; }
+input:focus-visible,textarea:focus-visible,select:focus-visible,.button:focus-visible { outline:2px solid var(--tpa-focus); outline-offset:3px; }
 .text-link { color:var(--link); }
 html[data-color-mode="dark"] :is(.eyebrow,.member-optional-section summary,.member-shell .account-header nav a[aria-current="page"]) { color:var(--ink); }
 @media(max-width:800px){.account-menu,.attention-panel { position:fixed; left:16px; right:16px; top:var(--popover-top,90px); width:auto; max-width:330px; margin-left:auto; max-height:calc(100dvh - var(--popover-top,90px) - 16px); }}
@@ -2786,8 +2724,8 @@ button, input, select, textarea { scroll-margin-top: calc(var(--member-header-of
 button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 4px; }
 .tpa-premium .button { border-radius: var(--radius-control); transition: background-color var(--motion-control) ease, border-color var(--motion-control) ease, transform var(--motion-control) ease; }
 .tpa-premium .button:active:not(:disabled) { transform: translateY(1px); }
-.tpa-premium .button.gold { color: #17364e; }
-.tpa-premium .button.gold:hover { background: #e0c487; border-color: #e0c487; color: #17364e; }
+.tpa-premium .button.gold { color: var(--link); }
+.tpa-premium .button.gold:hover { background: var(--surface-muted); border-color: var(--link); color: var(--link); }
 html[data-color-mode="dark"] .button:not(.secondary):not(.gold):not(.danger) { background:var(--action-bg);color:var(--action-text);border-color:#52788e; }
 html[data-color-mode="dark"] .button:not(.secondary):not(.gold):not(.danger):hover { background:var(--action-hover); }
 /* Authored public controls retain their established presentation. */
