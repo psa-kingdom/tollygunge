@@ -1,6 +1,7 @@
 import Link from "@/components/navigation-link";
 import { ReviewWorkspace } from "./review-workspace";
 import { AdminDashboardView } from "@/components/admin-dashboard-view";
+import { portalActivityLabel } from "@/domain/portal-presentation";
 
 export const metadata = {
   title: "Admin Command Center | TPA Preview",
@@ -79,7 +80,7 @@ export default function AdminPreview() {
       metrics={previewMetrics}
       attentionItems={previewAttention}
       workspaceCount={previewAttention.length}
-      activity={previewActivity}
+      activity={previewActivity.map((item) => ({ ...item, action: portalActivityLabel(item.action) }))}
       extraSections={extraSections}
     />
   );

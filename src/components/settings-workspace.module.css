@@ -21,7 +21,7 @@
   background: var(--surface-muted);
   color: var(--ink);
   border-color: var(--line);
-  box-shadow: inset 2px 0 var(--gold);
+  box-shadow: inset 2px 0 var(--accent-text);
   font-weight: 600;
 }
 .navigation a:hover {
@@ -360,7 +360,7 @@ label.role:has(input:checked) {
   margin: 0 0 20px;
 }
 .workspace :is(a, button, summary):focus-visible {
-  outline: 2px solid var(--gold);
+  outline: 2px solid var(--accent-text);
   outline-offset: 3px;
 }
 @media (max-width: 650px) {

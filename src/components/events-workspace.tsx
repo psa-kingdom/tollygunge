@@ -247,7 +247,6 @@ export function EventsWorkspace({
   }, [loaded, events, historicalEvents, deletedDates]);
   return (
     <section className={styles.workspace}>
-      <h1 className="sr-only">Events</h1>
       <div className={styles.toolbar}>
         <label className={styles.search}>
           <span className={styles.srOnly}>Search events</span>
@@ -289,7 +288,7 @@ export function EventsWorkspace({
               <span aria-hidden="true">☰</span> List
             </button>
           </div>
-          <button type="button" className="button gold" onClick={() => {
+          <button type="button" className="button" onClick={() => {
             setNotice("");
             setCreating(true);
           }}>
@@ -334,7 +333,7 @@ export function EventsWorkspace({
               Clear filters
             </button>
           ) : (
-            <button className="button gold" onClick={() => setCreating(true)}>
+            <button className="button" onClick={() => setCreating(true)}>
               Create new event
             </button>
           )}
@@ -676,7 +675,7 @@ function EventForm({
         >
           Cancel
         </button>
-        <button className="button gold" disabled={busy}>
+        <button className="button" disabled={busy}>
           {busy ? "Saving…" : event ? "Save changes" : "Create event"}
         </button>
       </footer>
@@ -939,7 +938,7 @@ function EventDetails({
                 {event?.status === "draft" && !frozen && (
                   <footer className={styles.actions}>
                     <button
-                      className="button gold"
+                      className="button"
                       disabled={!loaded || busy || deleting}
                       onClick={async () => {
                         setBusy(true);

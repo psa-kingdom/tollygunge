@@ -40,7 +40,6 @@ export function ContentWorkspace({ initialView, initialId }: {
   }
   return (
     <section className={ui.workspace}>
-      <h1 className="sr-only">Publishing</h1>
       <div className={ui.layout}>
         <aside className={ui.sidebar}>
           <nav className={styles.navigation} aria-label="Publishing tools">

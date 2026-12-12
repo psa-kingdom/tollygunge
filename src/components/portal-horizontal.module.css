@@ -408,6 +408,200 @@
     min-height: 44px;
   }
 }
+
+/* Executive staff workspace. Member pages retain their own navigation. */
+.horizontal.horizontal:global(.staff-shell) {
+  --paper: #f4f6f8;
+  --surface: #ffffff;
+  --surface-muted: #f2f5f7;
+  --line: #e2e7eb;
+  --ink: #17212b;
+  --muted: #697784;
+  --link: #086f77;
+  --accent-text: #086f77;
+  --action-bg: #086f77;
+  --action-hover: #075c64;
+  --action-text: #ffffff;
+  --portal-active: #dff1ee;
+  --portal-hover: #edf5f3;
+  --admin-membership-surface: linear-gradient(135deg, #132c36, #16747a);
+  --admin-review-surface: #fff1d9;
+  --admin-events-surface: #e3f5ef;
+  --admin-participation-surface: #eff1fa;
+  --admin-finance-surface: #ffffff;
+  --admin-communications-surface: #faedf2;
+  padding-left: 208px;
+  background: radial-gradient(circle at 96% 0%, #e3f1ee 0, transparent 32%), var(--paper);
+}
+:global(html[data-color-mode="dark"]) .horizontal.horizontal:global(.staff-shell) {
+  --paper: #111c24; --surface: #1c2a34; --surface-muted: #253640;
+  --line: #354752; --ink: #ecf3f2; --muted: #a7b9be;
+  --link: #8bd3ca; --accent-text: #8bd3ca; --portal-active: #284c4c;
+  --action-bg: #126b73; --action-hover: #17818a; --action-text: #ffffff;
+  --portal-hover: #273e47;
+  --admin-review-surface: #4b382c;
+  --admin-events-surface: #203f3d;
+  --admin-participation-surface: #292f47;
+  --admin-finance-surface: #1c2a34;
+  --admin-communications-surface: #3e2b3b;
+  background: radial-gradient(circle at 96% 0%, #1c4242 0, transparent 32%), var(--paper);
+}
+.horizontal.horizontal:global(.staff-shell) :global(.portal-topbar) {
+  position: sticky; top: 0; z-index: 65; height: 72px; min-height: 72px;
+  padding: 10px clamp(22px, 3vw, 48px); border-bottom: 1px solid var(--line);
+  background: rgb(255 255 255 / 87%); backdrop-filter: blur(18px);
+}
+:global(html[data-color-mode="dark"]) .horizontal.horizontal:global(.staff-shell) :global(.portal-topbar) { background: rgb(28 42 52 / 87%); }
+.horizontal.horizontal:global(.staff-shell) :global(.portal-brand-row .brand-name) { font-size: 20px; }
+.horizontal.horizontal:global(.staff-shell) :global(.portal-content > .portal-navigation) {
+  position: fixed; left: 12px; top: 12px; bottom: 12px; z-index: 80;
+  display: flex; flex-direction: column; justify-content: flex-start; gap: 6px;
+  width: 184px; height: auto; padding: 92px 10px 16px; overflow-y: auto; overflow-x: hidden;
+  border: 1px solid #293641; border-radius: 24px; background: #15222c;
+  box-shadow: 0 16px 36px rgb(15 31 39 / 18%);
+}
+.horizontal.horizontal:global(.staff-shell) :global(.portal-content > .portal-navigation::before) {
+  content: "TPA  /  ADMIN"; position: absolute; top: 32px; left: 19px;
+  color: #a6c8c6; font-size: 10px; font-weight: 800; letter-spacing: .17em;
+}
+.horizontal.horizontal:global(.staff-shell) :global(.portal-navigation a) {
+  display: flex; justify-content: flex-start; gap: 12px; width: 100%; min-height: 45px;
+  padding: 10px 14px; border-radius: 12px; color: #b4c2cb; font-size: 13px;
+  transition: background 180ms ease, color 180ms ease, transform 180ms ease;
+}
+.horizontal.horizontal:global(.staff-shell) :global(.portal-navigation a .portal-icon) { width: 17px; height: 17px; flex: none; }
+.horizontal.horizontal:global(.staff-shell) :global(.portal-navigation a:hover) {
+  background: #263943; color: white; transform: translateX(2px);
+}
+.horizontal.horizontal:global(.staff-shell) :global(.portal-navigation a[aria-current="page"]) {
+  background: #d9eee9; color: #153a40; font-weight: 750;
+}
+.horizontal.horizontal:global(.staff-shell) :global(.portal-content > :is(.workspace-main, .page-content)) {
+  max-width: 1600px; padding: 32px clamp(22px, 3vw, 48px) 80px;
+}
+.horizontal.horizontal:global(.staff-shell) :global(.portal-subsections) {
+  border-radius: 999px; padding: 5px; box-shadow: 0 5px 18px rgb(15 31 39 / 4%);
+}
+.horizontal.horizontal:global(.staff-shell) :global(.portal-subsections a) { border-radius: 999px; }
+.horizontal.horizontal:global(.staff-shell) :global(:is(.workspace-panel, .bento-card, .dashboard-bento, .service-shortcuts a)) {
+  border-radius: 18px; box-shadow: 0 8px 28px rgb(29 52 63 / 4%);
+}
+.horizontal.horizontal:global(.staff-shell) :global(.executive-heading) {
+  display: flex; justify-content: space-between; align-items: end; gap: 24px; margin: 6px 0 24px;
+}
+.horizontal.horizontal:global(.staff-shell) :global(.executive-heading span:first-child) {
+  color: var(--link); font-size: 11px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase;
+}
+.horizontal.horizontal:global(.staff-shell) :global(.executive-heading h2) {
+  margin: 8px 0 7px; font-size: clamp(32px, 3.4vw, 49px); line-height: 1.05; letter-spacing: -.055em;
+}
+.horizontal.horizontal:global(.staff-shell) :global(.executive-heading p) { margin: 0; color: var(--muted); font-size: 14px; }
+.horizontal.horizontal:global(.staff-shell) :global(.executive-heading > a) {
+  flex-shrink: 0; display: inline-flex; gap: 16px; align-items: center; padding: 12px 18px;
+  border-radius: 999px; background: #172c32; color: white; font-weight: 650; text-decoration: none;
+}
+.horizontal.horizontal:global(.staff-shell) :global(.executive-briefing) {
+  display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(310px, .8fr); gap: 16px; align-items: start;
+}
+.horizontal.horizontal:global(.staff-shell) :global(.executive-briefing > *) { margin-top: 0; border-radius: 18px; box-shadow: 0 8px 28px rgb(29 52 63 / 4%); }
+@media (max-width: 1100px) { .horizontal.horizontal:global(.staff-shell) :global(.executive-briefing) { grid-template-columns: 1fr; } }
+@media (max-width: 800px) {
+  .horizontal.horizontal:global(.staff-shell) { padding-left: 0; }
+  .horizontal.horizontal:global(.staff-shell) :global(.portal-content) { display: flex; flex-direction: column; }
+  .horizontal.horizontal:global(.staff-shell) :global(.portal-topbar) { order: 0; position: relative; display: flex; height: 62px; min-height: 62px; padding: 8px 16px; }
+  .horizontal.horizontal:global(.staff-shell) :global(.portal-content > .portal-navigation) {
+    order: 1; position: sticky; top: 0; flex-direction: row; width: auto; height: 47px; margin: 0 12px;
+    padding: 3px; border-radius: 13px; overflow-x: auto; overflow-y: hidden; box-shadow: none;
+  }
+  .horizontal.horizontal:global(.staff-shell) :global(.portal-content > .portal-navigation::before) { display: none; }
+  .horizontal.horizontal:global(.staff-shell) :global(.portal-navigation a) { width: auto; min-height: 35px; white-space: nowrap; }
+  .horizontal.horizontal:global(.staff-shell) :global(.portal-content > :is(.workspace-main, .page-content)) { order: 2; }
+  .horizontal.horizontal:global(.staff-shell) :global(.portal-content > :is(.workspace-main, .page-content)) { padding: 24px 16px 64px; }
+  .horizontal.horizontal:global(.staff-shell) :global(.executive-heading) { align-items: start; flex-direction: column; }
+}
+@media (max-width: 520px) { .horizontal.horizontal:global(.staff-shell) :global(.portal-navigation a .portal-icon) { display: none; } }
+@media (prefers-reduced-motion: reduce) { .horizontal.horizontal:global(.staff-shell) :global(.portal-navigation a) { transition: none; } .horizontal.horizontal:global(.staff-shell) :global(.portal-navigation a:hover) { transform: none; } }
+
+/* Compact navigation gives the operational canvas the first viewport. */
+@media (min-width: 801px) {
+  .horizontal.horizontal:global(.staff-shell) { padding-left: 86px; transition: padding-left 220ms var(--portal-ease); }
+  .horizontal.horizontal:global(.staff-shell):has(:global(.portal-content > .portal-navigation:is(:hover, :focus-within))) { padding-left: 214px; }
+  .horizontal.horizontal:global(.staff-shell) :global(.portal-content > .portal-navigation) {
+    width: 62px; padding: 82px 8px 16px; transition: width 220ms var(--portal-ease);
+  }
+  .horizontal.horizontal:global(.staff-shell) :global(.portal-content > .portal-navigation:is(:hover, :focus-within)) { width: 190px; }
+  .horizontal.horizontal:global(.staff-shell) :global(.portal-content > .portal-navigation::before) { content: "TPA"; left: 16px; }
+  .horizontal.horizontal:global(.staff-shell) :global(.portal-content > .portal-navigation:is(:hover, :focus-within)::before) { content: "TPA / ADMIN"; }
+  .horizontal.horizontal:global(.staff-shell) :global(.portal-navigation a) {
+    overflow: hidden; gap: 14px; width: 44px; padding: 10px 13px; font-size: 0; white-space: nowrap;
+  }
+  .horizontal.horizontal:global(.staff-shell) :global(.portal-content > .portal-navigation:is(:hover, :focus-within) a) { width: 100%; font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) and (min-width: 801px) {
+  .horizontal.horizontal:global(.staff-shell), .horizontal.horizontal:global(.staff-shell) :global(.portal-content > .portal-navigation) { transition: none; }
+}
+.horizontal.horizontal:global(.staff-shell) :global(.executive-heading) { margin: 0 0 16px; align-items: center; }
+.horizontal.horizontal:global(.staff-shell) :global(.executive-heading h2) { font-size: clamp(25px, 2.6vw, 36px); margin: 2px 0 0; }
+.horizontal.horizontal:global(.staff-shell) :global(.executive-jump) { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 4px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); }
+.horizontal.horizontal:global(.staff-shell) :global(.executive-jump a) { padding: 8px 13px; border-radius: 999px; color: var(--muted); text-decoration: none; font-size: 11px; font-weight: 650; }
+.horizontal.horizontal:global(.staff-shell) :global(.executive-jump a:hover) { background: var(--portal-hover); color: var(--ink); }
+@media(max-width:700px) { .horizontal.horizontal:global(.staff-shell) :global(.executive-heading) { align-items: flex-start; } }
+
+/* Shared staff controls and data surfaces across protected workspaces. */
+.horizontal.horizontal:global(.staff-shell) :global(.workspace-body) {
+  --radius-control: 9px; --radius-panel: 14px;
+}
+.horizontal.horizontal:global(.staff-shell) :global(.workspace-body :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea)) {
+  border-color: var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--ink);
+}
+.horizontal.horizontal:global(.staff-shell) :global(.workspace-body :is(input, select, textarea):focus-visible) {
+  outline: 2px solid var(--link); outline-offset: 2px;
+}
+.horizontal.horizontal:global(.staff-shell) :global(.workspace-body :is(.button, button)) { border-radius: var(--radius-control); }
+.horizontal.horizontal:global(.staff-shell) :global(.workspace-body .button:not(.secondary):not(.danger):not(.gold)) {
+  background: var(--action-bg); border-color: var(--action-bg); color: var(--action-text);
+}
+.horizontal.horizontal:global(.staff-shell) :global(.workspace-body .button:not(.secondary):not(.danger):not(.gold):hover) {
+  background: var(--action-hover); border-color: var(--action-hover);
+}
+.horizontal.horizontal:global(.staff-shell) :global(.workspace-body :is(.operations-table, .member-register-table, .import-preview-table) th) {
+  background: var(--surface-muted); color: var(--muted); font-size: 11px; letter-spacing: .04em;
+}
+.horizontal.horizontal:global(.staff-shell) :global(.workspace-body :is(.operations-table, .member-register-table, .import-preview-table) td) {
+  border-color: var(--line); font-variant-numeric: tabular-nums;
+}
+.horizontal.horizontal:global(.staff-shell) :global(.workspace-body :is(.operations-table, .member-register-table, .import-preview-table) tbody tr:hover) {
+  background: var(--portal-hover);
+}
+.horizontal.horizontal:global(.staff-shell) :global(.portal-page-intro) { margin: 0 0 16px; }
+.horizontal.horizontal:global(.staff-shell) :global(.admin-module-heading) {
+  --module-accent: #087f7c; display:flex; align-items:center; gap:14px; margin: 0 0 9px;
+}
+.horizontal.horizontal:global(.staff-shell) :global(.admin-module-heading::before) {
+  content:""; display:block; align-self:stretch; width:4px; min-height:48px; border-radius:99px; background:var(--module-accent);
+}
+.horizontal.horizontal:global(.staff-shell) :global(.admin-module-heading[data-module="events"]) { --module-accent:#138e78; }
+.horizontal.horizontal:global(.staff-shell) :global(.admin-module-heading[data-module="payments"]) { --module-accent:#b37b23; }
+.horizontal.horizontal:global(.staff-shell) :global(.admin-module-heading[data-module="content"]) { --module-accent:#5367ad; }
+.horizontal.horizontal:global(.staff-shell) :global(.admin-module-heading[data-module="communications"]) { --module-accent:#a4577c; }
+.horizontal.horizontal:global(.staff-shell) :global(.admin-module-heading[data-module="access"]) { --module-accent:#566b85; }
+.horizontal.horizontal:global(.staff-shell) :global(.admin-module-eyebrow) { color:var(--module-accent); font-size:10px; font-weight:750; letter-spacing:.11em; text-transform:uppercase; }
+.horizontal.horizontal:global(.staff-shell) :global(.admin-module-heading h1) { margin:2px 0 0; font-size:clamp(22px,2.1vw,30px); letter-spacing:-.04em; line-height:1.13; }
+.horizontal.horizontal:global(.staff-shell) :global(.admin-module-heading p) { margin:4px 0 0; color:var(--muted); font-size:12px; }
+.horizontal.horizontal:global(.staff-shell) :global(.workspace-body) { --workspace-accent:#087f7c; }
+.horizontal.horizontal:global(.staff-shell) :global(.workspace-body[data-workspace="events"]) { --workspace-accent:#138e78; }
+.horizontal.horizontal:global(.staff-shell) :global(.workspace-body[data-workspace="payments"]) { --workspace-accent:#a66d1c; }
+.horizontal.horizontal:global(.staff-shell) :global(.workspace-body[data-workspace="content"]) { --workspace-accent:#5367ad; }
+.horizontal.horizontal:global(.staff-shell) :global(.workspace-body[data-workspace="communications"]) { --workspace-accent:#a4577c; }
+.horizontal.horizontal:global(.staff-shell) :global(.workspace-body[data-workspace="access"]) { --workspace-accent:#566b85; }
+.horizontal.horizontal:global(.staff-shell) :global(.workspace-body :is(.workspace-tabs, .segmented, [role="tablist"])) { border-bottom-color:var(--line); }
+.horizontal.horizontal:global(.staff-shell) :global(.workspace-body :is(.workspace-tabs, .segmented, [role="tablist"]) :is(button, a)[aria-selected="true"]),
+.horizontal.horizontal:global(.staff-shell) :global(.workspace-body :is(.workspace-tabs, .segmented, [role="tablist"]) :is(button, a)[aria-pressed="true"]) {
+  color:var(--workspace-accent); border-color:var(--workspace-accent); box-shadow:inset 0 -2px var(--workspace-accent);
+}
+.horizontal.horizontal:global(.staff-shell) :global(.workspace-body :is(.workspace-panel, .bento-card, .crm-detail, .directory-preview)) {
+  border:1px solid var(--line); border-radius:14px; background:var(--surface); box-shadow:0 4px 20px rgb(24 50 60 / 4%);
+}
 @media (max-width: 390px) {
   .horizontal :global(.portal-brand-row) {
     gap: 5px;

@@ -1,8 +1,6 @@
-import Link from "@/components/navigation-link";
 import { DashboardAttention } from "./dashboard-attention";
 import { DashboardActivity } from "./dashboard-activity";
-import { PortalIcon } from "@/components/portal-icon";
-import { dashboardMetricPresentation } from "@/domain/dashboard-presentation";
+import { DashboardMetricExplorer } from "./dashboard-metric-explorer";
 import type { ReactNode } from "react";
 
 export type MetricItem = {
@@ -39,7 +37,6 @@ export type AdminDashboardViewProps = {
 };
 
 export function AdminDashboardView({
-  subsections,
   metrics,
   attentionItems,
   workspaceCount,
@@ -50,36 +47,17 @@ export function AdminDashboardView({
   return (
     <main id="main" className="workspace-main portal-overview">
       <h1 className="sr-only">Staff workspace</h1>
-      {subsections && (
-        <div className="portal-page-intro" style={{ marginBottom: 16 }}>
-          {subsections}
-        </div>
-      )}
-
-      <div className="service-shortcuts service-metrics">
-        {metrics.map((m) => {
-          const presentation = dashboardMetricPresentation(m.label, m.count);
-          return (
-            <Link
-              key={m.label}
-              href={m.href}
-              data-count={m.count}
-              data-tone={presentation.tone}
-            >
-              <strong>{m.count}</strong>
-              <span className="metric-label">{m.label}</span>
-              <PortalIcon
-                name={presentation.icon}
-                className="metric-icon"
-              />
-            </Link>
-          );
-        })}
+      <div className="executive-heading">
+        <div><span>TPA / Executive workspace</span><h2>Association overview</h2></div>
+        <nav className="executive-jump" aria-label="Dashboard sections"><a href="#attention">Priorities</a>{activity.length > 0 && <a href="#activity">Activity</a>}{extraSections && <a href="#review-applications">Review queue</a>}</nav>
       </div>
 
-      <DashboardAttention live={liveAttention} initialItems={attentionItems.map(item => ({ ...item, count: item.count ?? 0 }))} workspaceCount={workspaceCount} />
+      <DashboardMetricExplorer metrics={metrics} attention={attentionItems} />
 
-      {activity.length > 0 && <DashboardActivity activity={activity} />}
+      <div className="executive-briefing">
+        <DashboardAttention live={liveAttention} initialItems={attentionItems.map(item => ({ ...item, count: item.count ?? 0 }))} workspaceCount={workspaceCount} />
+        {activity.length > 0 && <DashboardActivity activity={activity} />}
+      </div>
 
       {extraSections}
     </main>

@@ -70,14 +70,11 @@ export default function PreviewAdminLayout({
   return (
     <PortalFrame staff={true}>
       <div className="staff-content portal-content">
+        <PortalNavigation groups={previewGroups} staff={true} />
         <header className="workspace-topbar portal-topbar">
           <div className="portal-brand-row">
             <Brand compact />
           </div>
-          <PortalNavigation
-            groups={previewGroups}
-            staff={true}
-          />
           <div className="portal-utilities">
             <WorkspaceSearch />
             <AccountControls actor={previewActor} portal />

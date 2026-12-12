@@ -2,6 +2,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import Link from "./navigation-link";
+import { PortalIcon } from "./portal-icon";
 import type { PortalGroup } from "@/domain/portal-navigation";
 function reveal(nav: HTMLElement, target: HTMLElement) {
   const frame = nav.getBoundingClientRect(),
@@ -38,6 +39,7 @@ export function PortalNavigation({
     return (
       pathname === path ||
       (path !== "/admin" &&
+        path !== "/preview/admin" &&
         path !== "/member" &&
         pathname.startsWith(path + "/"))
     );
@@ -141,8 +143,10 @@ export function PortalNavigation({
             <Link
               key={item.label}
               href={item.items[0].href}
+              title={staff ? item.label : undefined}
               aria-current={item === group ? "page" : undefined}
             >
+              {staff && <PortalIcon name={({ Overview: "home", Directory: "people", Members: "people", Events: "calendar", Publishing: "file", Communications: "mail", Finance: "wallet", Settings: "shield" } as Record<string, string>)[item.label] ?? "chart"} />}
               {item.label}
             </Link>
           ))}

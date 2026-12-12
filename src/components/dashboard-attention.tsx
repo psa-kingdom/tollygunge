@@ -26,6 +26,7 @@ export function DashboardAttention({
   live?: boolean;
 }) {
   const [items, setItems] = useState(initialItems);
+  const [priorityFilter, setPriorityFilter] = useState<string | null>(null);
   const [reviewKind, setReviewKind] = useState("");
   const [reviewData, setReviewData] = useState<VerificationData | null>(null);
   const [reviewMessage, setReviewMessage] = useState("");
@@ -152,7 +153,20 @@ export function DashboardAttention({
           {items.length} open {items.length === 1 ? "task" : "tasks"}
         </span>
       </header>
+      {items.length > 0 && <div className={styles.priorityMix} aria-label="Filter work by priority">
+        {groups.map((group) => {
+          const count = items.filter((item) => item.priority === group.priority).length;
+          if (!count) return null;
+          return <button key={group.priority} type="button" data-priority={group.priority}
+            aria-pressed={priorityFilter === group.priority}
+            onClick={() => setPriorityFilter(priorityFilter === group.priority ? null : group.priority)}>
+            <span>{group.title}</span><strong>{count}</strong>
+            <i aria-hidden="true" style={{ width: `${Math.max(12, count / items.length * 100)}%` }} />
+          </button>;
+        })}
+      </div>}
       {groups.map((group) => {
+        if (priorityFilter && group.priority !== priorityFilter) return null;
         const entries = items.filter(
           (item) => item.priority === group.priority,
         );

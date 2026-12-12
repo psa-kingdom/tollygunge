@@ -3,6 +3,8 @@ import { currentActor } from "@/lib/actor";
 import { hasPermission } from "@/domain/access";
 import { financeEventExists } from "@/lib/finance-events";
 import { FinanceWorkspace } from "@/components/payments-workspace";
+import { WorkspacePageHeading } from "@/components/workspace-ui";
+import Link from "next/link";
 export const dynamic = "force-dynamic";
 export const metadata = {
   title: "Event finance",
@@ -28,6 +30,10 @@ export default async function EventFinancePage({
     notFound();
   return (
     <main id="main" className="workspace-main workspace-page">
+      <div className="portal-page-intro">
+        <WorkspacePageHeading workspace="payments" title="Event finance" description="Income and payment records for this event." />
+        <Link href="/admin/workspaces/payments">Back to finance</Link>
+      </div>
       <div className="workspace-body" data-workspace="payments">
         <FinanceWorkspace eventId={eventId} initialIncome={(await searchParams).tab === "Income"} />
       </div>

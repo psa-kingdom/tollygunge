@@ -6,9 +6,9 @@
   --comm-radius: 10px;
 }
 .workspace.workspace.workspace :global(.button.gold) {
-  background: var(--gold);
-  color: #172033;
-  border-color: var(--gold);
+  background: var(--action-bg);
+  color: var(--action-text);
+  border-color: var(--action-bg);
 }
 .workspace.workspace.workspace :global(.button.secondary) {
   background: transparent;

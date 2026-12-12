@@ -155,14 +155,12 @@ export function PortalShell({
   return (
     <PortalFrame staff={staff}>
       <div className="staff-content portal-content">
+        {staff && <PortalNavigation groups={portalNavigation(actor?.roles ?? [])} staff />}
         <header className="workspace-topbar portal-topbar">
           <div className="portal-brand-row">
             <Brand compact />
           </div>
-          <PortalNavigation
-            groups={portalNavigation(actor?.roles ?? [])}
-            staff={staff}
-          />
+          {!staff && <PortalNavigation groups={portalNavigation(actor?.roles ?? [])} />}
           <div className="portal-utilities">
             {staff && <WorkspaceSearch />}
             <AccountControls actor={actor} portal />

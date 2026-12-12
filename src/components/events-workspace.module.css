@@ -6,9 +6,9 @@
 }
 .workspace :global(.button):not(:global(.secondary), :global(.danger)),
 .dialog :global(.button):not(:global(.secondary), :global(.danger)) {
-  background: var(--gold);
-  color: #172033;
-  border-color: var(--gold);
+  background: var(--action-bg);
+  color: var(--action-text);
+  border-color: var(--action-bg);
 }
 .toolbar {
   display: flex;
@@ -263,7 +263,7 @@
   font: inherit;
   font-size: 14px;
 }
-.dialog .tabs button[aria-pressed="true"] { background:var(--gold);color:#172438;border-color:var(--gold);font-weight:600; }
+.dialog .tabs button[aria-pressed="true"] { background:var(--action-bg);color:var(--action-text);border-color:var(--action-bg);font-weight:600; }
 .dialog .tabs button.addParticipant { margin-inline-start:auto; }
 .modalBody {
   padding: 26px 28px;

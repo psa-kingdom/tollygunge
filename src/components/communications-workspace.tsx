@@ -168,7 +168,6 @@ export function CommunicationsWorkspace({
   }
   return (
     <section className={styles.workspace}>
-      <h1 className="sr-only">Communications</h1>
       {localPreview && (
         <p className={styles.environment}>
           <span className={styles.statusDot} />

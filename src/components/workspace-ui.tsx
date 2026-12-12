@@ -3,12 +3,14 @@ import type { ReactNode } from "react";
 import { PortalIcon } from "./portal-icon";
 import styles from "./workspace-ui.module.css";
 
-export function WorkspacePageHeading({ title }: {
+export function WorkspacePageHeading({ workspace, title, description }: {
   workspace: string;
   title: string;
   description?: string;
 }) {
-  return <h1 className="sr-only">{title}</h1>;
+  return <header className="admin-module-heading" data-module={workspace}>
+    <div><span className="admin-module-eyebrow">Association workspace / {workspace.replaceAll("-", " ")}</span><h1>{title}</h1>{description && <p>{description}</p>}</div>
+  </header>;
 }
 
 export function WorkspacePanel({

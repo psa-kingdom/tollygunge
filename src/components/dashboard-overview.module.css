@@ -3,6 +3,16 @@
 .heading.heading h2 { margin:0; font-size:20px; line-height:1.3; letter-spacing:-.4px; }
 .heading.heading p { margin:6px 0 0; color:var(--muted); font-size:13px; }
 .summary.summary { flex-shrink:0; color:var(--muted); font-size:12px; }
+.priorityMix { display:flex; gap:7px; padding:14px 24px 0; }
+.priorityMix button { position:relative; flex:1; display:flex; justify-content:space-between; gap:8px; min-width:0; padding:9px 11px 14px; overflow:hidden; border:1px solid var(--line); border-radius:9px; background:var(--surface-muted); color:var(--ink); font:inherit; font-size:11px; text-align:left; cursor:pointer; }
+.priorityMix button strong { font-variant-numeric:tabular-nums; }
+.priorityMix button i { position:absolute; left:0; bottom:0; height:4px; background:#087f7c; transition:width 220ms ease; }
+.priorityMix button[data-priority="High"] i { background:#e7a73e; }
+.priorityMix button[data-priority="Low"] i { background:#7f8eaa; }
+.priorityMix button[aria-pressed="true"] { outline:2px solid var(--link); outline-offset:1px; }
+.priorityMix button:focus-visible { outline:3px solid var(--link); outline-offset:2px; }
+@media(max-width:520px) { .priorityMix { padding:12px 14px 0; } }
+@media(prefers-reduced-motion:reduce) { .priorityMix button i { transition:none; } }
 .group.group { padding:18px 24px 0; }
 .groupHeading { display:flex; align-items:baseline; gap:12px; margin-bottom:6px; }
 .groupHeading h3 { font-size:12px; margin:0; font-weight:700; }

@@ -81,7 +81,7 @@ export default async function Workspace({
       id="main"
       className={`workspace-main workspace-page ${workspace === "members" ? review.review : ""}`}
     >
-      {!["events", "content", "communications", "crm"].includes(workspace) && !settings && (
+      {(
         <div className="portal-page-intro">
           <WorkspacePageHeading
             workspace={workspace}
