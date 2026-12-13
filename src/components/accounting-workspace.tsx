@@ -10,7 +10,8 @@ type Period = { id: string; code: string; starts_on: string; ends_on: string; st
 type Journal = { id: string; entry_date: string; narration: string; status: string; version: number; created_by: string; approved_by: string | null; period_code: string; debit_paise: string; credit_paise: string };
 type JournalLine = { journal_id: string; line_number: number; account_code: string; account_name: string; debit_paise: string; credit_paise: string; memo: string };
 type TrialRow = { id: string; code: string; name: string; class: string; debit_paise: string; credit_paise: string };
-type Data = { accounts: Account[]; periods: Period[]; journals: Journal[]; lines: JournalLine[]; trial: TrialRow[]; actorId: string; permissions: { prepare: boolean; review: boolean; post: boolean; configure: boolean } };
+type ReportRow = { period_id:string; account_id:string; code:string; name:string; class:"income"|"expense"; debit_paise:string; credit_paise:string };
+type Data = { accounts: Account[]; periods: Period[]; journals: Journal[]; lines: JournalLine[]; trial: TrialRow[]; reportRows:ReportRow[]; actorId: string; permissions: { prepare: boolean; review: boolean; post: boolean; configure: boolean } };
 type Line = { accountId: string; side: "debit" | "credit"; amount: string; memo: string };
 const newLine = (side: Line["side"]): Line => ({ accountId: "", side, amount: "", memo: "" });
 const money = (value: string) => rupees(Number(value));
@@ -32,6 +33,7 @@ export function AccountingWorkspace() {
   const [period, setPeriod] = useState({ code: "", startsOn: "", endsOn: "" });
   const [draft, setDraft] = useState({ periodId: "", entryDate: "", narration: "" });
   const [lines, setLines] = useState<Line[]>([newLine("debit"), newLine("credit")]);
+  const [reportPeriod,setReportPeriod]=useState("");
   async function reload() { setData(await api<Data>("/api/staff/accounting")); }
   useEffect(() => { let active = true; api<Data>("/api/staff/accounting")
     .then(result => { if (active) setData(result); })
@@ -50,6 +52,12 @@ export function AccountingWorkspace() {
   const postedTrial = data.trial.filter(row => row.debit_paise !== "0" || row.credit_paise !== "0");
   const trialDebit = postedTrial.reduce((sum, row) => sum + BigInt(row.debit_paise), BigInt(0));
   const trialCredit = postedTrial.reduce((sum, row) => sum + BigInt(row.credit_paise), BigInt(0));
+  const selectedPeriod=reportPeriod || data.periods[0]?.id || "";
+  const reportRows=data.reportRows.filter(row => row.period_id===selectedPeriod);
+  const income=reportRows.filter(row => row.class==="income");
+  const expenditure=reportRows.filter(row => row.class==="expense");
+  const incomeTotal=income.reduce((sum,row) => sum+BigInt(row.credit_paise)-BigInt(row.debit_paise),BigInt(0));
+  const expenseTotal=expenditure.reduce((sum,row) => sum+BigInt(row.debit_paise)-BigInt(row.credit_paise),BigInt(0));
   return <section className={styles.workspace} data-accounting-workspace aria-label="Accounting workspace">
     <header className={styles.header}><div><p className={styles.eyebrow}>Accounting · posted basis</p><h2>Ledger workspace</h2>
       <p>Prepare balanced manual journals, review them independently, then post to the ledger.</p></div></header>
@@ -79,6 +87,19 @@ export function AccountingWorkspace() {
         </article>)}</div> : <p className={styles.empty}>No manual journals have been prepared.</p>}
       </section>
     </div>
+    <section className={styles.panel} aria-label="Income and expenditure preview">
+      <h3>Income &amp; expenditure preview</h3><p>Posted journal movements only. This is an analytical preview, not an approved financial statement.</p>
+      <div className={styles.formGrid}><label>Accounting period<select value={selectedPeriod} onChange={event => setReportPeriod(event.target.value)}>
+        {!data.periods.length && <option value="">No accounting period yet</option>}
+        {data.periods.map(item => <option key={item.id} value={item.id}>{item.code} · {item.starts_on} to {item.ends_on}</option>)}
+      </select></label></div>
+      {reportRows.length ? <div className={styles.tableWrap}><table><thead><tr><th>Account</th><th>Type</th><th>Net movement</th></tr></thead><tbody>
+        {reportRows.map(row => <tr key={row.account_id}><td><b>{row.code}</b> {row.name}</td><td>{row.class}</td><td>{money(String(row.class==="income" ? BigInt(row.credit_paise)-BigInt(row.debit_paise) : BigInt(row.debit_paise)-BigInt(row.credit_paise)))}</td></tr>)}
+        <tr className={styles.total}><td>Income</td><td></td><td>{money(String(incomeTotal))}</td></tr>
+        <tr className={styles.total}><td>Expenditure</td><td></td><td>{money(String(expenseTotal))}</td></tr>
+        <tr className={styles.total}><td>Movement surplus / (deficit)</td><td></td><td>{money(String(incomeTotal-expenseTotal))}</td></tr>
+      </tbody></table></div> : <p className={styles.empty}>No posted income or expense lines for this period. Draft journals and operational documents are excluded.</p>}
+    </section>
     {data.permissions.prepare && <section className={styles.panel}><h3>Prepare a manual journal</h3><p>Amounts are stored in paise. Every entry must balance before it can be saved.</p>
       <div className={styles.formGrid}><label>Accounting period<select value={draft.periodId} onChange={event => setDraft({...draft,periodId:event.target.value})}><option value="">Choose an open period</option>{openPeriods.map(item => <option key={item.id} value={item.id}>{item.code} · {item.starts_on} to {item.ends_on}</option>)}</select></label>
         <label>Entry date<input type="date" value={draft.entryDate} onChange={event => setDraft({...draft,entryDate:event.target.value})} /></label>

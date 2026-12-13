@@ -40,8 +40,15 @@ export async function GET(request: Request) {
           JOIN tpa.journal_entries posted ON posted.id=lines.journal_id AND posted.status='posted'
         ) l ON l.account_id=a.id
         GROUP BY a.id ORDER BY a.code`);
+      const reportRows = await db.query(`SELECT j.period_id,a.id AS account_id,a.code,a.name,a.class,
+        coalesce(sum(l.debit_paise),0)::text AS debit_paise,
+        coalesce(sum(l.credit_paise),0)::text AS credit_paise
+        FROM tpa.journal_entries j JOIN tpa.journal_lines l ON l.journal_id=j.id
+        JOIN tpa.ledger_accounts a ON a.id=l.account_id
+        WHERE j.status='posted' AND a.class IN ('income','expense')
+        GROUP BY j.period_id,a.id ORDER BY j.period_id,a.code`);
       return { accounts: accounts.rows, periods: periods.rows, journals: journals.rows, lines: lines.rows, actorId: actor.id,
-      trial: trial.rows, permissions: {
+      trial: trial.rows, reportRows: reportRows.rows, permissions: {
         prepare: hasPermission(actor.roles, "accounting:prepare"),
         review: hasPermission(actor.roles, "accounting:review"),
         post: hasPermission(actor.roles, "accounting:post"),

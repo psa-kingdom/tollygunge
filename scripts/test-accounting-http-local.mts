@@ -41,6 +41,11 @@ try {
   assert.equal(before.data.permissions.prepare,true);
   assert.equal(before.data.permissions.review,false);
   assert.equal((await request(checker)).data.permissions.review,true);
+  const periodIdForPreview=before.data.periods.find((row:{code:string})=>row.code==="QA-FY-2026-27")?.id;
+  assert.ok(periodIdForPreview);
+  const postedIncome=before.data.reportRows.filter((row:{period_id:string;class:string})=>row.period_id===periodIdForPreview && row.class==="income");
+  assert.ok(postedIncome.length>0,"Posted income movement should be available for analytical preview");
+  assert.ok(postedIncome.every((row:{credit_paise:string;debit_paise:string})=>BigInt(row.credit_paise)>=BigInt(row.debit_paise)));
   const narration = "Synthetic QA HTTP maker-checker journal";
   const prior = await db.query("SELECT id FROM tpa.journal_entries WHERE narration=$1",[narration]);
   if (prior.rowCount) {
