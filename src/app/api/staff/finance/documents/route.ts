@@ -26,7 +26,10 @@ export async function GET(request: Request) {
       const history = await client.query(`SELECT h.document_id,h.from_status,h.to_status,h.actor_id,h.note,h.recorded_at
         FROM tpa.finance_document_history h WHERE h.document_id=ANY($1::uuid[]) ORDER BY h.id`,
         [documents.rows.map(row => row.id)]);
-      return { parties:parties.rows,documents:documents.rows,history:history.rows,actorId:actor.id,
+      const evidence = await client.query(`SELECT id,document_id,name,content_type,byte_size,uploaded_at
+        FROM tpa.finance_document_evidence WHERE document_id=ANY($1::uuid[]) ORDER BY uploaded_at`,
+        [documents.rows.map(row => row.id)]);
+      return { parties:parties.rows,documents:documents.rows,history:history.rows,evidence:evidence.rows,actorId:actor.id,
         permissions:{prepare:hasPermission(actor.roles,"finance_documents:prepare"),
           verify:hasPermission(actor.roles,"finance_documents:verify"),approve:hasPermission(actor.roles,"finance_documents:approve")},
         basis:"Draft and approved operational documents. None are posted to the general ledger or statutory reports." };

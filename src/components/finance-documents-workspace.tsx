@@ -11,7 +11,8 @@ type Document = { id:string; kind:string; document_date:string; due_date:string|
   reference:string; narration:string; amount_paise:string; tax_paise:string; payment_method:string|null; cost_centre:string|null;
   status:string; created_by:string; verified_by:string|null; approved_by:string|null; version:number; created_at:string };
 type History = { document_id:string; from_status:string|null; to_status:string; actor_id:string; note:string; recorded_at:string };
-type Data = { parties:Party[]; documents:Document[]; history:History[]; actorId:string;
+type Evidence = { id:string; document_id:string; name:string; content_type:string; byte_size:number; uploaded_at:string };
+type Data = { parties:Party[]; documents:Document[]; history:History[]; evidence:Evidence[]; actorId:string;
   permissions:{prepare:boolean;verify:boolean;approve:boolean};basis:string };
 const initial = {kind:"bill",documentDate:"",dueDate:"",partyId:"",reference:"",narration:"",amount:"",tax:"0",paymentMethod:"",costCentre:""};
 function paise(value:string) {
@@ -32,6 +33,7 @@ export function FinanceDocumentsWorkspace() {
   const [draft,setDraft]=useState(initial);
   const [editing,setEditing]=useState<{id:string;version:number}|null>(null);
   const [reviewNote,setReviewNote]=useState<Record<string,string>>({});
+  const [files,setFiles]=useState<Record<string,File|undefined>>({});
   async function reload(){ setData(await api<Data>("/api/staff/finance/documents")); }
   useEffect(() => { let active=true; api<Data>("/api/staff/finance/documents")
     .then(value => { if(active) setData(value); }).catch(cause => { if(active) setError((cause as Error).message); });
@@ -40,6 +42,14 @@ export function FinanceDocumentsWorkspace() {
     setBusy(true);setError("");setMessage("");
     try{await api("/api/staff/finance/documents",input);await reload();setMessage(success);return true;}
     catch(cause){setError((cause as Error).message);return false;}
+    finally{setBusy(false);}
+  }
+  async function upload(document:Document){
+    const file=files[document.id];if(!file)return;
+    const form=new FormData();form.set("documentId",document.id);form.set("version",String(document.version));form.set("file",file);
+    setBusy(true);setError("");setMessage("");
+    try{await api("/api/staff/finance/documents/evidence",form);await reload();setFiles({...files,[document.id]:undefined});setMessage("Supporting evidence attached.");}
+    catch(cause){setError((cause as Error).message);}
     finally{setBusy(false);}
   }
   if (!data && !error) return <p className={styles.state} role="status">Loading finance documents…</p>;
@@ -59,9 +69,12 @@ export function FinanceDocumentsWorkspace() {
           <small>{item.document_date} · {rupees(Number(item.amount_paise))} · {item.narration}</small>
           <details className={styles.detail}><summary>Details and audit trail</summary><p>Reference: {item.reference || "—"} · Tax component: {rupees(Number(item.tax_paise))} · Due: {item.due_date || "—"}</p>
             <p>Payment method: {item.payment_method || "—"} · Cost centre: {item.cost_centre || "—"}</p>
+            <p>Evidence: {data.evidence.filter(file => file.document_id===item.id).length ? data.evidence.filter(file => file.document_id===item.id).map(file =>
+              <a key={file.id} href={`/api/staff/finance/documents/evidence/${file.id}`}>{file.name} ↧</a>) : "No files attached"}</p>
             <ol>{data.history.filter(change => change.document_id===item.id).map((change,index) => <li key={index}>{label(change.to_status)} · {new Date(change.recorded_at).toLocaleString("en-IN")} {change.note && `· ${change.note}`}</li>)}</ol>
           </details>
           <div className={styles.actions}>
+            {data.permissions.prepare && item.created_by===data.actorId && ["draft","returned"].includes(item.status) && <><input type="file" accept="application/pdf,image/jpeg,image/png" aria-label={`Supporting evidence for ${item.kind} document`} onChange={event => setFiles({...files,[item.id]:event.target.files?.[0]})} /><button disabled={busy || !files[item.id]} onClick={() => upload(item)}>Attach</button></>}
             {data.permissions.prepare && item.created_by===data.actorId && ["draft","returned"].includes(item.status) && <button disabled={busy} onClick={() => run({action:"document.submit",id:item.id,version:item.version},"Document submitted for verification.")}>Submit</button>}
             {data.permissions.prepare && item.created_by===data.actorId && ["draft","returned"].includes(item.status) && <button disabled={busy} onClick={() => {setEditing({id:item.id,version:item.version});setDraft({kind:item.kind,documentDate:item.document_date,dueDate:item.due_date || "",partyId:item.party_id || "",reference:item.reference,narration:item.narration,amount:(Number(item.amount_paise)/100).toFixed(2),tax:(Number(item.tax_paise)/100).toFixed(2),paymentMethod:item.payment_method || "",costCentre:item.cost_centre || ""});}}>Revise</button>}
             {data.permissions.verify && item.created_by!==data.actorId && item.status==="submitted" && <button disabled={busy} onClick={() => run({action:"document.verify",id:item.id,version:item.version},"Document verified.")}>Verify</button>}
