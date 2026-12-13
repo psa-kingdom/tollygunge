@@ -56,7 +56,7 @@ export function ExecutiveAnalytics({ metrics, membershipTrend, financeTrend, upc
 
   return <div className={`${styles.dashboard} executive-dashboard`}>
     <header className={styles.header}>
-      <div><p className={styles.eyebrow}>Executive overview</p><h2>Association overview</h2><p className={styles.subhead}>Membership, events, finance and decisions in one view.</p></div>
+      <div><p className={styles.eyebrow}>Executive overview</p><p className={styles.subhead}>Membership, events, finance and decisions in one view.</p></div>
       <div className={styles.headerActions}><span className={styles.liveDot}>{isIsolatedPreview ? "Synthetic local QA data" : "Live operational data"}</span><Link href="#attention">Review priorities <span aria-hidden="true">↗</span></Link></div>
     </header>
 
