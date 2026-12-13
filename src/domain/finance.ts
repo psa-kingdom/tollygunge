@@ -70,10 +70,10 @@ export const rupees = (paise: number) =>
   );
 export function balanceLabel(value: number) {
   return value > 0
-    ? `Surplus +${rupees(value)}`
+    ? `Net +${rupees(value)}`
     : value < 0
-      ? `Deficit −${rupees(-value)}`
-      : "Balanced ₹0";
+      ? `Net −${rupees(-value)}`
+      : "Net ₹0";
 }
 export function financeTotals(
   rows: readonly {

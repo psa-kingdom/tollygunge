@@ -1,6 +1,6 @@
 # TPA platform modernization — living plan
 
-Status: active implementation, 12 December 2026. Branch: `feature/ishan-test`. Update this document when evidence or scope changes. This plan does not authorize a production release.
+Status: active implementation, 13 December 2026. Branch: `feature/ishan-test`. Update this document when evidence or scope changes. This plan does not authorize a production release.
 
 ## Product and users
 
@@ -111,3 +111,75 @@ Railway's `tpa-web` production service was inspected read only and tracks GitHub
 - 12 Dec 2026 protected-route visual review: Members, Events, Publishing, Communications and Finance rendered against the isolated database. The event creation dialog opened and closed without saving. The live-data shape exposed an eight-metric grid gap and desktop member-table overflow; those layout defects were corrected in source. This is a route review, not full acceptance of every workflow or state.
 - 12 Dec 2026 isolated portal acceptance: 66 browser cases passed in the first broad run; eight failures identified duplicate Settings headings, a missing Participants heading, and an unintended redirect from ordinary member profiles. These source issues were corrected. The broad run also exposed three recent tables missing from the web-role rehearsal allowlist; least-privilege access was added after checking their API use. A focused rerun passed participant permission boundaries and staff workspace layouts at desktop, tablet and phone widths. The remaining failures exposed an outdated assertion that treated the vertical rail as page header height and a missing active navigation state for the member Profile route; both were corrected. A second focused rerun passed the complete route sweep at 320, 390, 768, 1024 and 1440 pixels in light and dark mode, plus member profile checks at desktop, tablet and phone widths (4 passed, 2 route-sweep viewport duplicates skipped). The updated standalone preview is running on loopback and the real Members page was visually inspected. No hosted database or external provider was used.
 - 12 Dec 2026 broad portal regression: after removing obsolete generated `.next` output to restore disk headroom, the complete isolated portal browser suite passed with 74 passed, 28 expected viewport skips and zero failures. The previous rerun had two environment errors (`ERR_NETWORK_IO_SUSPENDED` and Playwright trace `ENOSPC`) under low disk space; neither recurred with free space restored. The real local Members page and expanding left navigation were visually checked in the browser. This validates the current portal milestone, while the route inventory and workflow-specific acceptance still govern the remaining modernization work.
+
+## 13 December 2026 stakeholder alignment and finance priority
+
+The current executive dashboard composition is accepted as the foundation for refinement. This supersedes the earlier Stage 5 visual hold in this plan and `DESIGN_CHECKPOINT.md`. Preserve the existing primary information architecture: the staff navigation exposes seven top-level groups (Overview, Directory, Events, Publishing, Communications, Finance, Settings), with nested workspaces. The stakeholder prototype's 13 menu buttons are an illustrative grouping, not a route inventory or approved design. The prototype stores sample data in browser `localStorage`; its voucher approval changes a status without double-entry posting. Do not treat those interactions or figures as production functionality.
+
+### Requirements traceability
+
+Status describes verified source capability, not production acceptance. `Working` means a real server-backed path exists; `refine` means it needs the stakeholder's requested depth or visual treatment; `partial` means important workflow steps are absent; `missing` means no matching model or route was found. `External` and `policy` are gates, not implied authorization to connect providers or set rules.
+
+| Requirement | Status | Current evidence and next slice |
+| --- | --- | --- |
+| Public pages, governance, events, resources, contact | Working; refine | Public routes and CMS exist. Audit publication consent, mobile details and shared components before visual migration. |
+| Approved membership plans and direct application | Working; policy | `membership_plans`, `/join`, `/signup`, application drafts and member application route exist. Eligibility, categories and fees remain governed by approved association rules. |
+| Professional profile and document review | Working; refine | Verification submissions, private application documents and staff review exist. Review sensitive field change approvals. |
+| Membership payment submissions and approval separation | Working; external | `membership_payments` and finance review exist. Online gateway capture, callback verification, refunds and settlement integration are unverified or missing. |
+| Membership number, renewal and upgrade | Partial; policy | Membership activation and plan lifecycle exist. Confirm issuance, renewal and upgrade end-to-end rules before changes. |
+| Member portal and one account | Working; refine | `/member/**`, `/account/**`, events, payments, settings and security routes share identity. Validate all self-service histories with fixtures. |
+| Governance directory, tenure and archive | Partial; policy | Governance profiles and public pages exist. Tenure and past-leadership completeness, contact publication consent need review. |
+| Event registration, capacity, payment states | Working; refine | Events, registrations, payment history, participant operations and staff pages exist. Gateway settlement remains external. |
+| Attendance, learning hours and certificates | Partial; policy | Event attendance, badges, entitlements and event `cpe_hours` exist. Verify correction history, downloadable certificates and any accreditation claim separately. |
+| Insights, gallery, notices and publishing approval | Working; refine | Content/media/revision routes and editorial approval exist. Audit all nested views and public publication links. |
+| Email templates, campaigns and delivery tracking | Working; external | Communications routes, worker tables and mail sink exist. Provider delivery, WhatsApp and consent coverage need separate validation. |
+| Staff roles and module permissions | Working; refine | Eight concrete staff roles in `src/domain/access.ts`; server-side guards and audit events exist. Finance needs distinct create, verify, approve, post and export actions. |
+| Current event finance and member receipt review | Working; refine | `finance_entries`, history, proof and private line files; expense sheets, other income, approvals and exports. Entries are approved operational records, not a general ledger. |
+| Chart of accounts and double-entry general ledger | Partial | Migration 071 adds unpopulated account/period/journal tables, balance/immutability guards and history. No staff UI, posting API, historical conversion or reports yet. |
+| Vendor bills, purchasing and payables | Missing | Introduce vendor master, bill lines and due/payment states after ledger and policy review. Existing expense sheets are not vendor liabilities. |
+| Sales invoices, receivables and partial payments | Missing; policy | Existing event/member fee records are not invoices or receivables. Numbering, recognition and credit-note rules require finance-owner decisions. |
+| Maker-checker-approver for all finance types | Partial; policy | Existing admin versus super-admin/finance-approver separation is real but narrow. Define transaction thresholds and delegated authority before operational rollout. |
+| Secure multi-file finance attachments | Partial | Private proof and finance line-file paths exist; add record-level attachment metadata/history and retention policy. Never use public media URLs. |
+| Bank accounts, statements and reconciliation | Missing; external | Collection-account instructions are present; they do not constitute bank ledgers or reconciled statements. |
+| Financial year close and opening balances | Missing; policy | Add period primitives first; fiscal calendar, opening balances and controlled reopening require approved accounting policy. |
+| GST/TDS configuration and tax reports | Partial; policy | Event registration GST fields and expense-line tax inputs exist. Registration status and treatment are unconfirmed; no statutory filing claim. |
+| Budgets and cost centres | Missing; policy | Event linkage exists but no general budget allocation/commitment engine. Confirm ownership and limits. |
+| Trial balance, balance sheet, income/expenditure | Missing; policy | Existing event-based totals/exports are not ledger-derived final accounts. Build only on posted, balanced journals and approved opening balances. |
+| PDF/Excel/CSV reporting and drill-down | Partial | Existing finance export is event/entry based. Accounting reports and record reconciliation are future slices. |
+| Jobs, referrals, forums, surveys, AGM/voting | Candidate roadmap | No approved functional specification. Evaluate value, constitution and moderation/privacy needs after core work. |
+
+### Finance architecture and dependency order
+
+Use one integrated PostgreSQL data model and existing `/admin/workspaces/payments` navigation as Finance's entry. Introduce secondary finance navigation within it, preserving current URLs. Keep `finance_entries` as operational payment/expense records. A separate append-only accounting layer will hold `ledger_accounts`, `accounting_periods`, `journal_entries` and `journal_lines`, with links back to source records and idempotency keys. Paise remain the monetary unit. A posted journal must have at least two lines, positive amounts, equal debit and credit totals, an open period and an authorized approval by a different actor. Database constraints/triggers and server transactions must both enforce posting; immutable posted lines may be corrected only by a linked reversal or adjustment. No historical `finance_entries` are auto-posted by schema migration.
+
+Next vertical slices: (1) safe schema and isolated invariant tests (implemented locally); (2) chart-of-accounts and journal draft/review UI with action-level RBAC and audit; (3) controlled source-to-ledger posting for approved member/event receipts with replay protection; (4) vendors/bills/payables and secure document linkage; (5) banking/reconciliation; (6) ledger-derived reports and budgets. Each slice requires a migration rehearsal, permission review, actual route inspection and a rollback plan before later deployment. Accounting reports must never combine operational totals with posted balances as if they were one basis.
+
+| Finance action | Proposed authority boundary | Current state |
+| --- | --- | --- |
+| View operational entries | `finance:read` | Implemented |
+| Create/edit operational draft | `payments:manage` and existing finance writer rules | Implemented for current record types |
+| Verify member proof | `payments:manage`, separate from creator | Implemented for current member receipts |
+| Approve admin finance entry | `finance:approve` or scoped `finance:approve-expenses`; never creator | Implemented for current entries; expand per policy |
+| Manage chart of accounts, periods, journal draft | New explicit accounting permissions | Planned; no implicit super-admin posting |
+| Approve/post/reverse journal | Separate accounting permissions, different actors, audited | Planned; policy threshold and delegation needed |
+| Export accounting reports | Explicit finance export permission and row-level scope | Planned |
+
+Policy decisions for the Treasurer/authorized accountant: fiscal-year dates and opening balances; chart-of-accounts mapping; cash versus accrual recognition; treatment of membership/event fees, advances, refunds and gateway deductions; who can prepare, verify, approve, post, pay and reopen by amount and role; GST registration and transaction-specific tax treatment; TDS; invoice/receipt numbering; document retention; approval of historical conversion balances. These decisions block final posting automation and statutory statements, not isolated schema or design work.
+
+### Incremental release plan
+
+1. **Assessment and visual polish:** this matrix, accounting boundaries, compact official wordmark, typography, sidebar states and calmer chart accents. Review rendered admin, public login and a finance route with synthetic data.
+2. **Accounting foundation:** additive schema and database invariants are implemented on this branch and tested in the isolated QA database. Server posting API, action permissions and UI are the next slice. New tables are empty after the rollback-only test and unused by existing workflows.
+3. **Operational ERP:** source-linked accounting, vendors, bills, documents, approvals, bank reconciliation and reports in reviewable vertical slices.
+4. **Remaining platform gaps:** finish route-level component consistency and confirmed member/event/governance needs; defer speculative modules.
+5. **Release preparation:** isolated migration/rollback rehearsal, permission and financial integrity tests, end-to-end and responsive review. Production approval remains separate.
+
+Progress: stakeholder text, functional prototype, current/approved screenshots, existing plan, migration 001–070, navigation/permissions and finance implementation reviewed. The login/dashboard references remain visual direction; the prototype is not accounting evidence. No production data or providers were used in this assessment.
+
+### Accounting foundation verification and rollback
+
+Migration `071_accounting_foundation.sql` was applied only to the loopback `tpa_modernization` database after URL/database/mail-sink identity checks. `scripts/test-accounting-foundation.mts` wraps all fixtures in a transaction and rolls them back. It verified balanced posting, self-approval rejection, unbalanced approval rejection, immutable posted journal and history, idempotency-key uniqueness, and closed-period protection. The migration does not alter `finance_entries`, assign opening balances, seed accounts, or grant the web runtime write access to the new tables.
+
+The rendered Finance route exposed an important semantic gap: its existing event-entry total and exports called receipts less expenses a surplus/deficit. The UI, dashboard and exports now call that figure **net approved entries**, with signed values in export rows. It remains an operational calculation, not a ledger-derived income/expenditure statement or bank cash balance.
+
+Deployment is **not** authorized. Before a future deployment, back up the target, inspect applied migration checksums and existing finance totals, rehearse migration 071 against a staging copy, inspect web-role grants, then apply the reviewed additive migration. Rollback before any ledger use is to deploy the prior application build while leaving the inert new tables in place. Dropping the tables is acceptable only in a separately reviewed environment after proving they are empty; once journals exist, retain the tables and use forward corrective migrations. Before activating source-to-ledger posting, approve account mappings and opening balances, verify source idempotency, reconcile a sample period, and document how to disable new posting while preserving its audit history.

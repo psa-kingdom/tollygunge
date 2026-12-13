@@ -3,6 +3,8 @@
   --tpa-blue: #254fb0;
   --tpa-blue-hover: #1c429c;
   --tpa-gold: #b09252;
+  --tpa-teal: #16857f;
+  --tpa-chart-outflow: #77889f;
   --tpa-soft-blue: #e8eef9;
   --tpa-success: #13865b;
   --tpa-warning: #a9680f;
@@ -58,6 +60,8 @@
 }
 
 html[data-color-mode="dark"] {
+  --tpa-teal: #57b8ad;
+  --tpa-chart-outflow: #a2b2c7;
   --tpa-paper: #0e1829;
   --tpa-surface: #19283e;
   --tpa-surface-muted: #22344e;

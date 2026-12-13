@@ -639,7 +639,7 @@ try {
       "Fresh expense workflow",
       "Collections and refunds",
       "Event totals",
-      "Period deficit",
+      "Net approved entries in period",
     ])
       assert.ok(pdfText.includes(text), text);
 
@@ -844,7 +844,7 @@ try {
     assert.deepEqual(await summary.locator("dt").allTextContents(), [
       "Total collected",
       "Total expenses",
-      "Net balance",
+      "Net approved entries",
     ]);
     assert.equal(
       await page

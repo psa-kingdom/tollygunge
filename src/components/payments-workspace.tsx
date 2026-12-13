@@ -452,7 +452,7 @@ export function FinanceWorkspace({
                 <dd>{rupees(data.totals.expenses)}</dd>
               </div>
               <div>
-                <dt>Net balance</dt>
+                <dt>Net approved entries</dt>
                 <dd>{balanceLabel(data.totals.netResult)}</dd>
               </div>
             </dl>
@@ -463,7 +463,7 @@ export function FinanceWorkspace({
         <dl className={styles.eventTotals} aria-label="Other financial summary">
           <div><dt>Total income</dt><dd>{rupees(data.totals.received)}</dd></div>
           <div><dt>Total expenses</dt><dd>{rupees(data.totals.expenses)}</dd></div>
-          <div><dt>Net balance</dt><dd>{data.totals.netResult > 0 ? "+" : data.totals.netResult < 0 ? "−" : ""}{rupees(Math.abs(data.totals.netResult))}</dd></div>
+          <div><dt>Net approved entries</dt><dd>{data.totals.netResult > 0 ? "+" : data.totals.netResult < 0 ? "−" : ""}{rupees(Math.abs(data.totals.netResult))}</dd></div>
         </dl>
       </header>}
       <div className={styles.navigationRow}>
@@ -589,8 +589,8 @@ export function FinanceWorkspace({
               <div>
                 <span>
                   {fixedEventId
-                    ? "Net balance"
-                    : "Total surplus / deficit till now"}
+                    ? "Net approved entries"
+                    : "Net approved entries till now"}
                 </span>
                 <strong>{balanceLabel(data.totals.netResult)}</strong>
               </div>

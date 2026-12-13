@@ -31,7 +31,7 @@ export async function financeExport(
     ["Approved receipts", data.totals.received],
     ["Recorded refunds", data.totals.refunded],
     ["Approved event expenses", data.totals.expenses],
-    ["Net surplus (+) / deficit (-)", data.totals.netResult],
+    ["Net approved entries (+/-)", data.totals.netResult],
     ["Pending receipts (excluded)", data.totals.pendingReceipts],
     ["Pending expenses (excluded)", data.totals.pendingExpenses],
   ] as [string, number][];
@@ -188,12 +188,8 @@ export async function financeExport(
               ["Refunded", totals.refunded / 100],
               ["Spent", totals.expenses / 100],
               [
-                totals.netResult < 0
-                  ? "Deficit"
-                  : totals.netResult > 0
-                    ? "Surplus"
-                    : "Net balance",
-                Math.abs(totals.netResult) / 100,
+                "Net approved entries",
+                totals.netResult / 100,
               ],
             ],
           },
@@ -203,12 +199,8 @@ export async function financeExport(
     : [];
   if (eventPeriod) {
     summary.push([
-      data.totals.netResult < 0
-        ? "Period deficit"
-        : data.totals.netResult > 0
-          ? "Period surplus"
-          : "Period balance",
-      Math.abs(data.totals.netResult),
+      "Net approved entries in period",
+      data.totals.netResult,
     ]);
     groups.splice(0, groups.length, {
       name: "Events",
@@ -219,7 +211,7 @@ export async function financeExport(
         "Participants",
         "Collected (INR)",
         "Spent (INR)",
-        "Net balance (INR)",
+        "Net approved entries (INR)",
       ],
       rows: eventReports.map(({ event, date, totals }) => [
         event.title,

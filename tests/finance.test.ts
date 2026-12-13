@@ -34,9 +34,9 @@ test("approved ledger totals exclude pending, returned, and superseded revisions
       pendingExpenses: 11000,
     },
   );
-  assert.match(balanceLabel(-1000), /^Deficit/);
-  assert.match(balanceLabel(1), /^Surplus/);
-  assert.equal(balanceLabel(0), "Balanced ₹0");
+  assert.match(balanceLabel(-1000), /^Net −/);
+  assert.match(balanceLabel(1), /^Net \+/);
+  assert.equal(balanceLabel(0), "Net ₹0");
 });
 test("expense headers are custom and currency and dates are validated", () => {
   assert.equal(

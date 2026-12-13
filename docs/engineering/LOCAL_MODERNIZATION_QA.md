@@ -19,9 +19,10 @@ For a standalone Next build on Windows, use `next build --webpack`, then copy `.
 
 ## Current evidence and limits
 
-- All 70 migrations applied to `tpa_modernization`; a repeat invocation is idempotent.
+- Migrations 001–071 applied to `tpa_modernization`; 071 adds empty accounting foundation tables and leaves current finance records unchanged. A repeat invocation is idempotent.
 - `npm run test:db` passed 5/5 with only this loopback database.
 - A synthetic administrator signed into the real `/admin` route; real Members, Events, Publishing, Communications and Finance routes rendered. The event creation dialog opened and closed without submitting a record.
 - The refreshed standalone preview at `http://127.0.0.1:3004/admin` uses the isolated database. The focused browser route sweep passed across 320, 390, 768, 1024 and 1440 pixel widths in light and dark modes; member profile, participant permissions and staff workspace navigation also passed their focused checks.
 - The complete isolated portal browser suite passed with 74 tests, 28 expected viewport skips and zero failures after obsolete `.next` output was removed. The real Members page and expanding left navigation were checked in the browser. Keep several gigabytes of free disk space for Playwright traces and Next build output; a prior low-space run produced `ENOSPC` while copying a trace.
 - The local database starts empty except for that synthetic staff identity. Dense real-data tables, member states, finance approvals, outbound email and provider integrations require additional isolated fixtures and acceptance. No production data or provider credentials were used.
+- The executive dashboard currently has repeatable synthetic fixtures in this same isolated database: 126 members, four upcoming events with 218 registrations, approved finance entries and pending review items. `scripts/clear-executive-preview.mts` removes only those identified fixtures, and `scripts/seed-executive-preview.mts` restores them. The accounting foundation test uses a transaction that rolls back its own sample journals; it does not change this preview data.

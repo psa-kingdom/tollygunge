@@ -4,6 +4,12 @@ Applies to authenticated admin, member and account pages. Public landing pages,
 authentication pages, authored flyers and published content are outside this phase.
 Existing permissions, endpoints, records, workflows and publication rules are retained.
 
+## 13 December 2026 stakeholder refinement
+
+The approved Admin Login and TPA component references supersede the earlier external style pilot below. The executive dashboard composition is accepted as the shared analytical direction. The portal header now uses a compact version of the official emblem and two-line association wordmark instead of a plain TPA text label. The central token file adds restrained teal and slate chart colors; blue remains the primary action/receipt color and gold remains an identity accent. The dashboard title is more prominent, its repetitive TPA eyebrow is removed, and the Finance chart uses blue against slate rather than bright blue against orange. The navy staff rail retains compact and expanded states, with a quieter tonal hover, gold active indicator and visible keyboard focus. These are shared brand refinements, not a claim that every route has been visually migrated.
+
+Finance ERP views should consume the same tokens and existing field, table, drawer and status primitives. Cash flow, income/expenditure and balances require distinct labels and semantics; color alone must never equate them. Financial amounts use tabular numerals and accessible text labels. Any new accounting control must have loading, empty, error and permission-restricted states in the real route.
+
 ## Reference lock
 
 Primary visual foundation: Open Collective's **Raise** style, retrieved through
