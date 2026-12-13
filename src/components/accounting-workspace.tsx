@@ -7,11 +7,12 @@ import styles from "./accounting-workspace.module.css";
 
 type Account = { id: string; code: string; name: string; class: string; active: boolean };
 type Period = { id: string; code: string; starts_on: string; ends_on: string; status: string };
-type Journal = { id: string; entry_date: string; narration: string; status: string; version: number; created_by: string; approved_by: string | null; period_code: string; debit_paise: string; credit_paise: string };
-type JournalLine = { journal_id: string; line_number: number; account_code: string; account_name: string; debit_paise: string; credit_paise: string; memo: string };
+type Journal = { id: string; period_id:string; entry_date: string; narration: string; status: string; version: number; created_by: string; approved_by: string | null; reversal_of:string|null; period_code: string; debit_paise: string; credit_paise: string };
+type JournalLine = { journal_id: string; line_number: number; account_id:string; account_code: string; account_name: string; debit_paise: string; credit_paise: string; memo: string };
+type ReviewNote = {journal_id:string;action:string;actor_id:string;note:string;recorded_at:string};
 type TrialRow = { id: string; code: string; name: string; class: string; debit_paise: string; credit_paise: string };
 type ReportRow = { period_id:string; account_id:string; code:string; name:string; class:"income"|"expense"; debit_paise:string; credit_paise:string };
-type Data = { accounts: Account[]; periods: Period[]; journals: Journal[]; lines: JournalLine[]; trial: TrialRow[]; reportRows:ReportRow[]; actorId: string; permissions: { prepare: boolean; review: boolean; post: boolean; configure: boolean } };
+type Data = { accounts: Account[]; periods: Period[]; journals: Journal[]; lines: JournalLine[]; trial: TrialRow[]; reportRows:ReportRow[]; reviewNotes:ReviewNote[]; actorId: string; permissions: { prepare: boolean; review: boolean; post: boolean; configure: boolean } };
 type Line = { accountId: string; side: "debit" | "credit"; amount: string; memo: string };
 const newLine = (side: Line["side"]): Line => ({ accountId: "", side, amount: "", memo: "" });
 const money = (value: string) => rupees(Number(value));
@@ -33,6 +34,10 @@ export function AccountingWorkspace() {
   const [period, setPeriod] = useState({ code: "", startsOn: "", endsOn: "" });
   const [draft, setDraft] = useState({ periodId: "", entryDate: "", narration: "" });
   const [lines, setLines] = useState<Line[]>([newLine("debit"), newLine("credit")]);
+  const [editing,setEditing]=useState<Journal|null>(null);
+  const [reversalTarget,setReversalTarget]=useState<Journal|null>(null);
+  const [reversal,setReversal]=useState({periodId:"",entryDate:"",narration:""});
+  const [reviewReasons,setReviewReasons]=useState<Record<string,string>>({});
   const [reportPeriod,setReportPeriod]=useState("");
   async function reload() { setData(await api<Data>("/api/staff/accounting")); }
   useEffect(() => { let active = true; api<Data>("/api/staff/accounting")
@@ -41,8 +46,8 @@ export function AccountingWorkspace() {
     return () => { active = false; }; }, []);
   async function run(body: Record<string, unknown>, success: string) {
     setBusy(true); setError(""); setMessage("");
-    try { await api("/api/staff/accounting", body); await reload(); setMessage(success); }
-    catch (cause) { setError((cause as Error).message); }
+    try { await api("/api/staff/accounting", body); await reload(); setMessage(success); return true; }
+    catch (cause) { setError((cause as Error).message); return false; }
     finally { setBusy(false); }
   }
   if (!data && !error) return <p className={styles.state} role="status">Loading accounting workspace…</p>;
@@ -75,18 +80,34 @@ export function AccountingWorkspace() {
       <section className={styles.panel}><h3>Journal queue</h3><p>Maker and checker actions remain distinct.</p>
         {data.journals.length ? <div className={styles.queue}>{data.journals.map(journal => <article key={journal.id} className={styles.journal}>
           <div><b>{journal.narration}</b><span className={styles.status}>{journal.status}</span></div>
-          <small>{journal.entry_date} · {journal.period_code} · {money(journal.debit_paise)} debit / {money(journal.credit_paise)} credit</small>
+          <small>{journal.entry_date} · {journal.period_code} · {money(journal.debit_paise)} debit / {money(journal.credit_paise)} credit{journal.reversal_of ? " · linked reversal" : ""}</small>
           <details className={styles.detail}><summary>Review account lines</summary><div className={styles.tableWrap}><table><thead><tr><th>Account</th><th>Memo</th><th>Debit</th><th>Credit</th></tr></thead><tbody>
             {data.lines.filter(line => line.journal_id === journal.id).map(line => <tr key={line.line_number}><td><b>{line.account_code}</b> {line.account_name}</td><td>{line.memo || "—"}</td><td>{money(line.debit_paise)}</td><td>{money(line.credit_paise)}</td></tr>)}
-          </tbody></table></div></details>
+          </tbody></table></div>{data.reviewNotes.filter(note => note.journal_id===journal.id).map((note,index) => <p key={index}><b>{note.action}:</b> {note.note}</p>)}</details>
           <div className={styles.actions}>
-            {data.permissions.prepare && journal.created_by === data.actorId && journal.status === "draft" && <button disabled={busy} onClick={() => run({action:"journal.submit",id:journal.id,version:journal.version},"Journal submitted for independent review.")}>Submit</button>}
+            {data.permissions.prepare && journal.created_by === data.actorId && ["draft","returned"].includes(journal.status) && <><button disabled={busy} onClick={() => run({action:"journal.submit",id:journal.id,version:journal.version},"Journal submitted for independent review.")}>Submit</button>
+              <button disabled={busy} onClick={() => {setEditing(journal);setDraft({periodId:journal.period_id,entryDate:journal.entry_date,narration:journal.narration});
+                setLines(data.lines.filter(line => line.journal_id===journal.id).map(line => ({accountId:line.account_id,side:BigInt(line.debit_paise)>0?"debit":"credit",amount:(Number(BigInt(line.debit_paise)>0?line.debit_paise:line.credit_paise)/100).toFixed(2),memo:line.memo})));}}>Revise</button></>}
             {data.permissions.review && journal.created_by !== data.actorId && journal.status === "submitted" && <button disabled={busy} onClick={() => run({action:"journal.approve",id:journal.id,version:journal.version},"Journal approved.")}>Approve</button>}
+            {data.permissions.review && journal.created_by !== data.actorId && journal.status === "submitted" && <><input aria-label={`Review reason for ${journal.narration}`} placeholder="Reason for return or rejection" maxLength={1000} value={reviewReasons[journal.id] || ""} onChange={event => setReviewReasons({...reviewReasons,[journal.id]:event.target.value})} />
+              <button disabled={busy || (reviewReasons[journal.id] || "").trim().length<3} onClick={() => run({action:"journal.return",id:journal.id,version:journal.version,note:reviewReasons[journal.id]},"Journal returned for revision.")}>Return</button>
+              <button disabled={busy || (reviewReasons[journal.id] || "").trim().length<3} onClick={() => run({action:"journal.reject",id:journal.id,version:journal.version,note:reviewReasons[journal.id]},"Journal rejected with a recorded reason.")}>Reject</button></>}
             {data.permissions.post && journal.status === "approved" && <button disabled={busy} onClick={() => run({action:"journal.post",id:journal.id,version:journal.version},"Journal posted to the ledger.")}>Post</button>}
+            {data.permissions.prepare && journal.status === "posted" && !journal.reversal_of && !data.journals.some(item => item.reversal_of===journal.id) && <button disabled={busy} onClick={() => {setReversalTarget(journal);setReversal({periodId:openPeriods[0]?.id || "",entryDate:"",narration:`Reversal of ${journal.narration}`});}}>Prepare reversal</button>}
           </div>
         </article>)}</div> : <p className={styles.empty}>No manual journals have been prepared.</p>}
       </section>
     </div>
+    {reversalTarget && data.permissions.prepare && <section className={styles.panel} aria-label="Prepare linked reversal">
+      <h3>Prepare linked reversal</h3><p>Reverses every debit and credit of the posted journal. Account lines are fixed; an independent reviewer must approve this draft before posting.</p>
+      <p className={styles.caption}>Original: {reversalTarget.narration} · {money(reversalTarget.debit_paise)}</p>
+      <div className={styles.formGrid}><label>Open period<select value={reversal.periodId} onChange={event => setReversal({...reversal,periodId:event.target.value})}>
+        <option value="">Choose an open period</option>{openPeriods.map(item => <option key={item.id} value={item.id}>{item.code} · {item.starts_on} to {item.ends_on}</option>)}</select></label>
+        <label>Reversal date<input type="date" value={reversal.entryDate} onChange={event => setReversal({...reversal,entryDate:event.target.value})} /></label>
+        <label className={styles.wide}>Narration<input maxLength={1000} value={reversal.narration} onChange={event => setReversal({...reversal,narration:event.target.value})} /></label></div>
+      <div className={styles.actions}><button className={styles.primary} disabled={busy || !reversal.periodId || !reversal.entryDate} onClick={() => run({action:"journal.reverse",id:reversalTarget.id,version:reversalTarget.version,...reversal},"Linked reversal draft prepared.").then(saved => {if(saved)setReversalTarget(null);})}>Save reversal draft</button>
+        <button type="button" disabled={busy} onClick={() => setReversalTarget(null)}>Cancel</button></div>
+    </section>}
     <section className={styles.panel} aria-label="Income and expenditure preview">
       <h3>Income &amp; expenditure preview</h3><p>Posted journal movements only. This is an analytical preview, not an approved financial statement.</p>
       <div className={styles.formGrid}><label>Accounting period<select value={selectedPeriod} onChange={event => setReportPeriod(event.target.value)}>
@@ -100,23 +121,24 @@ export function AccountingWorkspace() {
         <tr className={styles.total}><td>Movement surplus / (deficit)</td><td></td><td>{money(String(incomeTotal-expenseTotal))}</td></tr>
       </tbody></table></div> : <p className={styles.empty}>No posted income or expense lines for this period. Draft journals and operational documents are excluded.</p>}
     </section>
-    {data.permissions.prepare && <section className={styles.panel}><h3>Prepare a manual journal</h3><p>Amounts are stored in paise. Every entry must balance before it can be saved.</p>
-      <div className={styles.formGrid}><label>Accounting period<select value={draft.periodId} onChange={event => setDraft({...draft,periodId:event.target.value})}><option value="">Choose an open period</option>{openPeriods.map(item => <option key={item.id} value={item.id}>{item.code} · {item.starts_on} to {item.ends_on}</option>)}</select></label>
+    {data.permissions.prepare && <section className={styles.panel}><h3>{editing ? "Revise journal" : "Prepare a manual journal"}</h3><p>Amounts are entered as rupees and stored as paise. Every entry must balance before it can be saved.</p>
+      <div className={styles.formGrid}><label>Accounting period<select disabled={!!editing} value={draft.periodId} onChange={event => setDraft({...draft,periodId:event.target.value})}><option value="">Choose an open period</option>{openPeriods.map(item => <option key={item.id} value={item.id}>{item.code} · {item.starts_on} to {item.ends_on}</option>)}</select></label>
         <label>Entry date<input type="date" value={draft.entryDate} onChange={event => setDraft({...draft,entryDate:event.target.value})} /></label>
         <label className={styles.wide}>Narration<input value={draft.narration} maxLength={1000} onChange={event => setDraft({...draft,narration:event.target.value})} placeholder="Purpose and reference" /></label></div>
-      <div className={styles.lines}><div className={styles.lineHead}><b>Journal lines</b><button type="button" onClick={() => setLines([...lines,newLine("debit")])} disabled={lines.length >= 30}>Add line</button></div>
+      {editing?.reversal_of ? <p className={styles.note}>Linked reversal lines are fixed to the original posted journal. You can revise its date and narration only.</p> : <div className={styles.lines}><div className={styles.lineHead}><b>Journal lines</b><button type="button" onClick={() => setLines([...lines,newLine("debit")])} disabled={lines.length >= 30}>Add line</button></div>
         {lines.map((line,index) => <div className={styles.line} key={index}>
           <select aria-label={`Account for line ${index+1}`} value={line.accountId} onChange={event => setLines(lines.map((item,i) => i === index ? {...item,accountId:event.target.value} : item))}><option value="">Select account</option>{activeAccounts.map(item => <option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}</select>
           <select aria-label={`Side for line ${index+1}`} value={line.side} onChange={event => setLines(lines.map((item,i) => i === index ? {...item,side:event.target.value as Line["side"]} : item))}><option value="debit">Debit</option><option value="credit">Credit</option></select>
           <input aria-label={`Amount for line ${index+1} in rupees`} inputMode="decimal" placeholder="₹ amount" value={line.amount} onChange={event => setLines(lines.map((item,i) => i === index ? {...item,amount:event.target.value} : item))} />
           <input aria-label={`Memo for line ${index+1}`} placeholder="Memo" value={line.memo} maxLength={300} onChange={event => setLines(lines.map((item,i) => i === index ? {...item,memo:event.target.value} : item))} />
           <button type="button" aria-label={`Remove line ${index+1}`} disabled={lines.length <= 2} onClick={() => setLines(lines.filter((_,i) => i !== index))}>×</button>
-        </div>)}</div>
+        </div>)}</div>}
       <button className={styles.primary} disabled={busy || !openPeriods.length || activeAccounts.length < 2} onClick={() => {
-        try { const prepared = lines.map(line => { const amount = toPaise(line.amount); return { accountId:line.accountId,debitPaise:line.side === "debit" ? amount : 0,creditPaise:line.side === "credit" ? amount : 0,memo:line.memo }; });
-          run({action:"journal.create",periodId:draft.periodId,entryDate:draft.entryDate,narration:draft.narration,lines:prepared},"Draft journal saved."); }
+        try { const prepared = editing?.reversal_of ? [] : lines.map(line => { const amount = toPaise(line.amount); return { accountId:line.accountId,debitPaise:line.side === "debit" ? amount : 0,creditPaise:line.side === "credit" ? amount : 0,memo:line.memo }; });
+          run({action:editing?"journal.update":"journal.create",...(editing?{id:editing.id,version:editing.version}:{}),periodId:draft.periodId,entryDate:draft.entryDate,narration:draft.narration,lines:prepared},"Draft journal saved.").then(saved => {if(saved){setEditing(null);setDraft({periodId:"",entryDate:"",narration:""});setLines([newLine("debit"),newLine("credit")]);}}); }
         catch (cause) { setError((cause as Error).message); }
-      }}>Save draft journal</button>
+      }}>{editing ? "Save revision" : "Save draft journal"}</button>
+      {editing && <button type="button" disabled={busy} onClick={() => {setEditing(null);setDraft({periodId:"",entryDate:"",narration:""});setLines([newLine("debit"),newLine("credit")]);}}>Cancel revision</button>}
     </section>}
     {data.permissions.configure && <div className={styles.grid}>
       <section className={styles.panel}><h3>Chart of accounts</h3><p>Create accounts after the association approves its coding structure.</p>

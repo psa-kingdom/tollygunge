@@ -53,6 +53,15 @@ try {
   await mustReject("UPDATE tpa.journal_entries SET narration='changed',version=version+1 WHERE id=$1", [journal]);
   await mustReject("DELETE FROM tpa.journal_history WHERE journal_id=$1", [journal]);
   await mustReject("INSERT INTO tpa.journal_entries(period_id,entry_date,narration,posting_key,created_by,updated_by) VALUES($1,'2090-02-05','duplicate key','qa:receipt:one',$2,$2)", [period, maker]);
+  await mustReject("UPDATE tpa.accounting_periods SET status='closed',closed_by=$2,closed_at=now() WHERE id=$1", [period, approver]);
+  const setup=(await client.query<{section:string;status:string}>("SELECT section,status FROM tpa.finance_setup_sections ORDER BY section FOR UPDATE")).rows;
+  for(const row of setup)if(row.status!=="approved"){
+    await client.query(`UPDATE tpa.finance_setup_sections SET status='draft',draft_payload='{"localQa":true}'::jsonb,prepared_by=$2,
+      submitted_at=NULL,approved_by=NULL,approved_at=NULL,version=version+1 WHERE section=$1`,[row.section,maker]);
+    await client.query("UPDATE tpa.finance_setup_sections SET status='submitted',submitted_at=now(),version=version+1 WHERE section=$1",[row.section]);
+    await client.query(`UPDATE tpa.finance_setup_sections SET status='approved',approved_payload=draft_payload,
+      approved_by=$2,approved_at=now(),version=version+1 WHERE section=$1`,[row.section,approver]);
+  }
   await client.query("UPDATE tpa.accounting_periods SET status='closed',closed_by=$2,closed_at=now() WHERE id=$1", [period, approver]);
   await mustReject("INSERT INTO tpa.journal_entries(period_id,entry_date,narration,created_by,updated_by) VALUES($1,'2090-03-01','late entry',$2,$2)", [period, maker]);
   await mustReject("UPDATE tpa.accounting_periods SET status='open',closed_by=NULL,closed_at=NULL WHERE id=$1", [period]);
