@@ -566,6 +566,19 @@ export function FinanceWorkspace({
       >
         {data && !fixedEventId && tab === "Overview" && (
           <>
+            <div className={styles.overviewHeading}>
+              <div>
+                <p className={styles.overline}>Operational finance</p>
+                <h2>{general ? "Other entries" : "Event collections"}</h2>
+                <p>Approved source records, with items awaiting review kept separate.</p>
+              </div>
+              {pending.length > 0 && (
+                <button type="button" className={styles.reviewShortcut} onClick={() => setTab("Approvals")}
+                  aria-label={`Review ${pending.length} finance ${pending.length === 1 ? "submission" : "submissions"}`}>
+                  <span>{pending.length} awaiting review</span><span aria-hidden="true">↗</span>
+                </button>
+              )}
+            </div>
             <div className={styles.totals}>
               {[
                 [
