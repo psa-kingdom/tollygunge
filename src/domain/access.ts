@@ -38,6 +38,7 @@ const grants: Record<StaffRole, readonly Permission[]> = {
     "payments:manage",
     "finance:read",
     "accounting:read",
+    "accounting:configure",
     "documents:review",
     "staff:manage",
   ],

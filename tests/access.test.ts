@@ -24,7 +24,7 @@ test("every staff role has exactly its intended permission set", () => {
   ];
   const expected = {
     super_administrator: permissions.filter(p => p !== "finance:approve-expenses"),
-    administrator: permissions.filter(p=>p !== "staff:roles" && p !== "finance:approve" && p !== "finance:approve-expenses" && p !== "accounting:prepare" && p !== "accounting:review" && p !== "accounting:post" && p !== "accounting:configure"),
+    administrator: permissions.filter(p=>p !== "staff:roles" && p !== "finance:approve" && p !== "finance:approve-expenses" && p !== "accounting:prepare" && p !== "accounting:review" && p !== "accounting:post"),
     membership_reviewer: ["members:review", "documents:review"],
     content_editor: ["content:publish"],
     event_operator: ["events:manage"],

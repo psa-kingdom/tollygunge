@@ -23,6 +23,7 @@ import { PaymentReceiptActions } from "./payment-receipt-actions";
 import { MembershipPaymentList } from "./membership-payment-list";
 import { FinanceCommandCentre } from "./finance-command-centre";
 import { AccountingWorkspace } from "./accounting-workspace";
+import { FinanceSetupWorkspace } from "./finance-setup-workspace";
 type Entry = {
   id: string;
   event_id: string | null;
@@ -126,7 +127,7 @@ type ExpenseLineDraft = Pick<FinanceLine, "header" | "amountPaise"> & Partial<Fi
 const emptyLine = (): ExpenseLineDraft => ({ header: "", amountPaise: 0 });
 export function PaymentsWorkspace() {
   const [view, setView] = useState("Overview");
-  const views = ["Overview", "Events", "Memberships", "Others", "Accounting"];
+  const views = ["Overview", "Events", "Memberships", "Others", "Accounting", "Setup"];
   return (
     <section>
       <nav className={styles.tabs} aria-label="Payment categories" role="tablist">
@@ -143,7 +144,7 @@ export function PaymentsWorkspace() {
           }}>{label}</button>)}
       </nav>
       <div role="tabpanel" id="payment-category-panel" aria-labelledby={`payment-category-${views.indexOf(view)}`}>
-        {view === "Overview" ? <FinanceCommandCentre onOpen={setView} /> : view === "Events" ? <FinanceWorkspace key="events" /> : view === "Others" ? <FinanceWorkspace key="others" general /> : view === "Accounting" ? <AccountingWorkspace /> : <MembershipPaymentList />}
+        {view === "Overview" ? <FinanceCommandCentre onOpen={setView} /> : view === "Events" ? <FinanceWorkspace key="events" /> : view === "Others" ? <FinanceWorkspace key="others" general /> : view === "Accounting" ? <AccountingWorkspace /> : view === "Setup" ? <FinanceSetupWorkspace /> : <MembershipPaymentList />}
       </div>
     </section>
   );

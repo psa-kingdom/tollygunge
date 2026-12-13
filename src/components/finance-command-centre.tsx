@@ -9,12 +9,16 @@ import styles from "./finance-command-centre.module.css";
 const monthLabel = new Intl.DateTimeFormat("en-IN", { month: "short", year: "2-digit", timeZone: "UTC" });
 const label = (month: string) => monthLabel.format(new Date(`${month}-01T00:00:00Z`));
 
-export function FinanceCommandCentre({ onOpen }: { onOpen: (section: "Events" | "Memberships" | "Others") => void }) {
+export function FinanceCommandCentre({ onOpen }: { onOpen: (section: "Events" | "Memberships" | "Others" | "Setup") => void }) {
   const [range, setRange] = useState<6 | 12>(12);
   const [attempt, setAttempt] = useState(0);
   const [data, setData] = useState<FinanceOverviewData>();
   const [error, setError] = useState("");
   const [selected, setSelected] = useState("");
+  const [readiness, setReadiness] = useState<{ approved: number; required: number; ready: boolean }>();
+  useEffect(() => { let active = true; api<{readiness:{approved:number;required:number;ready:boolean}}>("/api/staff/finance/setup")
+    .then(result => { if (active) setReadiness(result.readiness); }).catch(() => {});
+    return () => { active = false; }; }, []);
   useEffect(() => {
     let active = true;
     api<FinanceOverviewData>(`/api/staff/finance/overview?months=${range}`)
@@ -79,5 +83,10 @@ export function FinanceCommandCentre({ onOpen }: { onOpen: (section: "Events" | 
         </section>
       </div>
     </div>
+    {readiness && <section className={styles.readiness} aria-label="Finance setup readiness">
+      <div><p className={styles.eyebrow}>First-time setup</p><strong>{readiness.approved} of {readiness.required} sections approved</strong>
+        <p>{readiness.ready ? "Configuration reviewed. Activation of official reports and automatic posting remains separately gated." : "Complete and review the finance settings before official reports or automatic posting can be activated."}</p></div>
+      <button data-custom-control type="button" onClick={() => onOpen("Setup")}>Open guided setup ↗</button>
+    </section>}
   </section>;
 }
