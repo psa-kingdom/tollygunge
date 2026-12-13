@@ -48,3 +48,9 @@ Build with Webpack, TypeScript, ESLint, repository structure check, and local in
 ## After visual acceptance
 
 Create a route-by-route Stage 6 completion matrix and migrate every public, member, auth and administrative route, including nested detail/form states. Stage 7 removes obsolete overrides and completes functional/accessibility validation.
+
+## 13 December 2026 — revised representative dashboard, awaiting review
+
+The user rejected the initial dashboard checkpoint as too close to the previous counter grid. The protected `/admin` route now uses a new executive composition: four compact KPIs, interactive monthly membership growth, approved receipt and outflow analytics, upcoming event capacity, operational priorities, and a collapsed full action queue. A targeted exception to the old global button rule lets chart controls use the new component styling. The UI labels loopback QA figures as synthetic. No other route migration, merge, push, or deployment was performed.
+
+The repeatable fixture scripts `scripts/seed-executive-preview.mts` and `scripts/clear-executive-preview.mts` require the loopback `tpa_modernization` database, port 55439, disabled SSL, and mail sink. The populated local state has 126 synthetic members, 218 registrations across four events, approved finance entries, one submitted member receipt, and three pending profile reviews. The clear script was run to inspect the real zero-data dashboard and the fixture was restored afterward. The Next route loading skeleton was visually inspected while an isolated QA query was held. The route error boundary was visually inspected after that blocked query was cancelled, then the populated dashboard was restored and verified in the browser. The revised dashboard still requires the user's rendered visual approval before Stage 6 begins.

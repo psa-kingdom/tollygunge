@@ -1247,7 +1247,7 @@ button:disabled {
 .workspace-main :is(.crm-filters,.review-toolbar)>* { min-width:0;max-width:100%; }
 .workspace-main :is(.crm-filters,.review-toolbar) label { flex:1 1 160px; }
 .workspace-main :is(.crm-filters,.review-toolbar) :is(input,select) { width:100%; }
-.workspace-main button:not(.button):not(.link-button):not(.text-button):not(.record-list button):not(.review-list button):not(.rich-toolbar button):not(.workspace-tabs button):not(.segmented button):not([data-metric-card]) { border:1px solid var(--line);border-radius:var(--radius-control);padding:10px 14px;background:var(--surface);color:var(--ink); }
+.workspace-main button:not(.button):not(.link-button):not(.text-button):not(.record-list button):not(.review-list button):not(.rich-toolbar button):not(.workspace-tabs button):not(.segmented button):not([data-metric-card]):not(:where(.executive-dashboard button)) { border:1px solid var(--line);border-radius:var(--radius-control);padding:10px 14px;background:var(--surface);color:var(--ink); }
 .workspace-main button:not(:disabled):hover { border-color:var(--accent-text); }
 .workspace-main :is(.notice,.empty-state,.review-empty) { line-height:1.65; }
 .workspace-main [role=alert],.member-content [role=alert] { overflow-wrap:anywhere; }

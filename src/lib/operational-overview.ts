@@ -86,5 +86,23 @@ export async function operationalOverview(roles: string[]) {
         )
       ).rows
     : [];
-  return { metrics, activity, membershipTrend };
+  const financeTrend = hasPermission(roles, "payments:manage")
+    ? (await db.query<{ month: string; receipts: number; expenses: number }>(
+        `WITH months AS (SELECT generate_series(date_trunc('month', current_date) - interval '11 months', date_trunc('month', current_date), interval '1 month')::date AS month)
+         SELECT to_char(months.month, 'YYYY-MM') AS month,
+           coalesce(sum(f.amount_paise) FILTER (WHERE f.kind='receipt'),0)::bigint AS receipts,
+           coalesce(sum(f.amount_paise) FILTER (WHERE f.kind IN ('expenses','refund')),0)::bigint AS expenses
+         FROM months LEFT JOIN tpa.finance_entries f ON f.entry_date >= months.month AND f.entry_date < months.month + interval '1 month' AND f.status='approved'
+         GROUP BY months.month ORDER BY months.month`,
+      )).rows.map((row) => ({ month: row.month, receipts: Number(row.receipts), expenses: Number(row.expenses) }))
+    : [];
+  const upcomingEvents = hasPermission(roles, "events:manage")
+    ? (await db.query<{ id: string; title: string; starts_at: string; capacity: number; registrations: number }>(
+        `SELECT e.id,e.title,e.starts_at,e.capacity,count(r.id)::int AS registrations
+         FROM tpa.events e LEFT JOIN tpa.event_registrations r ON r.event_id=e.id AND r.status='registered'
+         WHERE e.status='published' AND e.starts_at>now()
+         GROUP BY e.id ORDER BY e.starts_at LIMIT 4`,
+      )).rows
+    : [];
+  return { metrics, activity, membershipTrend, financeTrend, upcomingEvents };
 }

@@ -42,6 +42,8 @@ export default async function Admin() {
       subsections={<PortalSubsections />}
       metrics={overview.metrics}
       membershipTrend={overview.membershipTrend}
+      financeTrend={overview.financeTrend}
+      upcomingEvents={overview.upcomingEvents}
       attentionItems={attention}
       workspaceCount={workspaceCount}
       activity={activity}
