@@ -21,9 +21,14 @@ export type Permission =
   | "staff:roles"
   | "finance:read"
   | "finance:approve"
-  | "finance:approve-expenses";
+  | "finance:approve-expenses"
+  | "accounting:read"
+  | "accounting:prepare"
+  | "accounting:review"
+  | "accounting:post"
+  | "accounting:configure";
 const grants: Record<StaffRole, readonly Permission[]> = {
-  super_administrator: ["members:review", "content:publish", "events:manage", "events:delete", "communications:manage", "payments:manage", "documents:review", "staff:manage", "staff:roles", "finance:read", "finance:approve"],
+  super_administrator: ["members:review", "content:publish", "events:manage", "events:delete", "communications:manage", "payments:manage", "documents:review", "staff:manage", "staff:roles", "finance:read", "finance:approve", "accounting:read", "accounting:prepare", "accounting:review", "accounting:post", "accounting:configure"],
   administrator: [
     "members:review",
     "content:publish",
@@ -32,6 +37,7 @@ const grants: Record<StaffRole, readonly Permission[]> = {
     "communications:manage",
     "payments:manage",
     "finance:read",
+    "accounting:read",
     "documents:review",
     "staff:manage",
   ],
@@ -39,8 +45,8 @@ const grants: Record<StaffRole, readonly Permission[]> = {
   content_editor: ["content:publish"],
   event_operator: ["events:manage"],
   communications_operator: ["communications:manage"],
-  finance_operator: ["payments:manage", "finance:read"],
-  finance_approver: ["finance:read", "finance:approve-expenses"],
+  finance_operator: ["payments:manage", "finance:read", "accounting:read", "accounting:prepare"],
+  finance_approver: ["finance:read", "finance:approve-expenses", "accounting:read", "accounting:review", "accounting:post"],
 };
 export function hasPermission(
   userRoles: readonly string[],

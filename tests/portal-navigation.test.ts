@@ -44,6 +44,7 @@ test("member groups include verification, payments and account security at their
     [
       "/member/events",
       "/member/application",
+      "/account/profile",
       "/member/payments",
       "/member/inquiries",
       "/member/settings",

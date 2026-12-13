@@ -4,6 +4,7 @@ node_modules/
 .next-executive-*/
 .next-stakeholder-*/
 .next-sidebar-*/
+.next-finance-*/
 out/
 *.tsbuildinfo
 .env*

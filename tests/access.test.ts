@@ -16,16 +16,21 @@ test("every staff role has exactly its intended permission set", () => {
     "finance:read",
     "finance:approve",
     "finance:approve-expenses",
+    "accounting:read",
+    "accounting:prepare",
+    "accounting:review",
+    "accounting:post",
+    "accounting:configure",
   ];
   const expected = {
     super_administrator: permissions.filter(p => p !== "finance:approve-expenses"),
-    administrator: permissions.filter(p=>p !== "staff:roles" && p !== "finance:approve" && p !== "finance:approve-expenses"),
+    administrator: permissions.filter(p=>p !== "staff:roles" && p !== "finance:approve" && p !== "finance:approve-expenses" && p !== "accounting:prepare" && p !== "accounting:review" && p !== "accounting:post" && p !== "accounting:configure"),
     membership_reviewer: ["members:review", "documents:review"],
     content_editor: ["content:publish"],
     event_operator: ["events:manage"],
     communications_operator: ["communications:manage"],
-    finance_operator: ["payments:manage", "finance:read"],
-    finance_approver: ["finance:read", "finance:approve-expenses"],
+    finance_operator: ["payments:manage", "finance:read", "accounting:read", "accounting:prepare"],
+    finance_approver: ["finance:read", "finance:approve-expenses", "accounting:read", "accounting:review", "accounting:post"],
   };
   for (const role of roles)
     for (const permission of permissions)
