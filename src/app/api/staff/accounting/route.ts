@@ -35,7 +35,7 @@ export async function GET(request: Request) {
       await db.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY");
       const accounts = await db.query("SELECT id,code,name,class,active FROM tpa.ledger_accounts ORDER BY code");
       const periods = await db.query("SELECT id,code,starts_on::text,ends_on::text,status FROM tpa.accounting_periods ORDER BY starts_on DESC");
-      const journals = await db.query(`SELECT j.id,j.period_id,j.entry_date::text,j.narration,j.status,j.version,j.created_by,j.approved_by,j.reversal_of,
+      const journals = await db.query(`SELECT j.id,j.period_id,j.entry_date::text,j.narration,j.status,j.version,j.created_by,j.approved_by,j.reversal_of,j.source_kind,
         p.code AS period_code, coalesce(sum(l.debit_paise),0)::text AS debit_paise,
         coalesce(sum(l.credit_paise),0)::text AS credit_paise
         FROM tpa.journal_entries j JOIN tpa.accounting_periods p ON p.id=j.period_id
@@ -168,12 +168,13 @@ export async function POST(request: Request) {
       const id = uuid(body.id);
       const version = body.version;
       if (!Number.isSafeInteger(version) || Number(version) < 1) throw new OperationError("Refresh the journal before changing it.");
-      const current = await client.query<{status:string;created_by:string;period_id:string;version:number;reversal_of:string|null}>("SELECT status,created_by,period_id,version,reversal_of FROM tpa.journal_entries WHERE id=$1 FOR UPDATE",[id]);
+      const current = await client.query<{status:string;created_by:string;period_id:string;version:number;reversal_of:string|null;source_kind:string|null}>("SELECT status,created_by,period_id,version,reversal_of,source_kind FROM tpa.journal_entries WHERE id=$1 FOR UPDATE",[id]);
       if (!current.rowCount) throw new OperationError("Journal not found.",404);
       if(current.rows[0].version!==version) throw new OperationError("This journal changed. Refresh and try again.",409);
       if(action==="journal.update") {
         if(!["draft","returned"].includes(current.rows[0].status) || current.rows[0].created_by!==actor.id)
           throw new OperationError("Only the creator can revise a draft or returned journal.",403);
+        if(current.rows[0].source_kind) throw new OperationError("Source-linked journal lines are fixed. Reject this entry and prepare a corrected source link.",409);
         const entryDate=date(body.entryDate),narration=text(body.narration,"Narration",1000,1);
         const period=await client.query("SELECT 1 FROM tpa.accounting_periods WHERE id=$1 AND status='open' AND $2::date BETWEEN starts_on AND ends_on FOR SHARE",[current.rows[0].period_id,entryDate]);
         if(!period.rowCount)throw new OperationError("Choose a date in the journal's open period.");
