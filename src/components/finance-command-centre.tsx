@@ -38,7 +38,7 @@ export function FinanceCommandCentre({ onOpen }: { onOpen: (section: "Events" | 
   ];
   return <section className={styles.centre} aria-label="Consolidated operational finance overview">
     <header className={styles.heading}>
-      <div><p className={styles.eyebrow}>Finance intelligence</p><h2>Operational overview</h2>
+      <div><p className={styles.eyebrow}>Finance intelligence</p>
         <p>Approved collections and expenses across association activity.</p></div>
       <div className={styles.range} role="group" aria-label="Finance period">
         {([6, 12] as const).map(value => <button data-custom-control key={value} type="button" aria-pressed={range === value} onClick={() => { setData(undefined); setRange(value); }}>{value} months</button>)}

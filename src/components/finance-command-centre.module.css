@@ -3,7 +3,7 @@
 .heading h2 { margin:2px 0 4px; font-size:clamp(24px,2.5vw,34px); letter-spacing:-.045em; line-height:1.12; }
 .heading p,.panelHeading p { margin:0; }
 .heading > div > p:last-child,.panelHeading > span,.basis { color:var(--muted); font-size:13px; line-height:1.5; }
-.eyebrow { color:var(--link); font-size:10px; font-weight:800; letter-spacing:.11em; text-transform:uppercase; }
+.eyebrow { color:var(--link); font-size:13px; font-weight:800; letter-spacing:.075em; line-height:1.35; text-transform:uppercase; }
 .basis { margin:-7px 0 0; }
 .range { display:flex; padding:3px; border:1px solid var(--line); border-radius:9px; background:var(--surface); }
 .range button { min-height:35px; padding:6px 11px; border:0; border-radius:6px; background:transparent; color:var(--muted); cursor:pointer; font-weight:650; }

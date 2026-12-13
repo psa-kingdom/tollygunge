@@ -142,7 +142,7 @@ export function PaymentsWorkspace() {
             const next = event.key === "Home" ? 0 : event.key === "End" ? views.length - 1 : (index + (event.key === "ArrowRight" ? 1 : -1) + views.length) % views.length;
             setView(views[next]);
             document.getElementById(`payment-category-${next}`)?.focus();
-          }}>{label}</button>)}
+          }}>{label === "Others" ? "Expenses" : label}</button>)}
       </nav>
       <div role="tabpanel" id="payment-category-panel" aria-labelledby={`payment-category-${views.indexOf(view)}`}>
         {view === "Overview" ? <FinanceCommandCentre onOpen={setView} /> : view === "Events" ? <FinanceWorkspace key="events" /> : view === "Others" ? <FinanceWorkspace key="others" general /> : view === "Documents" ? <FinanceDocumentsWorkspace /> : view === "Accounting" ? <AccountingWorkspace /> : view === "Setup" ? <FinanceSetupWorkspace /> : <MembershipPaymentList />}

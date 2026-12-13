@@ -9,7 +9,7 @@ export function WorkspacePageHeading({ workspace, title, description }: {
   description?: string;
 }) {
   return <header className="admin-module-heading" data-module={workspace}>
-    <div><span className="admin-module-eyebrow">Association workspace / {workspace.replaceAll("-", " ")}</span><h1>{title}</h1>{description && <p>{description}</p>}</div>
+    <div><h1>{title}</h1>{description && <p>{description}</p>}</div>
   </header>;
 }
 
