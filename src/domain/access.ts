@@ -26,9 +26,12 @@ export type Permission =
   | "accounting:prepare"
   | "accounting:review"
   | "accounting:post"
-  | "accounting:configure";
+  | "accounting:configure"
+  | "finance_documents:prepare"
+  | "finance_documents:verify"
+  | "finance_documents:approve";
 const grants: Record<StaffRole, readonly Permission[]> = {
-  super_administrator: ["members:review", "content:publish", "events:manage", "events:delete", "communications:manage", "payments:manage", "documents:review", "staff:manage", "staff:roles", "finance:read", "finance:approve", "accounting:read", "accounting:prepare", "accounting:review", "accounting:post", "accounting:configure"],
+  super_administrator: ["members:review", "content:publish", "events:manage", "events:delete", "communications:manage", "payments:manage", "documents:review", "staff:manage", "staff:roles", "finance:read", "finance:approve", "accounting:read", "accounting:prepare", "accounting:review", "accounting:post", "accounting:configure", "finance_documents:prepare", "finance_documents:verify", "finance_documents:approve"],
   administrator: [
     "members:review",
     "content:publish",
@@ -39,6 +42,7 @@ const grants: Record<StaffRole, readonly Permission[]> = {
     "finance:read",
     "accounting:read",
     "accounting:configure",
+    "finance_documents:prepare",
     "documents:review",
     "staff:manage",
   ],
@@ -46,8 +50,8 @@ const grants: Record<StaffRole, readonly Permission[]> = {
   content_editor: ["content:publish"],
   event_operator: ["events:manage"],
   communications_operator: ["communications:manage"],
-  finance_operator: ["payments:manage", "finance:read", "accounting:read", "accounting:prepare"],
-  finance_approver: ["finance:read", "finance:approve-expenses", "accounting:read", "accounting:review", "accounting:post"],
+  finance_operator: ["payments:manage", "finance:read", "accounting:read", "accounting:prepare", "finance_documents:prepare", "finance_documents:verify"],
+  finance_approver: ["finance:read", "finance:approve-expenses", "accounting:read", "accounting:review", "accounting:post", "finance_documents:verify", "finance_documents:approve"],
 };
 export function hasPermission(
   userRoles: readonly string[],

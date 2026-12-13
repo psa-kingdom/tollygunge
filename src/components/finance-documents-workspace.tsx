@@ -1,0 +1,102 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { rupees } from "@/domain/finance";
+import { financeDocumentKinds } from "@/domain/finance-documents";
+import { api } from "./operations-client";
+import styles from "./accounting-workspace.module.css";
+
+type Party = { id:string; kind:string; name:string; email:string|null; tax_identifier:string|null; active:boolean };
+type Document = { id:string; kind:string; document_date:string; due_date:string|null; party_id:string|null; party_name:string|null;
+  reference:string; narration:string; amount_paise:string; tax_paise:string; payment_method:string|null; cost_centre:string|null;
+  status:string; created_by:string; verified_by:string|null; approved_by:string|null; version:number; created_at:string };
+type History = { document_id:string; from_status:string|null; to_status:string; actor_id:string; note:string; recorded_at:string };
+type Data = { parties:Party[]; documents:Document[]; history:History[]; actorId:string;
+  permissions:{prepare:boolean;verify:boolean;approve:boolean};basis:string };
+const initial = {kind:"bill",documentDate:"",dueDate:"",partyId:"",reference:"",narration:"",amount:"",tax:"0",paymentMethod:"",costCentre:""};
+function paise(value:string) {
+  if (!/^\d+(?:\.\d{1,2})?$/.test(value.trim())) throw new Error("Enter an amount in rupees with up to two decimals.");
+  const [whole,fraction=""] = value.trim().split(".");
+  const result=Number(whole)*100+Number(fraction.padEnd(2,"0"));
+  if (!Number.isSafeInteger(result)) throw new Error("Amount is too large.");
+  return result;
+}
+const label = (value:string) => value.replaceAll("_"," ").replace(/^./,first => first.toUpperCase());
+
+export function FinanceDocumentsWorkspace() {
+  const [data,setData]=useState<Data>();
+  const [error,setError]=useState("");
+  const [message,setMessage]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [party,setParty]=useState({kind:"supplier",name:"",email:"",taxIdentifier:""});
+  const [draft,setDraft]=useState(initial);
+  const [editing,setEditing]=useState<{id:string;version:number}|null>(null);
+  const [reviewNote,setReviewNote]=useState<Record<string,string>>({});
+  async function reload(){ setData(await api<Data>("/api/staff/finance/documents")); }
+  useEffect(() => { let active=true; api<Data>("/api/staff/finance/documents")
+    .then(value => { if(active) setData(value); }).catch(cause => { if(active) setError((cause as Error).message); });
+    return () => { active=false; }; },[]);
+  async function run(input:Record<string,unknown>,success:string){
+    setBusy(true);setError("");setMessage("");
+    try{await api("/api/staff/finance/documents",input);await reload();setMessage(success);return true;}
+    catch(cause){setError((cause as Error).message);return false;}
+    finally{setBusy(false);}
+  }
+  if (!data && !error) return <p className={styles.state} role="status">Loading finance documents…</p>;
+  if (!data) return <div className={styles.state} role="alert"><strong>Finance documents are unavailable.</strong><p>{error}</p>
+    <button onClick={() => {setError("");reload().catch(cause => setError((cause as Error).message));}}>Try again</button></div>;
+  const kindsForParty = ["bill","purchase","expense","payment"].includes(draft.kind) ? ["supplier","both"] : ["customer","both"];
+  const selectable = data.parties.filter(item => item.active && kindsForParty.includes(item.kind));
+  return <section className={styles.workspace} aria-label="Finance document workspace">
+    <header className={styles.header}><div><p className={styles.eyebrow}>Finance operations · review queue</p><h2>Documents and counterparties</h2>
+      <p>Prepare bills, invoices and vouchers; verify and approve them with separate people.</p></div></header>
+    <p className={styles.note}>{data.basis} Official numbering, payment execution and tax treatment await reviewed setup.</p>
+    {message && <p className={styles.success} role="status">{message}</p>}{error && <p className={styles.error} role="alert">{error}</p>}
+    <div className={styles.grid}>
+      <section className={styles.panel}><h3>Document queue</h3><p>{data.documents.length} recent documents · newest first</p>
+        {data.documents.length ? <div className={styles.queue}>{data.documents.map(item => <article className={styles.journal} key={item.id}>
+          <div><b>{label(item.kind)} · {item.party_name || "Internal transfer"}</b><span className={styles.status}>{item.status}</span></div>
+          <small>{item.document_date} · {rupees(Number(item.amount_paise))} · {item.narration}</small>
+          <details className={styles.detail}><summary>Details and audit trail</summary><p>Reference: {item.reference || "—"} · Tax component: {rupees(Number(item.tax_paise))} · Due: {item.due_date || "—"}</p>
+            <p>Payment method: {item.payment_method || "—"} · Cost centre: {item.cost_centre || "—"}</p>
+            <ol>{data.history.filter(change => change.document_id===item.id).map((change,index) => <li key={index}>{label(change.to_status)} · {new Date(change.recorded_at).toLocaleString("en-IN")} {change.note && `· ${change.note}`}</li>)}</ol>
+          </details>
+          <div className={styles.actions}>
+            {data.permissions.prepare && item.created_by===data.actorId && ["draft","returned"].includes(item.status) && <button disabled={busy} onClick={() => run({action:"document.submit",id:item.id,version:item.version},"Document submitted for verification.")}>Submit</button>}
+            {data.permissions.prepare && item.created_by===data.actorId && ["draft","returned"].includes(item.status) && <button disabled={busy} onClick={() => {setEditing({id:item.id,version:item.version});setDraft({kind:item.kind,documentDate:item.document_date,dueDate:item.due_date || "",partyId:item.party_id || "",reference:item.reference,narration:item.narration,amount:(Number(item.amount_paise)/100).toFixed(2),tax:(Number(item.tax_paise)/100).toFixed(2),paymentMethod:item.payment_method || "",costCentre:item.cost_centre || ""});}}>Revise</button>}
+            {data.permissions.verify && item.created_by!==data.actorId && item.status==="submitted" && <button disabled={busy} onClick={() => run({action:"document.verify",id:item.id,version:item.version},"Document verified.")}>Verify</button>}
+            {data.permissions.approve && ![item.created_by,item.verified_by].includes(data.actorId) && item.status==="verified" && <button disabled={busy} onClick={() => run({action:"document.approve",id:item.id,version:item.version},"Document approved; ledger posting remains gated.")}>Approve</button>}
+            {data.permissions.verify && item.created_by!==data.actorId && ["submitted","verified"].includes(item.status) && <><input aria-label={`Reason to return ${item.kind} document`} placeholder="Reason to return" value={reviewNote[item.id] || ""} onChange={event => setReviewNote({...reviewNote,[item.id]:event.target.value})} /><button disabled={busy || !reviewNote[item.id]?.trim()} onClick={() => run({action:"document.return",id:item.id,version:item.version,note:reviewNote[item.id]},"Document returned for clarification.")}>Return</button></>}
+            {data.permissions.approve && ![item.created_by,item.verified_by].includes(data.actorId) && ["submitted","verified"].includes(item.status) && <button disabled={busy || !reviewNote[item.id]?.trim()} onClick={() => run({action:"document.reject",id:item.id,version:item.version,note:reviewNote[item.id]},"Document rejected with an audit note.")}>Reject</button>}
+          </div>
+        </article>)}</div> : <p className={styles.empty}>No finance documents yet. Start with a supplier or customer, then prepare a draft.</p>}
+      </section>
+      <section className={styles.panel}><h3>Counterparties</h3><p>Suppliers and customers are operational records. Setup proposals remain separate until approved.</p>
+        {data.parties.length ? <div className={styles.queue}>{data.parties.map(item => <div className={styles.journal} key={item.id}><b>{item.name}</b><small>{label(item.kind)}{item.email ? ` · ${item.email}` : ""}</small></div>)}</div>
+          : <p className={styles.empty}>No counterparties recorded.</p>}
+        {data.permissions.prepare && <><h3>Add a counterparty</h3><div className={styles.formGrid}>
+          <label>Type<select value={party.kind} onChange={event => setParty({...party,kind:event.target.value})}><option value="supplier">Supplier</option><option value="customer">Customer</option><option value="both">Both</option></select></label>
+          <label>Name<input value={party.name} maxLength={160} onChange={event => setParty({...party,name:event.target.value})} /></label>
+          <label>Email (optional)<input type="email" value={party.email} maxLength={254} onChange={event => setParty({...party,email:event.target.value})} /></label>
+          <label>Tax identifier (optional)<input value={party.taxIdentifier} maxLength={32} onChange={event => setParty({...party,taxIdentifier:event.target.value})} /></label></div>
+          <button disabled={busy || party.name.trim().length<2} onClick={() => run({action:"party.create",...party},"Counterparty added.")}>Add counterparty</button></>}
+      </section>
+    </div>
+    {data.permissions.prepare && <section className={styles.panel}><h3>{editing ? "Revise document" : "Prepare a document"}</h3><p>Drafts can be prepared before setup approval. Amounts and tax are entered as rupees.</p>
+      <div className={styles.formGrid}>
+        <label>Type<select value={draft.kind} onChange={event => setDraft({...draft,kind:event.target.value,partyId:""})}>{financeDocumentKinds.map(kind => <option key={kind} value={kind}>{label(kind)}</option>)}</select></label>
+        <label>Document date<input type="date" value={draft.documentDate} onChange={event => setDraft({...draft,documentDate:event.target.value})} /></label>
+        <label>Due date (optional)<input type="date" value={draft.dueDate} onChange={event => setDraft({...draft,dueDate:event.target.value})} /></label>
+        {draft.kind!=="contra" && <label>Counterparty<select value={draft.partyId} onChange={event => setDraft({...draft,partyId:event.target.value})}><option value="">Choose a {kindsForParty[0]}</option>{selectable.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>}
+        <label>Gross amount ₹<input inputMode="decimal" value={draft.amount} onChange={event => setDraft({...draft,amount:event.target.value})} /></label>
+        <label>Tax component ₹<input inputMode="decimal" value={draft.tax} onChange={event => setDraft({...draft,tax:event.target.value})} /></label>
+        <label>Reference<input value={draft.reference} maxLength={120} onChange={event => setDraft({...draft,reference:event.target.value})} /></label>
+        <label>Payment method<input value={draft.paymentMethod} maxLength={80} onChange={event => setDraft({...draft,paymentMethod:event.target.value})} /></label>
+        <label>Cost centre<input value={draft.costCentre} maxLength={80} onChange={event => setDraft({...draft,costCentre:event.target.value})} /></label>
+        <label className={styles.wide}>Narration<input value={draft.narration} maxLength={1000} onChange={event => setDraft({...draft,narration:event.target.value})} /></label>
+      </div><button className={styles.primary} disabled={busy} onClick={() => {try{run({action:editing ? "document.update" : "document.create",...editing,...draft,amountPaise:paise(draft.amount),taxPaise:paise(draft.tax)},"Draft document saved.").then(saved => {if(saved){setEditing(null);setDraft(initial);}});}
+        catch(cause){setError((cause as Error).message);}}}>{editing ? "Save revision" : "Save draft"}</button>
+      {editing && <button type="button" disabled={busy} onClick={() => {setEditing(null);setDraft(initial);}}>Cancel revision</button>}
+    </section>}
+  </section>;
+}
