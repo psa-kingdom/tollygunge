@@ -3,6 +3,7 @@ node_modules/
 .next-modernization/
 .next-executive-*/
 .next-stakeholder-*/
+.next-sidebar-*/
 out/
 *.tsbuildinfo
 .env*

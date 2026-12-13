@@ -501,18 +501,19 @@
 
 /* Compact navigation gives the operational canvas the first viewport. */
 @media (min-width: 801px) {
+  /* Mouse clicks keep link focus; only visible keyboard focus may hold the rail open. */
   .horizontal.horizontal:global(.staff-shell) { padding-left: 86px; transition: padding-left 220ms var(--portal-ease); }
-  .horizontal.horizontal:global(.staff-shell):has(:global(.portal-content > .portal-navigation:is(:hover, :focus-within))) { padding-left: 214px; }
+  .horizontal.horizontal:global(.staff-shell):has(:global(.portal-content > .portal-navigation:is(:hover, :has(:focus-visible)))) { padding-left: 214px; }
   .horizontal.horizontal:global(.staff-shell) :global(.portal-content > .portal-navigation) {
     width: 62px; padding: 82px 8px 16px; transition: width 220ms var(--portal-ease);
   }
-  .horizontal.horizontal:global(.staff-shell) :global(.portal-content > .portal-navigation:is(:hover, :focus-within)) { width: 190px; }
+  .horizontal.horizontal:global(.staff-shell) :global(.portal-content > .portal-navigation:is(:hover, :has(:focus-visible))) { width: 190px; }
   .horizontal.horizontal:global(.staff-shell) :global(.portal-content > .portal-navigation::before) { content: "TPA"; left: 16px; }
-  .horizontal.horizontal:global(.staff-shell) :global(.portal-content > .portal-navigation:is(:hover, :focus-within)::before) { content: "TPA / ADMIN"; }
+  .horizontal.horizontal:global(.staff-shell) :global(.portal-content > .portal-navigation:is(:hover, :has(:focus-visible))::before) { content: "TPA / ADMIN"; }
   .horizontal.horizontal:global(.staff-shell) :global(.portal-navigation a) {
     overflow: hidden; gap: 14px; width: 44px; padding: 10px 13px; font-size: 0; white-space: nowrap;
   }
-  .horizontal.horizontal:global(.staff-shell) :global(.portal-content > .portal-navigation:is(:hover, :focus-within) a) { width: 100%; font-size: 13px; }
+  .horizontal.horizontal:global(.staff-shell) :global(.portal-content > .portal-navigation:is(:hover, :has(:focus-visible)) a) { width: 100%; font-size: 13px; }
 }
 @media (prefers-reduced-motion: reduce) and (min-width: 801px) {
   .horizontal.horizontal:global(.staff-shell), .horizontal.horizontal:global(.staff-shell) :global(.portal-content > .portal-navigation) { transition: none; }
@@ -1209,7 +1210,7 @@
 .horizontal.horizontal:global(.staff-shell) :global(.portal-navigation a:hover:not([aria-current="page"])) { background: #1d395c; color: #fff; transform: none; }
 .horizontal.horizontal:global(.staff-shell) :global(.portal-navigation a:focus-visible) { outline: 2px solid #c8ad70; outline-offset: -2px; }
 @media (min-width: 801px) {
-  .horizontal.horizontal:global(.staff-shell) :global(.portal-content > .portal-navigation:is(:hover, :focus-within)::before) { content: "WORKSPACE"; letter-spacing: .12em; }
+  .horizontal.horizontal:global(.staff-shell) :global(.portal-content > .portal-navigation:is(:hover, :has(:focus-visible))::before) { content: "WORKSPACE"; letter-spacing: .12em; }
 }
 @media (max-width: 520px) {
   .horizontal.horizontal :global(.portal-brand-row .portal-wordmark .brand-wordmark-name) { font-size: 16px; }
