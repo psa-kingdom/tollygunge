@@ -412,7 +412,7 @@
 /* Executive staff workspace. Member pages retain their own navigation. */
 .horizontal.horizontal:global(.staff-shell) {
   --portal-active: var(--tpa-soft-blue);
-  --portal-hover: #f0f4fc;
+  --portal-hover: #e7edeb;
   padding-left: 208px;
   background: var(--paper);
 }
@@ -424,7 +424,7 @@
 .horizontal.horizontal:global(.staff-shell) :global(.portal-topbar) {
   position: sticky; top: 0; z-index: 65; height: 68px; min-height: 68px;
   padding: 10px clamp(22px, 3vw, 48px); border-bottom: 1px solid var(--line);
-  background: rgb(255 255 255 / 87%); backdrop-filter: blur(18px);
+  background: rgb(237 241 238 / 90%); backdrop-filter: blur(18px);
 }
 :global(html[data-color-mode="dark"]) .horizontal.horizontal:global(.staff-shell) :global(.portal-topbar) { background: rgb(25 40 62 / 87%); }
 .horizontal.horizontal:global(.staff-shell) :global(.portal-brand-row .brand-name) { font-size: 20px; }
@@ -432,21 +432,21 @@
   position: fixed; left: 12px; top: 12px; bottom: 12px; z-index: 80;
   display: flex; flex-direction: column; justify-content: flex-start; gap: 6px;
   width: 184px; height: auto; padding: 92px 10px 16px; overflow-y: auto; overflow-x: hidden;
-  border: 1px solid #213d63; border-radius: 18px; background: var(--tpa-navy);
-  box-shadow: 0 16px 36px rgb(17 41 70 / 18%);
+  border: 1px solid #324852; border-radius: 18px; background: var(--tpa-navy);
+  box-shadow: 0 16px 36px rgb(25 44 56 / 18%);
 }
 .horizontal.horizontal:global(.staff-shell) :global(.portal-content > .portal-navigation::before) {
   content: "TPA  /  ADMIN"; position: absolute; top: 32px; left: 19px;
-  color: #b4c9eb; font-size: 10px; font-weight: 800; letter-spacing: .17em;
+  color: var(--tpa-gold); font-size: 10px; font-weight: 800; letter-spacing: .17em;
 }
 .horizontal.horizontal:global(.staff-shell) :global(.portal-navigation a) {
   display: flex; justify-content: flex-start; gap: 12px; width: 100%; min-height: 45px;
-  padding: 10px 14px; border-radius: 12px; color: #c5d4ec; font-size: 13px;
+  padding: 10px 14px; border-radius: 12px; color: #d7e2e2; font-size: 13px;
   transition: background 180ms ease, color 180ms ease, transform 180ms ease;
 }
 .horizontal.horizontal:global(.staff-shell) :global(.portal-navigation a .portal-icon) { width: 17px; height: 17px; flex: none; }
 .horizontal.horizontal:global(.staff-shell) :global(.portal-navigation a:hover) {
-  background: #25466f; color: white; transform: translateX(2px);
+  background: #294452; color: white; transform: translateX(2px);
 }
 .horizontal.horizontal:global(.staff-shell) :global(.portal-navigation a[aria-current="page"]) {
   background: #e8eef9; color: #112946; font-weight: 750;
@@ -465,7 +465,7 @@
   display: flex; justify-content: space-between; align-items: end; gap: 24px; margin: 6px 0 24px;
 }
 .horizontal.horizontal:global(.staff-shell) :global(.executive-heading span:first-child) {
-  color: var(--link); font-size: 11px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--tpa-gold-text); font-size: 11px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase;
 }
 .horizontal.horizontal:global(.staff-shell) :global(.executive-heading h2) {
   margin: 8px 0 7px; font-size: clamp(32px, 3.4vw, 49px); line-height: 1.05; letter-spacing: -.055em;
@@ -556,7 +556,7 @@
   --module-accent: var(--link); display:flex; align-items:center; gap:14px; margin: 0 0 9px;
 }
 .horizontal.horizontal:global(.staff-shell) :global(.admin-module-heading::before) {
-  display:none;
+  display:block; width:24px; height:2px; flex:none; border-radius:2px; background:var(--tpa-gold);
 }
 .horizontal.horizontal:global(.staff-shell) :global(.admin-module-heading h1) { margin:0; color:var(--module-accent); font-size:clamp(20px,2vw,26px); font-weight:800; letter-spacing:.055em; line-height:1.13; text-transform:uppercase; }
 .horizontal.horizontal:global(.staff-shell) :global(.admin-module-heading p) { margin:4px 0 0; color:var(--muted); font-size:12px; }
@@ -1205,9 +1205,9 @@
 .horizontal.horizontal :global(.portal-brand-row .portal-wordmark) { gap: 0; }
 .horizontal.horizontal :global(.portal-brand-row .portal-wordmark .brand-wordmark-name) { font-size: 19px; line-height: 1; }
 .horizontal.horizontal :global(.portal-brand-row .portal-wordmark .brand-wordmark-description) { font-size: 10px; line-height: 1.3; letter-spacing: 0; }
-.horizontal.horizontal:global(.staff-shell) :global(.portal-navigation a[aria-current="page"]) { background: #28476b; color: #fff; box-shadow: inset 2px 0 var(--tpa-gold); }
-.horizontal.horizontal:global(.staff-shell) :global(.portal-navigation a:hover:not([aria-current="page"])) { background: #1d395c; color: #fff; transform: none; }
-.horizontal.horizontal:global(.staff-shell) :global(.portal-navigation a:focus-visible) { outline: 2px solid #c8ad70; outline-offset: -2px; }
+.horizontal.horizontal:global(.staff-shell) :global(.portal-navigation a[aria-current="page"]) { background: #324b55; color: #fff; box-shadow: inset 3px 0 var(--tpa-gold); }
+.horizontal.horizontal:global(.staff-shell) :global(.portal-navigation a:hover:not([aria-current="page"])) { background: #294452; color: #fff; transform: none; }
+.horizontal.horizontal:global(.staff-shell) :global(.portal-navigation a:focus-visible) { outline: 2px solid var(--tpa-gold); outline-offset: -2px; }
 @media (min-width: 801px) {
   .horizontal.horizontal:global(.staff-shell) :global(.portal-content > .portal-navigation:is(:hover, :has(:focus-visible))::before) { content: "WORKSPACE"; letter-spacing: .12em; }
 }

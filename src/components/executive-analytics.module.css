@@ -16,6 +16,6 @@
 /* The accepted composition uses quieter institutional accents and clearer type. */
 .dashboard{--executive-blue:var(--tpa-blue);--executive-green:var(--tpa-teal);--executive-orange:var(--tpa-gold);--executive-outflow:var(--tpa-chart-outflow)}
 .header h2{font-size:clamp(34px,3vw,44px);letter-spacing:-.035em}
-.eyebrow{letter-spacing:.09em}
+.eyebrow{color:var(--tpa-gold-text);letter-spacing:.09em}
 .barPair i+i,.expenseKey{background:var(--executive-outflow)}
 .financeReadout,.chartReadout{font-variant-numeric:tabular-nums}
