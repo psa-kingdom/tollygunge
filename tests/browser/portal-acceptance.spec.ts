@@ -95,7 +95,7 @@ test("production portal header fits without a deployment badge", async ({
             review.locator(".portal-brand-row > [data-tone]"),
           ).toHaveCount(0);
           await expect(
-            review.locator(".portal-brand-row .brand-name"),
+            review.locator(".portal-brand-row .brand-wordmark-name"),
           ).toBeVisible();
           await review.evaluate(() => document.fonts.ready);
           const bounds = await review.evaluate(() => {
@@ -261,9 +261,7 @@ test("all staff roles retain navigation, direct route, API and preview boundarie
     for (const route of adminRoutes.filter(
       (route) => !route.includes("?") && route !== "/admin",
     ))
-      expect((await page.goto(route))?.status(), `${role} ${route}`).toBe(
-        allowed.has(route) ? 200 : 404,
-      );
+      await routeBoundary(page,route,allowed.has(route));
     for (const [endpoint, permission] of [
       ["members?view=register", "members:review"],
       ["content", "content:publish"],
@@ -598,14 +596,13 @@ test("directory and participant routes retain all staff permission boundaries", 
       const eventsAllowed = hasPermission([role], "events:manage");
       const events = await page.request.get("/api/staff/events");
       expect(events.status()).toBe(eventsAllowed ? 200 : 403);
-      expect((await page.goto("/admin/workspaces/members?kind=participant"))?.status())
-        .toBe(allowed ? 200 : 404);
+      await routeBoundary(page,"/admin/workspaces/members?kind=participant",allowed);
       if (allowed) {
         await expect(page.getByRole("heading", { name: "Participants", exact: true })).toBeVisible();
         await expect(page.getByRole("button", { name: "Email selected participants" }))
           .toHaveCount(hasPermission([role], "communications:manage") ? 1 : 0);
       }
-      expect((await page.goto("/admin/workspaces/events"))?.status()).toBe(eventsAllowed ? 200 : 404);
+      await routeBoundary(page,"/admin/workspaces/events",eventsAllowed);
 
     } finally {
       await context.close();
@@ -660,11 +657,11 @@ test("TPA brand, membership navigation and signup fit all target widths", async 
       for (const width of [320, 390, 768, 1024, 1440]) {
         await page.setViewportSize({ width, height: 932 });
         await page.goto("/member/application");
-        await expect(page.locator(".portal-brand-row .brand-name")).toHaveText(
-          "TPA",
+        await expect(page.locator(".portal-brand-row .brand-wordmark-name")).toHaveText(
+          "Tollygunge",
         );
         await expect(
-          page.locator(".portal-brand-row .brand-name"),
+          page.locator(".portal-brand-row .brand-wordmark-name"),
         ).toBeVisible();
         const rects=await page.evaluate(()=>{
           const tabs=document.querySelector(".application-topline .portal-subsections")!.getBoundingClientRect();
@@ -733,3 +730,9 @@ test("participant records reflow at all five widths in both appearances", async 
     }
   }
 });
+
+async function routeBoundary(page: import("@playwright/test").Page,route:string,allowed:boolean){
+ const response=await page.goto(route);
+ if(allowed) expect(response?.status()).toBe(200);
+ else {expect([200,404]).toContain(response?.status());await expect(page.getByRole("heading",{name:"A little off the beaten path.",exact:true})).toBeVisible();await expect(page.locator('meta[name="robots"]').first()).toHaveAttribute("content",/noindex/);await expect(page.locator('[data-workspace]')).toHaveCount(0);}
+}

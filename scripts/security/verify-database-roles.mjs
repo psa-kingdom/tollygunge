@@ -13,6 +13,7 @@ try{for(const mode of ['fresh','upgrade']){
   if(mode==='upgrade')migrate('admin','029');
   await provision(env,{empty:true});migrate('migration');migrate('migration');await provision(env);
   const db=new Pool({connectionString:url.href,ssl:false});try{await db.query('CREATE TABLE tpa.future_permission_probe(id integer)');}finally{await db.end();}
+  await assert.rejects(provision(env),/New application objects require explicit permission-manifest review: tpa.future_permission_probe/);
   const checks=await verifyRoles(env);results.push({mode,passed:true,checks,migrationIdentitySeparate:true,migrationsRepeatable:true});
  }finally{
   if(created){

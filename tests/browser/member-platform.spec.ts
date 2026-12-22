@@ -627,14 +627,14 @@ test("responsive visual evidence includes light, dark, long fields and zoom", as
     exact: true,
   });
   await expect(nav).toBeVisible();
-  await nav.getByRole("link", { name: "Profile", exact: true }).focus();
+  await nav.getByRole("link", { name: "Membership", exact: true }).focus();
   await expect(
-    nav.getByRole("link", { name: "Profile", exact: true }),
+    nav.getByRole("link", { name: "Membership", exact: true }),
   ).toBeFocused();
   await expect(
     page
-      .getByRole("navigation", { name: "Profile sections", exact: true })
-      .getByRole("link", { name: "Security", exact: true }),
+      .getByRole("navigation", { name: "Membership sections", exact: true })
+      .getByRole("link", { name: "Profile", exact: true }),
   ).toBeVisible();
   await page.evaluate(() => (document.documentElement.style.zoom = "2"));
   await noOverflow(page);

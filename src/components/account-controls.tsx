@@ -178,9 +178,9 @@ export function AccountControls({
                         letterSpacing: "0.06em",
                         padding: "2px 8px",
                         borderRadius: 9999,
-                        background: "rgba(250, 204, 21, 0.15)",
-                        color: "#facc15",
-                        border: "1px solid rgba(250, 204, 21, 0.35)",
+                        background: "var(--status-warning-bg)",
+                        color: "var(--status-warning)",
+                        border: "1px solid currentColor",
                         flexShrink: 0,
                       }}
                     >

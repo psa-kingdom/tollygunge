@@ -81,7 +81,17 @@ try {
  await upload(past.id,'finance',4,403);
  const archived=await api('/api/staff/event-assets',{...resources.attended,eventId:past.id,selectedMembers:[],status:'archived'});assert.equal((await fetch(base+'/api/event-assets/'+archived.id,{headers:{Cookie:'better-auth.session_token='+cookies[1]}})).status,404);
  await api('/api/staff/event-assets',{...resources.attended,eventId:past.id,selectedMembers:[],status:'published'},0,409);
- await db.query('UPDATE tpa.events SET completed_at=now() WHERE id=$1',[past.id]);await api('/api/staff/event-assets',{...archived,eventId:past.id,selectedMembers:[],status:'published'},0,409);await db.query('UPDATE tpa.events SET completed_at=NULL WHERE id=$1',[past.id]);
+ for(const state of ['completed','archived','cancelled']){
+  await db.query("UPDATE tpa.events SET completed_at=CASE WHEN $2='completed' THEN now() END,archived_at=CASE WHEN $2='archived' THEN now() END,status=CASE WHEN $2='cancelled' THEN 'cancelled' ELSE 'published' END WHERE id=$1",[past.id,state]);
+  const beforeObjects=objects.size;
+  const beforeAudit=(await db.query("SELECT count(*)::int n FROM tpa.audit_events WHERE action='event.asset_saved'")).rows[0].n;
+  await api('/api/staff/event-assets',{...archived,eventId:past.id,selectedMembers:[],status:'published'},0,409);
+  await upload(past.id,'members',0,409);
+  assert.equal(objects.size,beforeObjects,'Closed event must reject uploads before storage');
+  assert.equal((await db.query('SELECT version FROM tpa.event_assets WHERE id=$1',[archived.id])).rows[0].version,archived.version);
+  assert.equal((await db.query("SELECT count(*)::int n FROM tpa.audit_events WHERE action='event.asset_saved'")).rows[0].n,beforeAudit);
+ }
+ await db.query("UPDATE tpa.events SET completed_at=NULL,archived_at=NULL,status='published' WHERE id=$1",[past.id]);
  failPut=true;const before=objects.size;await upload(past.id,'members',0,503);failPut=false;assert.equal(objects.size,before);
  const link=await api('/api/staff/event-assets',{eventId:past.id,title:'Workshop recording',description:'',type:'other',eligibility:'attended',status:'published',url:'https://example.invalid/recording'});
  assert.equal((await fetch(base+'/api/event-assets/'+link.id,{redirect:'manual',headers:{Cookie:'better-auth.session_token='+cookies[1]}})).status,303);assert.equal((await fetch(base+'/api/event-assets/'+link.id,{redirect:'manual',headers:{Cookie:'better-auth.session_token='+cookies[2]}})).status,404);pass('Private upload/streaming, all audience rules, finance isolation, archive/conflicts, completion guards and storage failure compensation');
@@ -115,7 +125,10 @@ try {
  for(const width of [1440,768,390]){
   const context=await browser.newContext({viewport:{width,height:1000},acceptDownloads:true});await context.addCookies([{name:'better-auth.session_token',value:cookies[0],url:base}]);const page=await context.newPage();page.on('pageerror',err=>evidence.browserErrors.push(err.message));
   const retired=await page.goto(base+'/admin/workspaces/flyers?id='+e.id);
-  assert.equal(retired?.status(),404);
+  assert.ok(retired && [200,404].includes(retired.status()));
+  await expect(page.getByRole('heading',{name:'A little off the beaten path.',exact:true})).toBeVisible();
+  await expect(page.locator('meta[name="robots"]').first()).toHaveAttribute('content',/noindex/);
+  await expect(page.getByText(e.title,{exact:true})).toHaveCount(0);
   await page.goto(base+'/flyers/'+variant.id);
   await expect(page.getByText('Updated canonical workshop',{exact:true}).first()).toBeVisible();
   await page.screenshot({path:`${dir}/public-flyer-${width}.png`,fullPage:true});

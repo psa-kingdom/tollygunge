@@ -127,6 +127,7 @@ test("staff header, command search, record links and all admin layouts remain us
   if (info.project.name === "desktop")
     await page.setViewportSize({ width: 1123, height: 930 });
   await page.goto("/admin");
+  await page.getByText("Complete action queue", { exact: false }).click();
   await expect(
     page.getByRole("heading", { name: "Needs attention" }),
   ).toBeVisible();
@@ -162,6 +163,7 @@ test("staff header, command search, record links and all admin layouts remain us
     (g) => g.items,
   )) {
     await page.goto(destination.href);
+    await expect(page.locator("main")).toHaveCount(1);
     await expect(page.locator("main")).toBeVisible();
     await noOverflow(page);
   }
@@ -363,10 +365,11 @@ test("finance event list empty states and populated tables are keyboard accessib
   for(const width of widths){
     populated=false;
     await page.setViewportSize({width,height:900});await page.goto("/admin/workspaces/payments");
+    await page.getByRole("tab",{name:"Events",exact:true}).click();
     await expect(page.getByText("No events yet.",{exact:true})).toBeVisible();
     await noOverflow(page);
     await page.screenshot({path:info.outputPath(`empty-finance-${width}.png`),fullPage:true});
-    populated=true;await page.reload();await page.getByRole("button",{name:"List view",exact:true}).click();
+    populated=true;await page.reload();await page.getByRole("tab",{name:"Events",exact:true}).click();await page.getByRole("button",{name:"List view",exact:true}).click();
     const region=page.getByRole("region",{name:"Event finance list",exact:true}),table=region.getByRole("table");
     await expect(table.getByRole("link",{name:"Synthetic event",exact:true})).toBeVisible();
     await region.focus();await expect(region).toBeFocused();

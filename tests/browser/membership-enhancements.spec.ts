@@ -5,7 +5,7 @@ import { initialFields } from "../../src/domain/verification";
 let bundle: string;
 let fixtureCss: string;
 test.beforeAll(async () => {
-  const result = await build({ stdin: { contents: `import React from 'react'; import {createRoot} from 'react-dom/client'; import {ApplicationDraft} from './src/components/application-draft'; import styles from './src/components/portal-theme.module.css'; createRoot(document.getElementById('root')).render(<div className={styles.portal}><ApplicationDraft name="Sample Member" userId="synthetic" /></div>);`, resolveDir: process.cwd(), loader: "tsx" }, outfile: "fixture.js", bundle: true, write: false, platform: "browser", jsx: "automatic", define: { "process.env": "{}", "process.env.NODE_ENV": '"production"' }, plugins: [{ name: "navigation-fixture", setup(b) { b.onResolve({ filter: /^next\/navigation$/ }, () => ({ path: "navigation", namespace: "fixture" })); b.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({ contents: 'export const useRouter=()=>({push:()=>{},refresh:()=>{}});', loader: "js" })); } }] });
+  const result = await build({ stdin: { contents: `import React from 'react'; import {createRoot} from 'react-dom/client'; import {ApplicationDraft} from './src/components/application-draft'; import styles from './src/components/portal-theme.module.css'; createRoot(document.getElementById('root')).render(<div className={styles.portal}><ApplicationDraft name="Sample Member" userId="synthetic" /></div>);`, resolveDir: process.cwd(), loader: "tsx" }, outfile: "fixture.js", bundle: true, write: false, platform: "browser", jsx: "automatic", define: { "process.env": "{}", "process.env.NODE_ENV": '"production"' }, plugins: [{ name: "navigation-fixture", setup(b) { b.onResolve({ filter: /^next\/navigation$/ }, () => ({ path: "navigation", namespace: "fixture" })); b.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({ contents: 'export const useRouter=()=>({push:()=>{},refresh:()=>{}}); export const usePathname=()=>"/member/application"; export const useSearchParams=()=>new URLSearchParams();', loader: "js" })); } }] });
   fixtureCss = result.outputFiles.find(file => file.path.endsWith(".css"))!.text;
   bundle = result.outputFiles.find(file => file.path.endsWith(".js"))!.text;
 });
@@ -58,7 +58,7 @@ test("personal photo, gender, review labels and mandatory drawn signature", asyn
   expect(submissions).toBe(0);
   await expect(page.getByRole("img",{name:"Recent photograph",exact:true})).toBeVisible();
   await expect(page.getByText("Transgender", { exact: true })).toBeVisible();
-  const downloadPromise = page.waitForEvent("download");
+  const downloadPromise = page.waitForEvent("download", { predicate: file => file.suggestedFilename() === "tpa-membership-declaration.pdf" });
   await page.getByRole("button", {name:"Preview form to sign",exact:true}).click();
   await page.getByRole("link", { name: "Download PDF", exact: true }).click();
   expect((await downloadPromise).suggestedFilename()).toBe("tpa-membership-declaration.pdf");

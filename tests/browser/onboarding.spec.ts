@@ -523,8 +523,11 @@ test(
       await expect(page.getByText("Journal articles, Research", { exact: true })).toBeVisible();
       await expect(page.getByText("Courier", { exact: true })).toBeVisible();
       await page.getByLabel("Place", { exact: true }).fill("Kolkata");
-      const download = page.waitForEvent("download");
       await page.getByRole("button", { name: "Preview form to sign", exact: true }).click();
+      await expect(page.getByRole("link", { name: "Download PDF", exact: true })).toBeVisible();
+      // Headless Chromium may download the iframe's blob as well. Capture the
+      // explicit named download, rather than that PDF-viewer fallback.
+      const download = page.waitForEvent("download", { predicate: file => file.suggestedFilename() === "tpa-membership-declaration.pdf" });
       await page.getByRole("link", { name: "Download PDF", exact: true }).click();
       const declaration = await download;
       expect(declaration.suggestedFilename()).toBe("tpa-membership-declaration.pdf");

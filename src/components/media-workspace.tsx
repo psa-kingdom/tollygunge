@@ -199,8 +199,9 @@ export function MediaWorkspace({
           >
             {!selected && (
               <label>
-                Image (JPEG/PNG, up to 5 MB)
+                Image (JPEG/PNG, up to 5 MB) *
                 <input
+                  aria-label="Image (JPEG/PNG, up to 5 MB)"
                   type="file"
                   accept="image/jpeg,image/png"
                   required
@@ -209,8 +210,9 @@ export function MediaWorkspace({
               </label>
             )}
             <label>
-              Title
+              Title *
               <input
+                aria-label="Title"
                 required
                 minLength={3}
                 maxLength={120}
@@ -219,8 +221,9 @@ export function MediaWorkspace({
               />
             </label>
             <label>
-              Category
+              Category *
               <input
+                aria-label="Category"
                 required
                 minLength={3}
                 maxLength={60}
@@ -241,8 +244,9 @@ export function MediaWorkspace({
               />
             </label>
             <label>
-              Accessible image description
+              Accessible image description *
               <textarea
+                aria-label="Accessible image description"
                 required
                 minLength={5}
                 maxLength={240}

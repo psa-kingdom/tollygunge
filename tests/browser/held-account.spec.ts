@@ -181,7 +181,9 @@ test("held account is visible, activates only after release, and retains private
     await expect(page.getByText('Template approved. No invitations were sent.',{exact:false})).toBeVisible();
     expect((await db.query('SELECT count(*)::int n FROM tpa.onboarding_mail WHERE user_id=$1',[user])).rows[0].n).toBe(0);
     await page.goto('/admin');
-    await page.getByRole('link',{name:/Invitations held/}).click();
+    await page.getByRole('navigation',{name:'Staff navigation',exact:true}).getByRole('link',{name:'Directory',exact:true}).click();
+    await expect(page.getByRole('button',{name:'Next members',exact:true})).toBeVisible();
+    await page.getByRole('combobox',{name:'Invitations',exact:true}).selectOption('held');
     await expect(page.getByRole('combobox',{name:'Invitations',exact:true})).toHaveValue('held');
     const invitee = await findHeldMember();
     await page.getByRole("button", { name: "Send invitations", exact: true }).click();

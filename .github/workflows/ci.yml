@@ -41,6 +41,7 @@ jobs:
         if: always()
         with:
           name: runtime-container
+          include-hidden-files: true
           path: |
             runtime-container.json*
             .local/launch-readiness/container-roles/

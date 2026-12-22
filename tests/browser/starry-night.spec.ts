@@ -8,7 +8,7 @@ test.use({
 
 for (const mode of ["light", "dark"] as const) {
   for (const width of [320, 768, 1440]) {
-    test(`Starry Night ${mode} keeps portal roles and fits ${width}px`, async ({ page }) => {
+    test(`Association palette ${mode} keeps portal roles and fits ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/preview/admin");
       const portal = page.locator(".staff-shell");
@@ -23,15 +23,15 @@ for (const mode of ["light", "dark"] as const) {
           .map((name) => [name, style.getPropertyValue(name).trim()]));
       });
       expect(colors).toEqual({
-        "--paper": mode === "light" ? "#f5f7fa" : "#181a24",
-        "--surface": mode === "light" ? "#e3eaf2" : "#23243a",
-        "--action-bg": "#3a5ba0",
-        "--secondary-bg": mode === "light" ? "#f7c873" : "#ffe066",
+        "--paper": mode === "light" ? "#edf1ee" : "#101f2a",
+        "--surface": mode === "light" ? "#fff" : "#192c38",
+        "--action-bg": "#17364e",
+        "--secondary-bg": mode === "light" ? "#e3ebe9" : "#2a4578",
       });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-      const active = page.locator('.portal-topbar .portal-navigation a[aria-current="page"]');
-      await expect(active).toHaveCSS("background-color", mode === "light" ? "rgb(247, 200, 115)" : "rgb(255, 224, 102)");
-      const ratios = await page.locator(".service-metrics a, .bento-card > p").evaluateAll((elements) => {
+      const active = page.getByRole("navigation", { name: "Staff navigation", exact: true }).locator('a[aria-current="page"]');
+      await expect(active).toHaveCSS("background-color", "rgb(50, 75, 85)");
+      const ratios = await page.locator('.executive-dashboard [aria-label="Executive measures"] button > strong, .executive-dashboard section > div > div > h3').evaluateAll((elements) => {
         function luminance(color: string) {
           const rgb = color.match(/[\d.]+/g)!.slice(0, 3).map(Number).map((v) => {
             const c = v / 255;

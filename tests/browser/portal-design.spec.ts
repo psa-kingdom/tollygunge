@@ -167,7 +167,7 @@ test("event, flyer and import empty states lead to the correct next task", async
   await expect(editor.getByRole("button", { name: "Create event", exact: true })).toBeVisible();
   await layoutFits(page);
   await page.screenshot({ path: info.outputPath("event-editor.png"), fullPage: true });
-  expect((await page.goto("/admin/workspaces/flyers"))?.status()).toBe(404);
+  const retired=await page.goto("/admin/workspaces/flyers");expect([200,404]).toContain(retired?.status());await expect(page.getByRole("heading",{name:"A little off the beaten path.",exact:true})).toBeVisible();await expect(page.locator('meta[name="robots"]').first()).toHaveAttribute("content",/noindex/);
   await page.goto("/admin/workspaces/onboarding");
   await expect(page.getByRole("heading", { name: "Prepare your import", exact: true })).toBeVisible();
   await expect(page.getByRole("list", { name: "Workflow progress" }).locator('li[aria-current="step"]')).toHaveText(/Choose workbook/);
@@ -228,11 +228,12 @@ test("workspace subtabs and collapsible sections preserve a usable task hierarch
   await page.screenshot({ path: info.outputPath("communications-inbox.png"), fullPage: true });
   await page.goto("/admin/workspaces/payments");
   await expect(page.getByRole("tab", { name: "Overview", exact: true })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab",{name:"Events",exact:true}).click();
   const approvals=page.getByRole("tab",{name:/^Approvals/});
   await approvals.click();
   await expect(approvals).toHaveAttribute("aria-selected","true");
   await approvals.press("Home");
-  await expect(page.getByRole("tab",{name:"Overview",exact:true})).toBeFocused();
+  await expect(page.getByRole("tablist",{name:"Finance views",exact:true}).getByRole("tab",{name:"Overview",exact:true})).toBeFocused();
   await expect(page.locator("#finance-panel-all")).toBeVisible();
   await layoutFits(page);
 });
@@ -311,11 +312,12 @@ test("payments and email settings keep forms and empty states aligned", async ({
   let populated = false;
   await page.route(/\/api\/staff\/finance(?:\?.*)?$/, route => route.fulfill({json:{filters:{eventId:null},events:populated?[{id:"synthetic-event",title:"Synthetic event",location:"Test venue",starts_at:"2026-11-20T10:00:00Z",participant_count:1,status:"published"}]:[],entries:[],totals:{received:0,expenses:0,refunded:0,netResult:0,pendingReceipts:0,pendingExpenses:0},registrations:[],reviewer:false,actorId:"synthetic-admin"}}));
   await page.goto("/admin/workspaces/payments");
+  await page.getByRole("tab",{name:"Events",exact:true}).click();
   await expect(page.getByText("No events yet.",{exact:true})).toBeVisible();
   await expect(page.getByRole("region",{name:"Event finance list",exact:true})).toHaveCount(0);
   await layoutFits(page);
   await page.screenshot({path:info.outputPath("finance-empty.png"),fullPage:true});
-  populated=true;await page.reload();await page.getByRole("button",{name:"List view",exact:true}).click();
+  populated=true;await page.reload();await page.getByRole("tab",{name:"Events",exact:true}).click();await page.getByRole("button",{name:"List view",exact:true}).click();
   const payments=page.getByRole("region",{name:"Event finance list",exact:true});
   await expect(payments.getByRole("table")).toBeVisible();
   const width=await payments.evaluate(el=>({region:el.clientWidth,table:el.querySelector("table")!.getBoundingClientRect().width}));
@@ -443,6 +445,7 @@ test("admin dashboard updates signup and application notifications without appro
   let items = [{ id: "new-signups", label: "2 new sign-ups awaiting applications (last 7 days)", href: "/admin/workspaces/members?view=accounts", category: "Account", priority: "Low", count: 2 }];
   await page.route("**/api/attention", route => route.fulfill({ json: { items } }));
   await page.reload();
+  await page.getByText("Complete action queue",{exact:false}).click();
   const dashboard = page.getByRole("region", { name: "Needs attention", exact: true });
   await expect(dashboard.getByRole("link", { name: /2 new sign-ups/ })).toBeVisible();
   items = [{ id: "verification", label: "1 applications awaiting profile review", href: "/admin/workspaces/verification", category: "Verification", priority: "Normal", count: 1 }];
@@ -483,6 +486,7 @@ test("dashboard semantic colors cover themes, completion states and interactive 
   let alerts = [{ id: "verification", label: "2 applications awaiting profile review", href: "/admin/workspaces/verification", category: "Verification", priority: "Normal", count: 2 }];
   await page.route("**/api/attention", route => route.fulfill({ json: { items: alerts } }));
   await page.reload();
+  await page.getByText("Complete action queue",{exact:false}).click();
   for (const mode of ["light", "dark"]) {
     await page.evaluate(value => document.documentElement.setAttribute("data-color-mode", value), mode);
     await expect(page.getByRole("region", { name: "Needs attention", exact: true }).getByRole("button", { name: /Review: 2 applications/ })).toBeVisible();

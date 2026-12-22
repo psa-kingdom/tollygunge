@@ -709,8 +709,9 @@ function ResourceEditor({
           </h2>
           <fieldset disabled={busy || !!selected?.archived_at}>
             <label>
-              Title
+              Title *
               <input
+                aria-label="Title"
                 required
                 maxLength={160}
                 value={body.title}

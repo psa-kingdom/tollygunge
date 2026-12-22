@@ -75,6 +75,7 @@ export async function POST(request:Request) {return operation(async()=>{
  try {await c.query('BEGIN');
   if(target.historical) await ensureHistoricalFinanceEvent(c,actor.id,target.historical);
   const event=(await c.query('SELECT * FROM tpa.events WHERE id=$1 AND deleted_at IS NULL FOR UPDATE',[eventId])).rows[0];if(!event) throw new OperationError('Event not found.',404);
+  if(event.completed_at || event.archived_at || event.status==='cancelled') throw new OperationError('Reopen the event before changing resources.',409);
   if(input.type==='photos' && (url || (file && !['image/jpeg','image/png'].includes(file.type)))) throw new OperationError('Upload event photos as JPEG or PNG files.');
   if(body.id) {const prior=(await c.query('SELECT eligibility FROM tpa.event_assets WHERE id=$1 AND event_id=$2 FOR UPDATE',[id,eventId])).rows[0];if(prior?.eligibility==='finance'&&!hasPermission(actor.roles,'payments:manage')) throw new OperationError('Financial resources require finance permission.',403);}
   if(input.selectedMembers.length && (await c.query(`SELECT DISTINCT p.user_id FROM tpa.people p JOIN tpa.memberships m ON m.person_id=p.id WHERE p.user_id=ANY($1::text[])`,[input.selectedMembers])).rowCount!==input.selectedMembers.length) throw new OperationError('Select existing member accounts.');

@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import{localIdentity,runtimeEnvironment}from'../scripts/security/rehearse-roles.mjs';
-import{tablePermissions}from'../scripts/security/database-permissions.mjs';
+import{tablePermissions,columnPermissions}from'../scripts/security/database-permissions.mjs';
 test('role rehearsal rejects hosted, unexpected, wrong-port and non-bootstrap connections',()=>{
  const valid={DATABASE_URL:'postgresql://tpa_qa@127.0.0.1:55439/tpa_security_test_guard',TPA_DATABASE_NAME:'tpa_security_test_guard',DATABASE_SSL:'false'};
  assert.doesNotThrow(()=>localIdentity(valid));
@@ -8,6 +8,23 @@ test('role rehearsal rejects hosted, unexpected, wrong-port and non-bootstrap co
  assert.throws(()=>localIdentity({...valid,TPA_DATABASE_NAME:'railway'}));
  assert.throws(()=>localIdentity({...valid,DATABASE_URL:valid.DATABASE_URL+'?options=-c%20role%3Dpostgres'}));
  const web=runtimeEnvironment({...valid,TPA_EMAIL_DATABASE_URL:'not-a-child-value',TPA_MIGRATION_DATABASE_URL:'never-runtime'},'web');assert.equal(web.TPA_EMAIL_DATABASE_URL,undefined);assert.equal(web.TPA_MIGRATION_DATABASE_URL,undefined);assert.notEqual(new URL(web.DATABASE_URL).username,'tpa_qa');
+});
+
+test('accounting and finance objects have reviewed web grants and stay private from workers',()=>{
+ const expected: Record<string,string[]> = {
+  accounting_periods:['SELECT','INSERT','UPDATE'],ledger_accounts:['SELECT','INSERT'],
+  journal_entries:['SELECT','INSERT','UPDATE'],journal_lines:['SELECT','INSERT','DELETE'],
+  journal_history:['SELECT','INSERT'],journal_review_notes:['SELECT','INSERT'],
+  finance_setup_sections:['SELECT','UPDATE'],finance_setup_history:['SELECT','INSERT'],
+  finance_parties:['SELECT','INSERT'],finance_documents:['SELECT','INSERT','UPDATE'],
+  finance_document_history:['SELECT','INSERT'],finance_document_evidence:['SELECT','INSERT'],
+  finance_posting_control:['SELECT','UPDATE'],finance_posting_control_history:['SELECT','INSERT'],
+ };
+ for(const [table,verbs] of Object.entries(expected)){
+  assert.deepEqual(tablePermissions.web['tpa.'+table],verbs);
+  for(const worker of ['email','import'] as const)assert.equal(tablePermissions[worker]['tpa.'+table],undefined);
+ }
+ assert.deepEqual(columnPermissions.web,{'tpa.ledger_accounts':{UPDATE:['created_at']}});
 });
 
 test('newsletter worker can recheck consent without changing subscribers or reading request history',()=>{

@@ -315,7 +315,7 @@ try {
   const payContext=await browser.newContext({viewport:{width:1440,height:1000}});await payContext.addCookies([{name:"better-auth.session_token",value:cookies[0],url:base}]);const payPage=await payContext.newPage();
   await payment(browserReg.id,"paid","BROWSER-BANK-001");
   await payPage.goto(base+"/admin/workspaces/payments/events/"+browserEvent.id);
-  await payPage.getByRole("tab",{name:"Participant collections",exact:true}).click();
+  await payPage.getByRole("tab",{name:"Income",exact:true}).click();
   await check(payPage.getByRole("row").filter({hasText:"Event member 5"})).toContainText("750.00");
   assert.equal((await row(browserReg.id)).payment_status,"paid");await payContext.close();
   const statusMail=(await db.query("SELECT * FROM tpa.onboarding_mail WHERE registration_id=$1 AND kind='event_status' ORDER BY created_at",[browserReg.id])).rows;
@@ -327,7 +327,12 @@ try {
   const retiredFlyer = await fetch(base+"/admin/workspaces/flyers?id="+browserEvent.id,{
     headers:{cookie:"better-auth.session_token="+cookies[0]},redirect:"manual",
   });
-  assert.equal(retiredFlyer.status,404);
+  // Next's notFound() may stream the fallback with HTTP 200 after a layout flush.
+  const retiredHtml=await retiredFlyer.text();
+  assert.ok([200,404].includes(retiredFlyer.status));
+  assert.ok(retiredHtml.includes('A little off the beaten path.'));
+  assert.match(retiredHtml,/name="robots" content="noindex[^"]*"/);
+  assert.ok(!retiredHtml.includes(browserEvent.title),'Retired editor must not expose event data');
   pass("Legacy staff flyer editor remains retired");
   await db.query("UPDATE tpa.events SET starts_at=now()-interval '1 minute',registration_ends_at=NULL WHERE id=$1",[browserEvent.id]);
   await request("/api/staff/attendance",{registrationId:browserReg.id});assert.equal((await request("/api/staff/attendance",{registrationId:browserReg.id})).duplicate,true);
