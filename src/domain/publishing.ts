@@ -49,5 +49,6 @@ export function publicProfilePatch(body: PersonBody) {
     biographyRich: body.biographyRich ?? null,
     portraitId: body.portraitId,
     portraitKind: body.portraitKind,
+    assignments: body.assignments,
   };
 }

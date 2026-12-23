@@ -1,5 +1,8 @@
 import { randomUUID } from "node:crypto";
 import ExcelJS from "exceljs";
+import { eventSheetContext, eventSheetData } from "@/domain/event-sheet-context";
+import { eventTime } from "@/domain/event-flow";
+import { loadWorkbookAttendance } from "@/lib/workbook-attendance";
 import {
   authorized,
   operation,
@@ -54,27 +57,41 @@ export async function GET(request: Request) {
     return true;
   });
   if (!check.ok || !selected) return check;
+  let title: string, start: string, end: string;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(selected.eventKey)) {
+    const event = (await loadWorkbookAttendance()).find(e => e.date === selected!.eventKey)!;
+    title = event.title || event.sheet;
+    start = `${event.date} · Event time not recorded`;
+    end = "";
+  } else {
+    const event = (await getDatabase().query("SELECT title,starts_at,ends_at FROM tpa.events WHERE id=$1 AND deleted_at IS NULL", [selected.eventKey])).rows[0];
+    title = event.title; start = eventTime(event.starts_at); end = eventTime(event.ends_at);
+  }
   const book = new ExcelJS.Workbook(),
     sheet = book.addWorksheet(
       selected.mode === "attendance" ? "Attendance" : "Registrations",
     );
+  sheet.addRow(eventSheetContext(selected.eventKey, title, start, end));
+  sheet.getRow(1).font = { bold: true };
+  sheet.getRow(1).alignment = { wrapText: true, vertical: "middle" };
+  sheet.getRow(1).height = 66;
   sheet.addRow([
     ...headers,
     selected.mode === "attendance" ? "Attendance" : "Registration status",
   ]);
-  sheet.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
-  sheet.getRow(1).fill = {
+  sheet.getRow(2).font = { bold: true, color: { argb: "FFFFFFFF" } };
+  sheet.getRow(2).fill = {
     type: "pattern",
     pattern: "solid",
     fgColor: { argb: "FF17364E" },
   };
-  sheet.getRow(1).height = 26;
+  sheet.getRow(2).height = 26;
   [28, 36, 22, 24, 24, 30, 24].forEach((width, i) => {
     sheet.getColumn(i + 1).width = width;
   });
   sheet.getColumn(3).numFmt = "@";
   sheet.getColumn(4).numFmt = "@";
-  sheet.views = [{ state: "frozen", ySplit: 1 }];
+  sheet.views = [{ state: "frozen", ySplit: 2 }];
   const rows = await eventRoster(getDatabase(), selected.eventKey);
   for (const row of rows)
     sheet.addRow([
@@ -95,7 +112,7 @@ export async function GET(request: Request) {
     headers: {
       "Content-Type":
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "Content-Disposition": `attachment; filename="event-${selected.mode}.xlsx"`,
+      "Content-Disposition": `attachment; filename="event-${selected.eventKey}-${selected.mode}.xlsx"`,
       "Cache-Control": "private, no-store",
     },
   });
@@ -118,7 +135,9 @@ export async function POST(request: Request) {
         cells = await importCells(
           new Uint8Array(await file.arrayBuffer()),
           file.name,
+          { eventSheet: true },
         );
+        cells = eventSheetData(cells, eventKey);
       } catch (error) {
         throw new OperationError((error as Error).message);
       }

@@ -104,6 +104,7 @@ export function PublicContentView({
       key={i}
     >
       <h2
+        hidden={!readOnly && ["about", "governance"].includes(page) && people.some(p => p.published.page === page && p.published.section === i)}
         data-cms-field={readOnly ? `sections.${i}.title` : undefined}
         id={`section-heading-${i}`}
         className={
@@ -142,6 +143,7 @@ export function PublicContentView({
         </div>
         {["about", "governance"].includes(page) && (
           <PublicGovernance
+            grouped={!readOnly}
             compact={page === "governance"}
             biographyTemplate={context.biographyTemplate}
             entries={people.filter(

@@ -36,7 +36,7 @@ export function EventSheetUpload({
             review changes. {mode === "registrations" && "Name and Email are required."}
           </p>
         </div>
-        <PreviewSpreadsheetButton href={url} filename={`event-${mode}.xlsx`}>Preview Excel sheet</PreviewSpreadsheetButton>
+        <PreviewSpreadsheetButton href={url} filename={`event-${eventKey}-${mode}.xlsx`}>Preview & download Excel</PreviewSpreadsheetButton>
       </div>
       <form
         className={styles.upload}

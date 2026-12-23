@@ -1,0 +1,8 @@
+.clock { min-width:0; padding:0; margin:0; border:0; }
+.clock legend { margin-bottom:8px; padding:0; font-size:13px; }
+.controls { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; gap:8px; align-items:end; }
+.controls label { min-width:0; font-size:12px; }
+.controls select { width:100%; min-width:0; }
+.period { display:flex; gap:4px; padding-bottom:0; }
+.period button { padding:10px 8px; min-width:40px; white-space:nowrap; }
+.period button[aria-pressed="true"] { background:#17364e; border-color:#17364e; color:#fff; }

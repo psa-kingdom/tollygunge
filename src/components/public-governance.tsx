@@ -25,11 +25,24 @@ export function PublicGovernance({
   entries,
   biographyTemplate='About {name}',
   compact = false,
+  grouped = false,
 }: {
   entries: PublicGovernanceEntry[];
   biographyTemplate?:string;
   compact?: boolean;
+  grouped?: boolean;
 }) {
+  if (grouped) {
+    const groups = new Map<string, PublicGovernanceEntry[]>();
+    for (const entry of entries) {
+      const name = [entry.published.parentName, entry.published.groupName].filter(Boolean).join(" / ");
+      groups.set(name, [...(groups.get(name) ?? []), entry]);
+    }
+    return <>{Array.from(groups, ([name, members]) => <section key={name} className="public-profile-group">
+      <h2>{name}</h2>
+      <PublicGovernance entries={[...members].sort((a, b) => a.published.order - b.published.order || a.published.name.localeCompare(b.published.name))} biographyTemplate={biographyTemplate} compact={compact} />
+    </section>)}</>;
+  }
   return (
     <div className="people-roster">
       {entries.map((entry) => {
@@ -49,9 +62,6 @@ export function PublicGovernance({
               }
             />
             <div>
-              <span className="eyebrow">
-                {[p.parentName, p.groupName].filter(Boolean).join(" / ")}
-              </span>
               <h3
                 className={
                   p.nameSize ? `content-title-${p.nameSize}` : undefined

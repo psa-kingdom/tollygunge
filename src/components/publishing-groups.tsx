@@ -80,7 +80,7 @@ export function PublishingGroups({
       <header className={ui.sectionHeading}>
         <div>
           <h2>Website groups</h2>
-          <p>Choose where committee profiles appear on About and Governance.</p>
+          <p>Each group creates a distinct heading on About or Governance. Add profiles and set their order in Edit profile.</p>
         </div>
         {!editing && (
           <button className="button gold" onClick={() => open(null)}>
@@ -132,7 +132,7 @@ export function PublishingGroups({
                   </select>
                 </label>
                 <label>
-                  Page section
+                  Placement on page
                   <select
                     disabled={!!parent}
                     value={body.section}
@@ -149,7 +149,7 @@ export function PublishingGroups({
                 </label>
               </div>
               <details className={styles.placement}>
-                <summary>Ordering & parent group</summary>
+                <summary>Display order & optional subgroup</summary>
                 <label>
                   Parent group
                   <select
@@ -166,7 +166,7 @@ export function PublishingGroups({
                         });
                     }}
                   >
-                    <option value="">No parent group</option>
+                    <option value="">Separate section (recommended)</option>
                     {rows
                       .filter(
                         (g) =>

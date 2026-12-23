@@ -1,4 +1,5 @@
 "use client";
+import { IstTimeInput } from "./ist-time-input";
 import { CopyValue } from "./portal-values";
 import { WorkspaceEmptyState } from "./workspace-ui";
 import { EventOperations } from "./event-operations";
@@ -297,26 +298,14 @@ export function EventManager({
               />
             </label>
             <div className="form-grid">
-              <label>
-                Starts (IST)
-                <input
-                  type="datetime-local"
-                  required
-                  value={form.startsAt}
-                  onChange={(e) =>
-                    setForm({ ...form, startsAt: e.target.value })
-                  }
-                />
-              </label>
-              <label>
-                Ends (IST)
-                <input
-                  type="datetime-local"
-                  required
-                  value={form.endsAt}
-                  onChange={(e) => setForm({ ...form, endsAt: e.target.value })}
-                />
-              </label>
+              <div>
+                <label>Start date · IST<input type="date" required value={form.startsAt.slice(0,10)} onChange={e => setForm({ ...form, startsAt: `${e.target.value}T${form.startsAt.slice(11) || "00:00"}` })} /></label>
+                <IstTimeInput label="Start time" value={form.startsAt.slice(11)} onChange={v => setForm({ ...form, startsAt: `${form.startsAt.slice(0,10)}T${v}` })} />
+              </div>
+              <div>
+                <label>End date · IST<input type="date" required value={form.endsAt.slice(0,10)} onChange={e => setForm({ ...form, endsAt: `${e.target.value}T${form.endsAt.slice(11) || "00:00"}` })} /></label>
+                <IstTimeInput label="End time" value={form.endsAt.slice(11)} onChange={v => setForm({ ...form, endsAt: `${form.endsAt.slice(0,10)}T${v}` })} />
+              </div>
             </div>
             </fieldset>
             <fieldset disabled={busy || (selected?.status === "cancelled" || !!selected?.completed_at || !!selected?.archived_at)} id="event-booking"><legend>Booking</legend>

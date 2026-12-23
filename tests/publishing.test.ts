@@ -42,7 +42,7 @@ test("public profile edits omit private and membership fields instead of clearin
   ]) {
     assert.equal(Object.hasOwn(patch, key), false, key);
   }
-  assert.equal(Object.hasOwn(patch, "assignments"), false);
+  assert.deepEqual(patch.assignments, []);
 });
 
 test("archived entries are identified separately from drafts and published content", () => {

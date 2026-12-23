@@ -306,11 +306,15 @@
 .banner {
   display: block;
   width: 100%;
-  max-height: 320px;
+  max-height: 520px;
   object-fit: contain;
   margin-block-end: 16px;
   border-radius: 8px;
 }
+.eventOverview { display:grid; grid-template-columns:minmax(180px, .85fr) minmax(0, 1.15fr); gap:28px; align-items:start; }
+.eventOverview .banner { background:var(--surface-muted); height:auto; margin:0; }
+.eventOverview .details { grid-template-columns:1fr; gap:18px; }
+@media(max-width:600px) { .eventOverview { grid-template-columns:1fr; } .eventOverview .banner { max-height:420px; } }
 .form > p {
   color: var(--muted);
   margin: 0 0 24px;
@@ -363,6 +367,7 @@
   grid-template-columns: 1fr 1fr;
   gap: 16px;
 }
+.dateTime { display:grid; gap:12px; min-width:0; }
 .optional,
 .note {
   color: var(--muted);

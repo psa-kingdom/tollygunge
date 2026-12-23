@@ -283,6 +283,25 @@ export function PublicProfileEditor({
                     onChange={(e) => edit({ biography: e.target.value, biographyRich: undefined })}
                   />
                 </label>
+                <fieldset>
+                  <legend>Website groups & display order</legend>
+                  <p>Each group appears as its own section. Lower numbers appear first within the group.</p>
+                  {body.assignments.map((assignment, index) => (
+                    <div key={index} className={styles.row}>
+                      <label>Website group
+                        <select value={assignment.groupId} required onChange={e => edit({ assignments: body.assignments.map((a, n) => n === index ? { ...a, groupId: e.target.value } : a) })}>
+                          <option value="" disabled>Choose a group</option>
+                          {data.groups.filter(g => !g.archived).map(g => <option key={g.id} value={g.id} disabled={body.assignments.some((a, n) => n !== index && a.groupId === g.id)}>{g.draft.name}{!g.published ? " · Draft group" : ""}</option>)}
+                        </select>
+                      </label>
+                      <label>Display order
+                        <input type="number" min={0} max={999} required value={assignment.order} onChange={e => edit({ assignments: body.assignments.map((a, n) => n === index ? { ...a, order: Number(e.target.value) } : a) })} />
+                      </label>
+                      <button type="button" className="button secondary" onClick={() => edit({ assignments: body.assignments.filter((_, n) => n !== index) })}>Remove placement</button>
+                    </div>
+                  ))}
+                  <button type="button" className="button secondary" disabled={body.assignments.length >= 20} onClick={() => edit({ assignments: [...body.assignments, { groupId: "", role: body.publicDesignation || "Member", term: "", order: 0 }] })}>Add website group</button>
+                </fieldset>
               </fieldset>
             </form>
           ) : (
@@ -394,15 +413,19 @@ export function PublicProfileEditor({
               <input
                 type="file"
                 accept="image/jpeg,image/png"
-                disabled={locked || !entry || !portraits.uploadEnabled}
+                disabled={locked || (!entry ? !body.name.trim() || !!validation : !portraits.uploadEnabled)}
                 onChange={async (e) => {
                   const file = e.target.files?.[0];
-                  if (!file || !entry) return;
+                  if (!file) return;
                   setBusy(true);
                   setError("");
                   try {
+                    const owner = entry ?? await api<PersonEntry>("/api/staff/governance", {
+                      action: "save", version: 0, body: publicProfilePatch(body),
+                    });
+                    if (!entry) setEntry(owner);
                     const form = new FormData();
-                    form.set("personId", entry.id);
+                    form.set("personId", owner.id);
                     form.set("altText", `Portrait of ${body.name}`);
                     form.set("file", file);
                     const res = await fetch("/api/profile-portraits", {
@@ -412,7 +435,7 @@ export function PublicProfileEditor({
                     const result = await res.json();
                     if (!res.ok) throw Error(result.error);
                     setPortraits(
-                      await api(`/api/profile-portraits?personId=${entry.id}`),
+                      await api(`/api/profile-portraits?personId=${owner.id}`),
                     );
                     edit({ portraitId: result.id, portraitKind: "profile" });
                     setNotice(
@@ -428,7 +451,7 @@ export function PublicProfileEditor({
             </label>
             <p>
               {!entry
-                ? "Save the profile before uploading a photo."
+                ? "Add a name, then choose a photo. A private draft is saved automatically for the upload."
                 : "JPEG or PNG, up to 5 MB. The photo appears when you publish the profile."}
             </p>
           </section>
@@ -480,7 +503,7 @@ export function PublicProfileEditor({
             </section>
           )}
           {entry && !entry.archived_at && !body.assignments.length && (
-            <p>Choose a website group in Member profiles before publishing.</p>
+            <p>Add a website group above before publishing.</p>
           )}
           {validation && <p>{validation}</p>}
           {entry && (

@@ -1,9 +1,18 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { api } from "./operations-client";
 import { speakerDesignation, speakerDesignationLimit, type Speaker } from "@/domain/event-flow";
 export function EventSpeakers({ speakers, onChange }: { speakers: Speaker[]; onChange: (speakers: Speaker[]) => void }) {
   const [photoError, setPhotoError] = useState("");
   const [processing, setProcessing] = useState(false);
+  const [library, setLibrary] = useState<Speaker[]>([]);
+  const [libraryError, setLibraryError] = useState("");
+  useEffect(() => {
+    let active = true;
+    api<{ speakers: Speaker[] }>("/api/staff/event-speakers").then(data => { if (active) setLibrary(data.speakers); })
+      .catch(() => { if (active) setLibraryError("Saved speakers could not be loaded. You can still add a new speaker."); });
+    return () => { active = false; };
+  }, []);
   async function preparePhoto(file: File, index: number) {
     setPhotoError("");
     if (!["image/jpeg", "image/png"].includes(file.type) || file.size > 5 * 1024 * 1024) {
@@ -36,6 +45,16 @@ export function EventSpeakers({ speakers, onChange }: { speakers: Speaker[]; onC
     onChange(speakers.map((current, i) => i === index ? speaker : current));
   }
   return <div className="event-speakers">
+    <label>Choose a past speaker
+      <select value="" disabled={processing || speakers.length >= 6} onChange={e => {
+        const speaker = library[Number(e.target.value)];
+        if (speaker) onChange([...speakers, { ...speaker }]);
+      }}>
+        <option value="" disabled>Select a saved speaker</option>
+        {library.map((speaker, i) => <option key={i} value={i}>{speaker.name} · {speakerDesignation(speaker)}</option>)}
+      </select>
+    </label>
+    {libraryError && <p role="status">{libraryError}</p>}
     {speakers.map((speaker, i) => <fieldset key={i} disabled={processing}>
       <legend>Speaker {i + 1}</legend>
       <div className="form-grid">
@@ -61,6 +80,6 @@ export function EventSpeakers({ speakers, onChange }: { speakers: Speaker[]; onC
     </fieldset>)}
     <button className="button secondary" type="button" disabled={processing || speakers.length >= 6} onClick={() => onChange([...speakers,{ name: "", credentials: "" }])}>Add speaker</button>
     {photoError && <p role="alert">{photoError}</p>}
-    <p className="field-help">Up to six speakers, in the order shown on event details and flyers.</p>
+    <p className="field-help">Add speaker creates a new entry. Saved event speakers are available here next time, including their photo. Up to six speakers, in the order shown.</p>
   </div>;
 }

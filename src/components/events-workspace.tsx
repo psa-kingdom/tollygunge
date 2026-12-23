@@ -1,4 +1,6 @@
 "use client";
+import { IstTimeInput } from "./ist-time-input";
+import { participantMatches } from "@/domain/participant-search";
 import { EventAnnouncements } from "./event-announcements";
 import { useRouter } from "next/navigation";
 
@@ -602,15 +604,15 @@ function EventForm({
         </section>
         <div className={styles.twoColumns}>
           <div>
-            <div className={styles.twoColumns}>
+            <div className={styles.dateTime}>
               <label>Start date · IST<input type="date" required value={startDate} onChange={e => setStartDate(e.target.value)} /></label>
-              <label>Start time · IST<input type="time" required value={startTime} onChange={e => setStartTime(e.target.value)} /></label>
+              <IstTimeInput label="Start time" value={startTime} onChange={setStartTime} />
             </div>
           </div>
           <div>
-            <div className={styles.twoColumns}>
+            <div className={styles.dateTime}>
               <label>End date · IST<input type="date" required disabled={sameDate} value={sameDate ? startDate : endDate} onChange={e => setEndDate(e.target.value)} /></label>
-              <label>End time · IST<input type="time" required value={endTime} onChange={e => setEndTime(e.target.value)} /></label>
+              <IstTimeInput label="End time" value={endTime} onChange={setEndTime} />
             </div>
             <label className={styles.sameDate}><input type="checkbox" checked={sameDate} onChange={e => setSameDate(e.target.checked)} /> Same date as start</label>
           </div>
@@ -714,12 +716,11 @@ function EventDetails({
     [editing, setEditing] = useState(false);
   const [rows, setRows] = useState<RosterRow[]>([]);
   const [canRecordPayment, setCanRecordPayment] = useState(false);
-  const [paymentFilter, setPaymentFilter] = useState("all");
   const [recordingPayment, setRecordingPayment] = useState<string | null>(null);
   const [plans,setPlans] = useState<MembershipPlanDetails[]>([]);
-  const [membership,setMembership] = useState("all");
   const [loaded,setLoaded] = useState(false);
   const eventKey = entry.live?.id ?? entry.historical?.date ?? "";
+  const [search, setSearch] = useState("");
   const [query, setQuery] = useState(""),
     [attendance, setAttendance] = useState("All participants");
   const [error, setError] = useState(""),
@@ -750,12 +751,9 @@ function EventDetails({
     };
   }, [load]);
   const recordsUnknown = Boolean(entry.historical && !historicalAttendanceAvailable(entry.historical) && !rows.length);
-  const filtered = rows.filter(row=>
-    [row.name,row.email,row.number,row.phone,row.organisation].join(" ").toLowerCase().includes(query.toLowerCase()) &&
-    (membership==="all" || (membership==="unknown" ? !row.plan : row.plan===membership)) &&
-    (tab!=="Attendance" || attendance==="All participants" || row.attendance===attendance) &&
-    (tab!=="Registrations" || paymentFilter==="all" ||
-      (row.live ? registrationPaymentStatus(row.live.payment_status) : row.manualPayment ? "Paid" : "Not recorded") === paymentFilter)
+  const filtered = rows.filter(row =>
+    participantMatches(row, query, row.live ? registrationPaymentStatus(row.live.payment_status) : row.manualPayment ? "Paid" : "Not recorded") &&
+    (tab !== "Attendance" || attendance === "All participants" || row.attendance === attendance)
   );
   const planName=(code:string)=>plans.find(plan=>plan.code===code)?.name || code || "Not recorded";
   const frozen =
@@ -859,9 +857,10 @@ function EventDetails({
               <EventAnnouncements key={event.id} eventId={event.id} version={event.version} status={event.status} title={event.title} organiser={event.organiser} />
             ) : tab === "Details" ? (
               <>
+                <div className={event?.has_banner ? styles.eventOverview : undefined}>
                 {event?.has_banner && (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img className={styles.banner} src={`/api/event-banners/${event.id}?v=${event.version}`} alt="" />
+                  <img className={styles.banner} src={`/api/event-banners/${event.id}?v=${event.version}`} alt={`${event.title} event flyer`} />
                 )}
                 <dl className={styles.details}>
                   <div>
@@ -920,6 +919,7 @@ function EventDetails({
                     </div>
                   )}
                 </dl>
+                </div>
                 {event && (
                   <p className={styles.note}>
                     Event format:{" "}
@@ -988,35 +988,14 @@ function EventDetails({
                     <span>Not recorded</span>
                   </strong>
                 </div>}
-                <div className={styles.participantFilters}>
+                <form className={styles.participantFilters} onSubmit={e => { e.preventDefault(); setQuery(search); }}>
                   <label>
-                    <span className={styles.srOnly}>Search participants</span>
-                    <input
-                      type="search"
-                      placeholder="Search name, email or member number…"
-                      value={query}
-                      onChange={(e) => setQuery(e.target.value)}
-                    />
+                    <span>Search participants</span>
+                    <input type="search" placeholder='Name, number, or payment:paid name:"Prem Suman"'
+                      value={search} onChange={e => { setSearch(e.target.value); if (!e.target.value) setQuery(""); }} />
+                    <small>Press Enter. Fields: name, email, number, phone, organisation, membership, payment, status, attendance. Use quotes for phrases and − to exclude.</small>
                   </label>
-                  <label>
-                    <span className={styles.srOnly}>Membership type</span>
-                    <select aria-label="Membership type" value={membership} onChange={event=>setMembership(event.target.value)}>
-                      <option value="all">All membership types</option>
-                      {plans.map(plan=><option key={plan.code} value={plan.code}>{plan.name}</option>)}
-                      <option value="unknown">Not recorded</option>
-                    </select>
-                  </label>
-                  {tab==="Registrations" && <label>
-                    <span className={styles.srOnly}>Payment status</span>
-                    <select value={paymentFilter} onChange={event => setPaymentFilter(event.target.value)}>
-                      <option value="all">All payment statuses</option>
-                      <option value="Paid">Paid</option>
-                      <option value="Unpaid">Unpaid</option>
-                      <option value="Free">Free</option>
-                      <option value="Refunded">Refunded</option>
-                      <option value="Not recorded">Not recorded</option>
-                    </select>
-                  </label>}
+                  <button type="submit" className="button secondary">Search</button>
                   {tab==="Attendance" && <label>
                     <span className={styles.srOnly}>Attendance status</span>
                     <select
@@ -1034,7 +1013,7 @@ function EventDetails({
                       ))}
                     </select>
                   </label>}
-                </div>
+                </form>
                 {!loaded ? (
                   <p role="status">Loading participants…</p>
                 ) : !filtered.length ? (
@@ -1106,7 +1085,7 @@ function EventDetails({
                                 </>
                               )}
                             </td>
-                            <td>{planName(r.plan)}</td>
+                            <td>{r.plan ? planName(r.plan) : "TPA membership not recorded"}{r.number && <small>Member number recorded: {r.number}</small>}</td>
                             {tab==="Attendance" && <td>{r.attendance}</td>}
                             <td>
                               {"live" in r && r.live ? (

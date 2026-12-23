@@ -45,7 +45,7 @@ export function parseCsv(text: string) {
   Object.defineProperty(rows,"sourceRows",{value:sourceRows});
   return rows;
 }
-export async function importCells(bytes: Uint8Array, filename: string, options: {rowErrors?:boolean;correctionWorkbook?:boolean} = {}) {
+export async function importCells(bytes: Uint8Array, filename: string, options: {rowErrors?:boolean;correctionWorkbook?:boolean;eventSheet?:boolean} = {}) {
   if (bytes.length > 5 * 1024 * 1024) throw Error("Maximum file size is 5 MB.");
   if (filename.toLowerCase().endsWith(".csv"))
     return parseCsv(new TextDecoder().decode(bytes).replace(/^\uFEFF/, ""));
@@ -86,7 +86,7 @@ export async function importCells(bytes: Uint8Array, filename: string, options: 
   if (workbook.worksheets.length !== 1 && !correctionWorkbook) throw Error("Use one worksheet.");
   const rows: ImportCells = [], sourceRows:number[] = [], cellErrors:Record<number,string>={};
   const sheet = correctionWorkbook ? workbook.getWorksheet('Corrections')! : workbook.worksheets[0];
-  if (sheet.rowCount > 1001 || sheet.columnCount > 100)
+  if (sheet.rowCount > (options.eventSheet ? 1002 : 1001) || sheet.columnCount > 100)
     throw Error("Maximum 1,000 rows and 100 columns.");
   sheet.eachRow((row,rowNumber) => {
     const values: string[] = [];

@@ -36,12 +36,12 @@ export function HomeView({
       <section className={upcomingEvent ? `hero ${motion.heroWithRibbon}` : "hero"}>
         {upcomingEvent && (
           <Link className={motion.eventRibbon} href={`/events/${upcomingEvent.id}`}>
-            <strong>Upcoming event</strong>
+            <strong><span className={motion.eventDot} aria-hidden="true" />Upcoming event</strong>
             <span className={motion.ribbonDetails}>
               <b>{upcomingEvent.title}</b>
               <time dateTime={new Date(upcomingEvent.starts_at).toISOString()}>{eventTime(upcomingEvent.starts_at)}</time>
-              {upcomingEvent.location && <span>{upcomingEvent.location}</span>}
-              {upcomingEvent.speakers?.length > 0 && <span>{upcomingEvent.speakers.map(speaker => speaker.name).join(", ")}</span>}
+              {upcomingEvent.location && <span className={motion.ribbonVenue}><small>Venue</small>{upcomingEvent.location}</span>}
+              {upcomingEvent.speakers?.length > 0 && <span className={motion.ribbonSpeakers}><small>Speakers</small>{upcomingEvent.speakers.map(speaker => speaker.name).join(", ")}</span>}
               <span aria-hidden="true">→</span>
             </span>
 

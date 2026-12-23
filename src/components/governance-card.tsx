@@ -32,7 +32,6 @@ export function GovernanceCard({ entry, children }: { entry: PublicGovernanceEnt
             <GovernancePortrait name={p.name} alt={entry.portrait_alt ?? p.name}
               src={p.portraitId && entry.portrait_available ? p.portraitKind === "profile" ? `/api/profile-portraits/${p.portraitId}` : `/media/${p.portraitId}` : undefined} />
             <span className={styles.summary}>
-              <span className="eyebrow">{[p.parentName, p.groupName].filter(Boolean).join(" / ")}</span>
               <span className={styles.name}>{p.name}</span>
               <span className="person-role">{p.role}</span>
             </span>
