@@ -337,7 +337,7 @@ export function ApplicationDraft({
     if (["officeAddress", "residenceAddress"].includes(f.id)) {
       if (f.id === "residenceAddress" && sameAddress) return (
         <section className="address-section form-span address-same-preview" key={f.id} aria-label="Permanent address">
-          <div className="form-section-heading"><h3>Permanent address</h3><p>Same as correspondence address</p></div>
+          <div className="form-section-heading"><h3>Permanent</h3><p>Same as correspondence</p></div>
           <p>{draft.details.officeAddress || "Enter your correspondence address. It will also be used as your permanent address."}</p>
           <small>Updates to the correspondence address will also update this address.</small>
         </section>
@@ -361,6 +361,7 @@ export function ApplicationDraft({
           }
           value={value}
           legacy={draft.details[f.id]}
+          privacyHelp={false}
           focusId={`verification-${f.id}`}
           fieldError={error}
           errors={Object.fromEntries(
@@ -651,9 +652,10 @@ export function ApplicationDraft({
             setSameAddress(checked);
             if (checked) edit({ ...current.current, details: copyOfficeToResidence(current.current.details) });
           }} />
-          Permanent address is the same as correspondence
+          Permanent is the same as correspondence
         </label>}
       </div>
+      <p className="helper">Used only for correspondence and verification. Enter a PIN to fill known location details.</p>
       <div className="address-pair-grid">{office && renderField(office)}{residence && renderField(residence)}</div>
     </section>;
   }

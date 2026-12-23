@@ -289,7 +289,7 @@ test("address state changes clear dependent locations and keep landmarks", async
   await office.getByLabel("City", { exact: true }).fill("London");
   await office.getByLabel("Postal code", { exact: true }).fill("SW1A 1AA");
   await office
-    .getByLabel("Address Line 1", { exact: true })
+    .getByLabel("Line 1", { exact: true })
     .fill("10 Test Street");
   await expect(
     office.getByRole("button", { name: "Fill from PIN", exact: true }),
@@ -332,7 +332,7 @@ test("lookup failure can retry; a late PIN response cannot overwrite a changed c
     }),
   ).toBeEnabled();
   await office
-    .getByLabel("Address Line 1", { exact: true })
+    .getByLabel("Line 1", { exact: true })
     .fill("Retained address text");
   await office.getByLabel("PIN", { exact: true }).fill("800001");
   await office
@@ -343,7 +343,7 @@ test("lookup failure can retry; a late PIN response cannot overwrite a changed c
     office.getByRole("combobox", { name: "Country", exact: true }),
   ).toHaveValue("GB");
   await expect(
-    office.getByLabel("Address Line 1", { exact: true }),
+    office.getByLabel("Line 1", { exact: true }),
   ).toHaveValue("Retained address text");
   await expect(
     office.getByText("This PIN serves multiple postal localities.", {
@@ -449,9 +449,9 @@ test("real postal reference persists a structured address and legacy text", asyn
   expect(result.localities.length).toBeGreaterThan(0);
   await residence.getByLabel("PIN", { exact: true }).fill("700001");
   await residence.getByLabel("Landmark", { exact: true }).fill("Near the post office");
-  await residence.getByRole("textbox",{name:"City",exact:true}).fill(result.localities[0].city || result.localities[0].district);
+  await residence.getByLabel("City", { exact: true }).fill(result.localities[0].city || result.localities[0].district);
   await residence
-    .getByLabel("Address Line 1", { exact: true })
+    .getByLabel("Line 1", { exact: true })
     .fill("24 Synthetic Member Lane");
   await page.getByRole("button", { name: "Save now", exact: true }).click();
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
@@ -467,7 +467,7 @@ test("real postal reference persists a structured address and legacy text", asyn
   await expect(
     page
       .getByRole("region", { name: "Permanent address", exact: true })
-      .getByLabel("Address Line 1", { exact: true }),
+      .getByLabel("Line 1", { exact: true }),
   ).toHaveValue("24 Synthetic Member Lane");
 });
 
@@ -652,7 +652,7 @@ test("responsive visual evidence includes light, dark, long fields and zoom", as
     .getByRole("combobox", { name: "Country", exact: true })
     .selectOption("GB");
   await residence
-    .getByLabel("Address Line 1", { exact: true })
+    .getByLabel("Line 1", { exact: true })
     .fill(
       "A long correspondence address retained during validation and postal lookup failures",
     );
@@ -767,18 +767,18 @@ test("PIN is first and automatically resolves without losing manual address line
   );
   await pin.fill("800001");
   await office.getByLabel("Landmark",{exact:true}).fill("Manual landmark");
-  await office.getByRole("textbox",{name:"City",exact:true}).fill("Manual city");
+  await office.getByLabel("City", { exact: true }).fill("Manual city");
   await office
-    .getByLabel("Address Line 1", { exact: true })
+    .getByLabel("Line 1", { exact: true })
     .fill("House 24, TPA colony");
   await expect(state).toHaveValue("Bihar");
   await expect(
     office.getByRole("combobox", { name: "District", exact: true }),
   ).toHaveValue("Patna");
   await expect(office.getByLabel("Landmark",{exact:true})).toHaveValue("Manual landmark");
-  await expect(office.getByRole("textbox",{name:"City",exact:true})).toHaveValue("Manual city");
+  await expect(office.getByLabel("City", { exact: true })).toHaveValue("Manual city");
   await expect(
-    office.getByLabel("Address Line 1", { exact: true }),
+    office.getByLabel("Line 1", { exact: true }),
   ).toHaveValue("House 24, TPA colony");
   await expect(pin).toHaveValue("800001");
   await noOverflow(page);

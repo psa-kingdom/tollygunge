@@ -81,6 +81,12 @@ export function validateFinanceSetup(section: FinanceSetupSection, value: unknow
       break;
     }
     case "tax": {
+      if (payload.voucherGstRates !== undefined) {
+        if (typeof payload.voucherGstRates !== "string" || payload.voucherGstRates.length > 500) fail("Enter comma-separated GST rates as percentages.");
+        for (const rate of (payload.voucherGstRates as string).split(",").filter(rate => rate.trim()))
+          if (!/^\d+(?:\.\d{1,2})?$/.test(rate.trim()) || Number(rate) > 100) fail("Voucher GST rates must be percentages from 0 to 100 with up to two decimals.");
+      }
+      if (payload.withholdingPolicyNote !== undefined && (typeof payload.withholdingPolicyNote !== "string" || payload.withholdingPolicyNote.length > 1000)) fail("Use a withholding policy note up to 1000 characters.");
       const gst = bool(payload.gstApplicable,"GST applicability");
       const tds = bool(payload.tdsApplicable,"TDS applicability");
       if (gst) {
@@ -148,6 +154,10 @@ export function validateFinanceSetup(section: FinanceSetupSection, value: unknow
       break;
     }
     case "reporting": {
+      if (payload.entityLabel !== undefined && (typeof payload.entityLabel !== "string" || payload.entityLabel.length > 160)) fail("Use an entity/reporting label up to 160 characters.");
+      if (payload.policies !== undefined) list(payload.policies, "custom accounting policies", 100).forEach(raw => {
+        const policy = record(raw); string(policy.name, "policy name", 120); string(policy.detail, "reviewed policy / source", 2000);
+      });
       if (payload.layout !== "association" && payload.layout !== "commercial") fail("Choose a reporting layout.");
       bool(payload.showDraftPreview,"draft preview preference");
       if (payload.defaultExport !== "pdf" && payload.defaultExport !== "xlsx") fail("Choose PDF or Excel as the default export.");

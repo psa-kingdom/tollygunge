@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useId, useRef, useState } from "react";
 import { emptyAddress, type StructuredAddress } from "@/domain/address";
+import { fillPostalLocation } from "@/domain/postal-selection";
 type Locations = {
   states: string[];
   districts: string[];
@@ -29,6 +30,7 @@ export function AddressForm({
   focusId,
   errors = {},
   fieldError,
+  privacyHelp = true,
 }: {
   title: string;
   value?: StructuredAddress;
@@ -37,6 +39,7 @@ export function AddressForm({
   focusId?: string;
   errors?: Record<string, string>;
   fieldError?: string;
+  privacyHelp?: boolean;
 }) {
   const id = useId(),
     address = value || emptyAddress;
@@ -50,6 +53,7 @@ export function AddressForm({
   const [pinState, setPinState] = useState<{
     busy?: boolean;
     message?: string;
+    resolvedPin?: string;
   }>({});
   const pinRequest = useRef<AbortController | null>(null);
   const latestAddress = useRef(address);
@@ -124,14 +128,13 @@ export function AddressForm({
       const result: Locations & { error?: string } = await response.json();
       if (!response.ok) throw Error(result.error || "PIN lookup failed.");
       if (controller.signal.aborted) return;
-      const states = [...new Set(result.localities.map(row => row.state))];
-      const districts = [...new Set(result.localities.map(row => row.district))];
-      if (states.length === 1) {
-        const next = { ...latestAddress.current, state: states[0], district: districts.length === 1 ? districts[0] : "" };
+      const latest = latestAddress.current;
+      const next = fillPostalLocation(latest, requested.postalCode, result);
+      if (next !== latest) {
         latestAddress.current = next;
         onChange(next);
       }
-      setPinState({});
+      setPinState({ resolvedPin: requested.postalCode });
     } catch (error) {
       if (!controller.signal.aborted)
         setPinState({
@@ -203,6 +206,7 @@ export function AddressForm({
                   ? "postal-code"
                   : "off"
           }
+          list={field === "city" && address.country === "IN" ? `${id}-cities` : undefined}
           inputMode={
             field === "postalCode" && address.country === "IN"
               ? "numeric"
@@ -272,8 +276,8 @@ export function AddressForm({
   return (
     <section className="address-section form-span" aria-label={title}>
       <div className="form-section-heading">
-        <h3>{title}</h3>
-        <p>Private · used for correspondence and verification</p>
+        <h3>{title.replace(/ address$/i, "")}</h3>
+        {privacyHelp && <p>Used only for correspondence and verification.</p>}
       </div>
       {fieldError && <p className="field-error" role="alert">{fieldError}</p>}
       {!editing ? (
@@ -298,10 +302,9 @@ export function AddressForm({
               have been guessed.
             </p>
           )}
-          <h4>Address</h4>
           <div className="form-grid">
-            {input("line1", "Address Line 1")}
-            {input("line2", "Address Line 2")}
+            {input("line1", "Line 1")}
+            {input("line2", "Line 2")}
             {input("landmark", "Landmark")}
           </div>
           <h4>
@@ -354,6 +357,17 @@ export function AddressForm({
           </div>
           {address.country === "IN" && (
             <>
+              <datalist id={`${id}-cities`}>{data?.cities?.map(city => <option key={city} value={city} />)}</datalist>
+              {pinState.resolvedPin === address.postalCode && address.state && address.district && !pinState.busy && <p role="status">
+                {address.city || address.postalLocality ? "Location filled from PIN. Check the details and correct them if needed." : "State and district filled from PIN. Enter your city or choose a postal locality."}
+              </p>}
+              {data && !address.city && new Set(data.localities.map(row => row.locality)).size > 1 && <label htmlFor={`${id}-locality`}>Postal locality
+                <select id={`${id}-locality`} value={address.postalLocality} onChange={event => change("postalLocality", event.target.value)}>
+                  <option value="">Choose the locality for this PIN</option>
+                  {[...new Set(data.localities.map(row => row.locality))].map(locality => <option key={locality}>{locality}</option>)}
+                </select>
+              </label>}
+
               {loading && <p role="status">Loading location choices…</p>}
               {current?.error && (
                 <p role="alert">
@@ -361,7 +375,7 @@ export function AddressForm({
                   <button
                     type="button"
                     className="text-button"
-                    onClick={() => setRetry((v) => v + 1)}
+                    onClick={() => { setRetry(v => v + 1); if (/^[1-9]\d{5}$/.test(address.postalCode)) void resolvePin(); }}
                   >
                     Retry location lookup
                   </button>

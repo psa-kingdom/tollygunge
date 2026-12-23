@@ -27,3 +27,16 @@ test("GST configuration keeps component rates and state identity related", () =>
   assert.throws(() => validateFinanceSetup("tax",{...base,homeStateCode:"20"}));
   assert.doesNotThrow(() => validateFinanceSetup("tax",{gstApplicable:false,tdsApplicable:false}));
 });
+
+test("optional ledger-review policies preserve existing setup and reject malformed extensions", () => {
+  const tax = {gstApplicable:false,tdsApplicable:false};
+  const reporting = {layout:"association",showDraftPreview:true,defaultExport:"xlsx"};
+  assert.doesNotThrow(() => validateFinanceSetup("tax", tax));
+  assert.doesNotThrow(() => validateFinanceSetup("tax", {...tax,voucherGstRates:"0, 5, 12.50",withholdingPolicyNote:"Awaiting accountant policy"}));
+  for (const voucherGstRates of ["-1","101","5.123","sample",[]]) assert.throws(() => validateFinanceSetup("tax", {...tax,voucherGstRates}));
+  assert.doesNotThrow(() => validateFinanceSetup("reporting", reporting));
+  assert.doesNotThrow(() => validateFinanceSetup("reporting", {...reporting,entityLabel:"Association",policies:[{name:"Recognition",detail:"Proposed treatment for independent review"}]}));
+  assert.throws(() => validateFinanceSetup("reporting", {...reporting,policies:[{name:"Recognition",detail:""}]}));
+  assert.deepEqual(tax,{gstApplicable:false,tdsApplicable:false});
+  assert.deepEqual(reporting,{layout:"association",showDraftPreview:true,defaultExport:"xlsx"});
+});

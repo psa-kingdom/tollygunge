@@ -12,6 +12,7 @@ test('role rehearsal rejects hosted, unexpected, wrong-port and non-bootstrap co
 
 test('accounting and finance objects have reviewed web grants and stay private from workers',()=>{
  const expected: Record<string,string[]> = {
+  ledger_groups:['SELECT','INSERT','UPDATE'],ledger_account_profiles:['SELECT','INSERT','UPDATE'],accounting_voucher_details:['SELECT','INSERT','UPDATE'],
   accounting_periods:['SELECT','INSERT','UPDATE'],ledger_accounts:['SELECT','INSERT'],
   journal_entries:['SELECT','INSERT','UPDATE'],journal_lines:['SELECT','INSERT','DELETE'],
   journal_history:['SELECT','INSERT'],journal_review_notes:['SELECT','INSERT'],

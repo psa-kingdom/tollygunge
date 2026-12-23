@@ -450,7 +450,7 @@ test(
       await expect(page.getByLabel("Locality", { exact: true })).toHaveCount(0);
       await page.getByRole("region", { name: "Correspondence address" }).getByLabel("Landmark").fill("Near the station");
       await page.getByLabel("Mobile number *").fill("+919876543210");
-      await page.getByRole("checkbox",{name:"Permanent address is the same as correspondence",exact:true}).uncheck();
+      await page.getByRole("checkbox",{name:"Permanent is the same as correspondence",exact:true}).uncheck();
       const residence = page.getByRole("region", {
         name: "Permanent address",
         exact: true,
@@ -468,7 +468,7 @@ test(
         .getByLabel("Postal code", { exact: true })
         .fill("SW1A 1AA");
       await residence
-        .getByLabel("Address Line 1", { exact: true })
+        .getByLabel("Line 1", { exact: true })
         .fill("Test correspondence address");
       await expect(page.getByRole("status").last()).toHaveText("Saved");
       await page.reload();

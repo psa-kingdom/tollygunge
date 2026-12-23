@@ -1,3 +1,4 @@
+import { voucherTaxReviewError, type VoucherInput } from "@/domain/accounting-voucher";
 import { hasPermission, type Permission } from "@/domain/access";
 import { text, uuid } from "@/domain/operations";
 import { authorized, operation, jsonBody, transaction, OperationError, audit } from "@/lib/operation-api";
@@ -36,6 +37,7 @@ export async function GET(request: Request) {
       const accounts = await db.query("SELECT id,code,name,class,active FROM tpa.ledger_accounts ORDER BY code");
       const periods = await db.query("SELECT id,code,starts_on::text,ends_on::text,status FROM tpa.accounting_periods ORDER BY starts_on DESC");
       const journals = await db.query(`SELECT j.id,j.period_id,j.entry_date::text,j.narration,j.status,j.version,j.created_by,j.approved_by,j.reversal_of,j.source_kind,
+        (SELECT payload FROM tpa.accounting_voucher_details v WHERE v.journal_id=j.id) AS voucher,
         p.code AS period_code, coalesce(sum(l.debit_paise),0)::text AS debit_paise,
         coalesce(sum(l.credit_paise),0)::text AS credit_paise
         FROM tpa.journal_entries j JOIN tpa.accounting_periods p ON p.id=j.period_id
@@ -171,6 +173,8 @@ export async function POST(request: Request) {
       const current = await client.query<{status:string;created_by:string;period_id:string;version:number;reversal_of:string|null;source_kind:string|null}>("SELECT status,created_by,period_id,version,reversal_of,source_kind FROM tpa.journal_entries WHERE id=$1 FOR UPDATE",[id]);
       if (!current.rowCount) throw new OperationError("Journal not found.",404);
       if(current.rows[0].version!==version) throw new OperationError("This journal changed. Refresh and try again.",409);
+      const voucher = (await client.query("SELECT * FROM tpa.accounting_voucher_details WHERE journal_id=$1", [id])).rows[0];
+      if (voucher && action === "journal.update") throw new OperationError("Use Revise voucher to preserve its calculation and tax review.", 409);
       if(action==="journal.update") {
         if(!["draft","returned"].includes(current.rows[0].status) || current.rows[0].created_by!==actor.id)
           throw new OperationError("Only the creator can revise a draft or returned journal.",403);
@@ -204,6 +208,13 @@ export async function POST(request: Request) {
       if (action === "journal.submit" && current.rows[0].created_by !== actor.id) throw new OperationError("Only the journal creator can submit it.",403);
       if (["journal.approve","journal.return","journal.reject"].includes(String(action)) && current.rows[0].created_by === actor.id)
         throw new OperationError("A journal creator cannot review their own entry.",403);
+      if (voucher && ["journal.approve", "journal.post"].includes(String(action))) {
+        const policy = (await client.query("SELECT status,version,approved_payload FROM tpa.finance_setup_sections WHERE section='tax' FOR SHARE")).rows[0];
+        const reason = voucherTaxReviewError(voucher.payload as VoucherInput, voucher.tax_setup_version, policy, action === "journal.post" ? "post" : "approve");
+        if (reason) throw new OperationError(reason, 409);
+        if (action === "journal.post" && (voucher.payload.taxMode !== "none" || voucher.payload.withholdingPaise > 0) && voucher.tax_setup_version !== policy.version && current.rows[0].created_by === actor.id)
+          throw new OperationError("An independent approver must recheck and post this voucher against the changed approved tax setup.", 409);
+      }
       const next = action === "journal.submit" ? "submitted" : action === "journal.approve" ? "approved"
         : action === "journal.return" ? "returned" : action === "journal.reject" ? "rejected" : "posted";
       const note=["returned","rejected"].includes(next) ? text(body.note,"Review reason",1000,3) : null;

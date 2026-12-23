@@ -1,4 +1,7 @@
 {
+  "tpa.ledger_groups": ["SELECT", "INSERT", "UPDATE"],
+  "tpa.ledger_account_profiles": ["SELECT", "INSERT", "UPDATE"],
+  "tpa.accounting_voucher_details": ["SELECT", "INSERT", "UPDATE"],
   "tpa.accounting_periods": ["SELECT", "INSERT", "UPDATE"],
   "tpa.ledger_accounts": ["SELECT", "INSERT"],
   "tpa.journal_entries": ["SELECT", "INSERT", "UPDATE"],

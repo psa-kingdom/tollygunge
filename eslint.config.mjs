@@ -5,5 +5,5 @@ export default defineConfig([
   ...nextVitals,
   ...nextTs,
   // Browser evidence includes generated reports with vendored JavaScript bundles.
-  globalIgnores([".next/**", ".next-modernization/**", ".local/**", "next-env.d.ts", "references/**", "playwright-report/**", "test-results/**", "output/playwright/**"]),
+  globalIgnores([".next/**", ".next-modernization/**", ".next-finance-*/**", ".local/**", "next-env.d.ts", "references/**", "playwright-report/**", "test-results/**", "output/playwright/**"]),
 ]);

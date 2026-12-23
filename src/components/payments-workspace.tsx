@@ -25,6 +25,7 @@ import { FinanceCommandCentre } from "./finance-command-centre";
 import { AccountingWorkspace } from "./accounting-workspace";
 import { FinanceSetupWorkspace } from "./finance-setup-workspace";
 import { FinanceDocumentsWorkspace } from "./finance-documents-workspace";
+import { useUnsavedProfile } from "./use-unsaved-profile";
 type Entry = {
   id: string;
   event_id: string | null;
@@ -128,6 +129,8 @@ type ExpenseLineDraft = Pick<FinanceLine, "header" | "amountPaise"> & Partial<Fi
 const emptyLine = (): ExpenseLineDraft => ({ header: "", amountPaise: 0 });
 export function PaymentsWorkspace() {
   const [view, setView] = useState("Overview");
+  const [accountingDirty, setAccountingDirty] = useState(false);
+  const { guard, dialog } = useUnsavedProfile(accountingDirty);
   const views = ["Overview", "Events", "Memberships", "Others", "Documents", "Accounting", "Setup"];
   return (
     <section>
@@ -135,18 +138,18 @@ export function PaymentsWorkspace() {
         {views.map((label, index) => <button type="button" key={label} role="tab"
           id={`payment-category-${index}`} aria-controls="payment-category-panel"
           aria-selected={view === label} tabIndex={view === label ? 0 : -1}
-          onClick={() => setView(label)}
+          onClick={() => guard(() => setView(label))}
           onKeyDown={event => {
             if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
             event.preventDefault();
             const next = event.key === "Home" ? 0 : event.key === "End" ? views.length - 1 : (index + (event.key === "ArrowRight" ? 1 : -1) + views.length) % views.length;
-            setView(views[next]);
-            document.getElementById(`payment-category-${next}`)?.focus();
+            guard(() => { setView(views[next]); document.getElementById(`payment-category-${next}`)?.focus(); });
           }}>{label === "Others" ? "Expenses" : label}</button>)}
       </nav>
       <div role="tabpanel" id="payment-category-panel" aria-labelledby={`payment-category-${views.indexOf(view)}`}>
-        {view === "Overview" ? <FinanceCommandCentre onOpen={setView} /> : view === "Events" ? <FinanceWorkspace key="events" /> : view === "Others" ? <FinanceWorkspace key="others" general /> : view === "Documents" ? <FinanceDocumentsWorkspace /> : view === "Accounting" ? <AccountingWorkspace /> : view === "Setup" ? <FinanceSetupWorkspace /> : <MembershipPaymentList />}
+        {view === "Overview" ? <FinanceCommandCentre onOpen={setView} /> : view === "Events" ? <FinanceWorkspace key="events" /> : view === "Others" ? <FinanceWorkspace key="others" general /> : view === "Documents" ? <FinanceDocumentsWorkspace /> : view === "Accounting" ? <AccountingWorkspace onDirty={setAccountingDirty} /> : view === "Setup" ? <FinanceSetupWorkspace /> : <MembershipPaymentList />}
       </div>
+      {dialog}
     </section>
   );
 }

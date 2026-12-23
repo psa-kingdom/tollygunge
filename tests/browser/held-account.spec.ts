@@ -280,7 +280,7 @@ test("held account is visible, activates only after release, and retains private
       .getByRole("combobox", { name: "Country", exact: true })
       .selectOption("GB");
     await residence
-      .getByLabel("Address Line 1", { exact: true })
+      .getByLabel("Line 1", { exact: true })
       .fill("24 Synthetic Member Lane");
     await residence.getByLabel("Postal code", { exact: true }).fill("SW1A 1AA");
     await expect(page.getByText("Saved", { exact: true })).toBeVisible();
@@ -300,7 +300,7 @@ test("held account is visible, activates only after release, and retains private
     await expect(
       page
         .getByRole("region", { name: "Permanent address", exact: true })
-        .getByLabel("Address Line 1", { exact: true }),
+        .getByLabel("Line 1", { exact: true }),
     ).toHaveValue("24 Synthetic Member Lane");
   } finally {
     await db.end();

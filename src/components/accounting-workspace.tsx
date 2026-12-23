@@ -5,10 +5,14 @@ import { rupees } from "@/domain/finance";
 import { api } from "./operations-client";
 import { SourcePostingWorkspace } from "./source-posting-workspace";
 import styles from "./accounting-workspace.module.css";
+import { AccountingVoucherBuilder } from "./accounting-voucher-builder";
+import { LedgerGroupWorkspace } from "./ledger-group-workspace";
+import { LedgerReviewWorkspace } from "./ledger-review-workspace";
+import type { VoucherInput } from "@/domain/accounting-voucher";
 
 type Account = { id: string; code: string; name: string; class: string; active: boolean };
 type Period = { id: string; code: string; starts_on: string; ends_on: string; status: string };
-type Journal = { id: string; period_id:string; entry_date: string; narration: string; status: string; version: number; created_by: string; approved_by: string | null; reversal_of:string|null; source_kind:string|null; period_code: string; debit_paise: string; credit_paise: string };
+type Journal = { voucher?: VoucherInput; id: string; period_id:string; entry_date: string; narration: string; status: string; version: number; created_by: string; approved_by: string | null; reversal_of:string|null; source_kind:string|null; period_code: string; debit_paise: string; credit_paise: string };
 type JournalLine = { journal_id: string; line_number: number; account_id:string; account_code: string; account_name: string; debit_paise: string; credit_paise: string; memo: string };
 type ReviewNote = {journal_id:string;action:string;actor_id:string;note:string;recorded_at:string};
 type TrialRow = { id: string; code: string; name: string; class: string; debit_paise: string; credit_paise: string };
@@ -26,8 +30,11 @@ function toPaise(value: string) {
   return amount;
 }
 
-export function AccountingWorkspace() {
+export function AccountingWorkspace({ onDirty }: { onDirty?: (dirty: boolean) => void } = {}) {
   const [data, setData] = useState<Data>();
+  const [voucherEditing, setVoucherEditing] = useState<(Journal & { voucher: VoucherInput }) | null>(null);
+  const [revision, setRevision] = useState(0), [voucherDirty, setVoucherDirty] = useState(false), [groupDirty, setGroupDirty] = useState(false);
+  useEffect(() => { onDirty?.(voucherDirty || groupDirty); return () => onDirty?.(false); }, [voucherDirty, groupDirty, onDirty]);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -40,7 +47,7 @@ export function AccountingWorkspace() {
   const [reversal,setReversal]=useState({periodId:"",entryDate:"",narration:""});
   const [reviewReasons,setReviewReasons]=useState<Record<string,string>>({});
   const [reportPeriod,setReportPeriod]=useState("");
-  async function reload() { setData(await api<Data>("/api/staff/accounting")); }
+  async function reload() { setData(await api<Data>("/api/staff/accounting")); setRevision(value => value + 1); }
   useEffect(() => { let active = true; api<Data>("/api/staff/accounting")
     .then(result => { if (active) setData(result); })
     .catch(cause => { if (active) setError((cause as Error).message); });
@@ -70,6 +77,11 @@ export function AccountingWorkspace() {
     <p className={styles.note}>Operational records enter the ledger only through the reviewed source posting control and an independently approved journal. Reports here remain analytical previews.</p>
     {message && <p className={styles.success} role="status">{message}</p>}
     {error && <p className={styles.error} role="alert">{error}</p>}
+    <nav className="workspace-section-nav" aria-label="Accounting tools">{data.permissions.prepare && <a href="#voucher-preparation">Vouchers</a>}<a href="#ledger-review">Ledger &amp; daybook</a><a href="#ledger-groups">Groups &amp; purposes</a>{data.permissions.prepare && <a href="#manual-journals">Manual journals</a>}</nav>
+    {data.permissions.prepare && <div id="voucher-preparation" className={styles.tool}><AccountingVoucherBuilder key={voucherEditing?.id ?? "new"} accounts={data.accounts} periods={data.periods} editing={voucherEditing} onDirty={setVoucherDirty}
+      onCancel={() => setVoucherEditing(null)} onSaved={async () => { await reload(); setVoucherEditing(null); setMessage("Draft voucher saved. Submit it from the journal queue for independent review."); }} /></div>}
+    <div id="ledger-review" className={styles.tool}><LedgerReviewWorkspace accounts={data.accounts} periods={data.periods} revision={revision} /></div>
+    <div id="ledger-groups" className={styles.tool}><LedgerGroupWorkspace accounts={data.accounts} configure={data.permissions.configure} onDirty={setGroupDirty} onChanged={() => setRevision(value => value + 1)} /></div>
     <div className={styles.grid}>
       <section className={styles.panel}>
         <h3>Trial balance</h3><p>Posted journal lines only · debit and credit in INR</p>
@@ -85,9 +97,11 @@ export function AccountingWorkspace() {
           <details className={styles.detail}><summary>Review account lines</summary><div className={styles.tableWrap}><table><thead><tr><th>Account</th><th>Memo</th><th>Debit</th><th>Credit</th></tr></thead><tbody>
             {data.lines.filter(line => line.journal_id === journal.id).map(line => <tr key={line.line_number}><td><b>{line.account_code}</b> {line.account_name}</td><td>{line.memo || "—"}</td><td>{money(line.debit_paise)}</td><td>{money(line.credit_paise)}</td></tr>)}
           </tbody></table></div>{data.reviewNotes.filter(note => note.journal_id===journal.id).map((note,index) => <p key={index}><b>{note.action}:</b> {note.note}</p>)}</details>
+          {journal.voucher && <p>{journal.voucher.kind} voucher · {journal.voucher.reference || "No external reference"} · GST: {journal.voucher.taxMode} · {journal.voucher.inclusive ? "Tax-inclusive items" : "Tax-exclusive items"}</p>}
           <div className={styles.actions}>
             {data.permissions.prepare && journal.created_by === data.actorId && ["draft","returned"].includes(journal.status) && <><button disabled={busy} onClick={() => run({action:"journal.submit",id:journal.id,version:journal.version},"Journal submitted for independent review.")}>Submit</button>
-              {!journal.source_kind && <button disabled={busy} onClick={() => {setEditing(journal);setDraft({periodId:journal.period_id,entryDate:journal.entry_date,narration:journal.narration});
+              {journal.voucher && <button disabled={busy} onClick={() => { setVoucherEditing({ ...journal, voucher: journal.voucher! }); document.getElementById("voucher-preparation")?.scrollIntoView(); }}>Revise voucher</button>}
+              {!journal.source_kind && !journal.voucher && <button disabled={busy} onClick={() => {setEditing(journal);setDraft({periodId:journal.period_id,entryDate:journal.entry_date,narration:journal.narration});
                 setLines(data.lines.filter(line => line.journal_id===journal.id).map(line => ({accountId:line.account_id,side:BigInt(line.debit_paise)>0?"debit":"credit",amount:(Number(BigInt(line.debit_paise)>0?line.debit_paise:line.credit_paise)/100).toFixed(2),memo:line.memo})));}}>Revise</button>}</>}
             {data.permissions.review && journal.created_by !== data.actorId && journal.status === "submitted" && <button disabled={busy} onClick={() => run({action:"journal.approve",id:journal.id,version:journal.version},"Journal approved.")}>Approve</button>}
             {data.permissions.review && journal.created_by !== data.actorId && journal.status === "submitted" && <><input aria-label={`Review reason for ${journal.narration}`} placeholder="Reason for return or rejection" maxLength={1000} value={reviewReasons[journal.id] || ""} onChange={event => setReviewReasons({...reviewReasons,[journal.id]:event.target.value})} />
@@ -123,7 +137,7 @@ export function AccountingWorkspace() {
       </tbody></table></div> : <p className={styles.empty}>No posted income or expense lines for this period. Draft journals and operational documents are excluded.</p>}
     </section>
     <SourcePostingWorkspace periods={data.periods} onChange={reload} />
-    {data.permissions.prepare && <section className={styles.panel}><h3>{editing ? "Revise journal" : "Prepare a manual journal"}</h3><p>Amounts are entered as rupees and stored as paise. Every entry must balance before it can be saved.</p>
+    {data.permissions.prepare && <section id="manual-journals" className={styles.panel}><h3>{editing ? "Revise journal" : "Prepare a manual journal"}</h3><p>Amounts are entered as rupees and stored as paise. Every entry must balance before it can be saved.</p>
       <div className={styles.formGrid}><label>Accounting period<select disabled={!!editing} value={draft.periodId} onChange={event => setDraft({...draft,periodId:event.target.value})}><option value="">Choose an open period</option>{openPeriods.map(item => <option key={item.id} value={item.id}>{item.code} · {item.starts_on} to {item.ends_on}</option>)}</select></label>
         <label>Entry date<input type="date" value={draft.entryDate} onChange={event => setDraft({...draft,entryDate:event.target.value})} /></label>
         <label className={styles.wide}>Narration<input value={draft.narration} maxLength={1000} onChange={event => setDraft({...draft,narration:event.target.value})} placeholder="Purpose and reference" /></label></div>

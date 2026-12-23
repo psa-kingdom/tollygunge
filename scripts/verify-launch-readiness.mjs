@@ -26,6 +26,7 @@ const stages = [
   { id: "website", group: "integration", args: ["--import", "tsx", "scripts/test-website-control.mts", "--browser"] },
   { id: "event-flow", group: "integration", args: ["--import", "tsx", "scripts/test-event-flow.mts", "--payment-table"] },
   { id: "engagement", group: "integration", args: ["--import", "tsx", "scripts/test-event-engagement.mts"] },
+  { id: "ledger-review", group: "integration", args: ["--import", "tsx", "scripts/test-ledger-review.mts", "--browser"], env: { TPA_LEDGER_QA_OUTPUT: ".local/launch-readiness/ledger-review" } },
   { id: "event-operations", group: "integration", args: ["--import", "tsx", "scripts/test-event-operational.mts", "--browser"] },
   { id: "roles", group: "integration", args: ["scripts/security/verify-database-roles.mjs"] },
   { id: "restricted", group: "integration", args: ["scripts/verify-phase7b.mjs", "--only", "email-runtime,core-browser"] },

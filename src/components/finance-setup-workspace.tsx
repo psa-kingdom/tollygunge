@@ -21,7 +21,7 @@ const fields: Record<FinanceSetupSection,Field[]> = {
   tax: [{key:"gstApplicable",label:"GST applies",kind:"boolean"},{key:"gstin",label:"GSTIN"},{key:"homeStateCode",label:"Home state code"},
     {key:"cgstRateBps",label:"CGST rate (basis points)",kind:"number"},{key:"sgstRateBps",label:"SGST rate (basis points)",kind:"number"},
     {key:"igstRateBps",label:"IGST rate (basis points)",kind:"number"},{key:"tdsApplicable",label:"TDS applies",kind:"boolean"},
-    {key:"tdsRateBps",label:"TDS rate (basis points)",kind:"number"}],
+    {key:"tdsRateBps",label:"TDS rate (basis points)",kind:"number"},{key:"voucherGstRates",label:"Additional voucher GST rates (%) · separated by commas"},{key:"withholdingPolicyNote",label:"Reviewed withholding policy / source (optional)"}],
   banking: [],
   numbering: [...["invoicePrefix","billPrefix","receiptPrefix","voucherPrefix"].map(key => ({key,label:key.replace(/([A-Z])/g," $1")})),{key:"startNumber",label:"Starting sequence",kind:"number"}],
   approvals: [{key:"prepareRoles",label:"Preparation role",kind:"role"},{key:"reviewRoles",label:"Review role",kind:"role"},
@@ -30,11 +30,12 @@ const fields: Record<FinanceSetupSection,Field[]> = {
   budgets: [{key:"confirmedNone",label:"Confirm no budget yet",kind:"boolean"}],
   parties: [{key:"confirmedNone",label:"Confirm no suppliers or customers yet",kind:"boolean"}],
   categories: [{key:"income",label:"Income categories · one per line",kind:"lines"},{key:"expense",label:"Expense categories · one per line",kind:"lines"}],
-  reporting: [{key:"layout",label:"Report layout",kind:"select",options:["association","commercial"]},
+  reporting: [{key:"entityLabel",label:"Entity / reporting label (optional)"},{key:"layout",label:"Report layout",kind:"select",options:["association","commercial"]},
     {key:"showDraftPreview",label:"Show clearly labelled draft previews",kind:"boolean"},
     {key:"defaultExport",label:"Preferred export",kind:"select",options:["pdf","xlsx"]}],
 };
 const repeaters: Partial<Record<FinanceSetupSection,{key:string;title:string;columns:Field[]}>> = {
+  reporting: {key:"policies",title:"Custom accounting policies · reviewed notes, not automatic calculations",columns:[{key:"name",label:"Policy name"},{key:"detail",label:"Treatment, source and review notes"}]},
   opening: {key:"lines",title:"Opening journal lines",columns:[{key:"accountId",label:"Ledger account",kind:"account"},
     {key:"debitPaise",label:"Debit (paise)",kind:"number"},{key:"creditPaise",label:"Credit (paise)",kind:"number"}]},
   banking: {key:"accounts",title:"Bank and cash accounts",columns:[{key:"name",label:"Account label"},
@@ -105,7 +106,7 @@ export function FinanceSetupWorkspace() {
       <h3>{definition.title}</h3><p>{definition.description}</p></div><span className={styles.status}>{row?.status}</span></div>
       {notice&&<p role="status" className={styles.success}>{notice}</p>}{error&&<p role="alert" className={styles.error}>{error}</p>}
       {selected==="fiscal"&&<p className={styles.hint}>Create matching accounting periods in the Accounting tab before submitting this section.</p>}
-      {selected==="tax"&&<p className={styles.hint}>Rates are basis points: 900 = 9%. GST component rates are validated together. This setting does not certify tax applicability.</p>}
+      {selected==="tax"&&<p className={styles.hint}>Rates are basis points: 900 = 9%. GST component rates are validated together. Additional voucher rates use percentages, such as a rate confirmed by your accountant; no sample rates are prefilled. Withholding is entered as a confirmed amount and basis, not inferred from sample thresholds. This setting does not certify tax applicability.</p>}
       {selected==="approvals"&&<p className={styles.hint}>This records the proposed hierarchy. Current server permissions stay enforced until a separate approved activation step.</p>}
       {selected==="opening"&&<p className={styles.hint}>Opening lines are a reviewed configuration proposal. They are not posted to the ledger automatically.</p>}
       <div className={styles.fields}>{fields[selected].filter(field=>!(selected==="tax"&&(((field.key==="gstin"||field.key==="homeStateCode"||field.key.endsWith("RateBps")&&field.key!=="tdsRateBps")&&form.gstApplicable!==true)||(field.key==="tdsRateBps"&&form.tdsApplicable!==true))))
