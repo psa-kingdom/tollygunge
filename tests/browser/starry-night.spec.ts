@@ -6,6 +6,27 @@ test.use({
   },
 });
 
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`Admin badge stays opaque while its menu opens in ${colorScheme} mode`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme, reducedMotion: "no-preference" });
+    await page.goto("/preview/admin");
+    await page.getByRole("button", { name: "Account menu", exact: true }).click();
+    const menu = page.getByRole("dialog", { name: "Account settings", exact: true });
+    await expect(menu.getByText("Admin", { exact: true })).toBeVisible();
+    const opacities = await menu.evaluate(async (element) => {
+      const values = [];
+      for (let frame = 0; frame < 12; frame++) {
+        values.push(Number(getComputedStyle(element).opacity));
+        await new Promise(requestAnimationFrame);
+      }
+      return values;
+    });
+    expect(opacities).toEqual(Array(12).fill(1));
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(menu).toHaveCSS("animation-name", "none");
+  });
+}
+
 for (const mode of ["light", "dark"] as const) {
   for (const width of [320, 768, 1440]) {
     test(`Association palette ${mode} keeps portal roles and fits ${width}px`, async ({ page }) => {

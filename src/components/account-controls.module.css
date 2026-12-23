@@ -47,6 +47,15 @@
   background: var(--account-control);
 }
 
+/* Keep text contrast intact while the account menu enters. */
+.controls.controls.controls.controls :global(.account-menu) {
+  animation: account-enter 160ms ease-out;
+}
+@keyframes account-enter {
+  from { transform: translateY(-4px) scale(.98); }
+  to { transform: translateY(0) scale(1); }
+}
+
 .controls.controls.controls.controls :global(.attention-panel) {
   width: min(380px, calc(100vw - 32px));
   padding: 0;
@@ -228,6 +237,7 @@
   animation: notification-enter 160ms ease-out;
 }
 @media (prefers-reduced-motion: reduce) {
+  .controls.controls.controls.controls :global(.account-menu),
   .controls.controls.controls.controls :global(.attention-panel) {
     animation: none;
   }
