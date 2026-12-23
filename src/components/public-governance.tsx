@@ -16,6 +16,7 @@ export type PublicGovernanceEntry = {
     assignmentLabel?: string;
     subgroup?: boolean;
     groupOrder?: number;
+    subgroupOrder?: number;
     verified?: boolean;
   };
   portrait_available: boolean;

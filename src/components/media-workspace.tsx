@@ -1,4 +1,5 @@
 "use client";
+import { compressWebsitePhoto, websitePhotoHelp } from "./website-photo";
 import { WorkspaceEmptyState } from "./workspace-ui";
 import { useState, useEffect } from "react";
 import Image from "next/image";
@@ -172,7 +173,7 @@ export function MediaWorkspace({
                 } else {
                   if (!file) throw new Error("Choose an image.");
                   const body = new FormData();
-                  body.set("file", file);
+                  body.set("file", await compressWebsitePhoto(file));
                   for (const [key, value] of Object.entries(form))
                     body.set(key, String(value));
                   const response = await fetch("/api/staff/media", {
@@ -199,11 +200,11 @@ export function MediaWorkspace({
           >
             {!selected && (
               <label>
-                Image (JPEG/PNG, up to 5 MB) *
+                Website photo * <small>{websitePhotoHelp}</small>
                 <input
-                  aria-label="Image (JPEG/PNG, up to 5 MB)"
+                  aria-label="Website photo"
                   type="file"
-                  accept="image/jpeg,image/png"
+                  accept="image/jpeg,image/png,image/webp"
                   required
                   onChange={(e) => setFile(e.target.files?.[0])}
                 />

@@ -1,4 +1,6 @@
 "use client";
+import { pastEventStart, pastEventNotice } from "@/domain/past-event";
+import { compressWebsitePhoto, websitePhotoHelp } from "./website-photo";
 import { IstTimeInput } from "./ist-time-input";
 import { participantMatches } from "@/domain/participant-search";
 import { EventAnnouncements } from "./event-announcements";
@@ -473,6 +475,7 @@ function EventForm({
     }
   }
   const startsAt = startDate && startTime ? istInstant(`${startDate}T${startTime}`) : "";
+  const pastDate = !!startsAt && pastEventStart(startsAt);
   const effectiveEndDate = sameDate ? startDate : endDate;
   const endsAt = effectiveEndDate && endTime ? istInstant(`${effectiveEndDate}T${endTime}`) : "";
   const duration = (Date.parse(endsAt ?? "") - Date.parse(startsAt ?? "")) / 3600000;
@@ -534,11 +537,10 @@ function EventForm({
           };
           const banner = data.get("banner");
           if (banner instanceof File && banner.size) {
-            if (banner.size > 2097152)
-              throw new Error("Choose a banner up to 2 MB.");
+            const photo = await compressWebsitePhoto(banner, 1.5 * 1024 * 1024);
             const upload = new FormData();
             upload.set("details", JSON.stringify(payload));
-            upload.set("banner", banner);
+            upload.set("banner", photo);
             const response = await fetch("/api/staff/events", { method: "POST", body: upload });
             if (!response.ok) {
               const result = await response.json().catch(() => null);
@@ -560,6 +562,7 @@ function EventForm({
           ? "Update the event details below."
           : "Start with the essentials. Your event will be saved as a draft."}
       </p>
+      {pastDate && <p role="status">{pastEventNotice}</p>}
       <fieldset disabled={busy} className={styles.fields}>
         <label>
           Event title
@@ -631,8 +634,8 @@ function EventForm({
         </div>
         <label>
           <span>Display image / banner / speaker(s)</span>
-          <input name="banner" type="file" accept="image/jpeg,image/png" />
-          <small>JPEG or PNG, up to 2 MB. A wide image works best.</small>
+          <input name="banner" type="file" accept="image/jpeg,image/png,image/webp" />
+          <small>{websitePhotoHelp} A wide image works best.</small>
         </label>
         {event?.has_banner && (
           <label>
@@ -935,6 +938,7 @@ function EventDetails({
                 )}
                 <EventEngagementPanel key={eventKey} eventId={eventKey} eventVersion={event?.version} historical={!event} resourcesOnly />
                 {publishError && <p role="alert">{publishError}</p>}
+                {event?.status === "draft" && pastEventStart(event.starts_at) && <p role="status">{pastEventNotice}</p>}
                 {event?.status === "draft" && !frozen && (
                   <footer className={styles.actions}>
                     <button
@@ -946,6 +950,7 @@ function EventDetails({
                         try {
                           await api("/api/staff/events", {
                             action: "publish",
+                            allowPastEvent: pastEventStart(event.starts_at),
                             id: event.id,
                             version: event.version,
                           });
@@ -958,7 +963,7 @@ function EventDetails({
                         }
                       }}
                     >
-                      {busy ? "Publishing…" : "Publish event"}
+                      {busy ? "Publishing…" : pastEventStart(event.starts_at) ? "Publish past event" : "Publish event"}
                     </button>
                   </footer>
                 )}

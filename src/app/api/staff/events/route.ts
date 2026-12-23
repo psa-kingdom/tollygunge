@@ -118,9 +118,13 @@ export async function POST(request: Request) {
 
         editableEvent(prior);
 
+        const pastPublication = raw.action === "publish" && new Date(prior.starts_at).getTime() <= Date.now();
+        if (pastPublication && raw.allowPastEvent !== true)
+          throw new OperationError("This is a past event date. Confirm publication as a past event for website history.", 409);
+
         const result = await client.query(
 
-          "UPDATE tpa.events SET status=$3,version=version+1,updated_by=$4 WHERE id=$1 AND version=$2 AND status<> 'cancelled' AND ($3='cancelled' OR (status='draft' AND starts_at>now())) RETURNING *",
+          "UPDATE tpa.events SET status=$3,version=version+1,updated_by=$4,booking_closed=CASE WHEN $3='published' AND starts_at<=now() THEN true ELSE booking_closed END,reminders=CASE WHEN $3='published' AND starts_at<=now() THEN jsonb_set(reminders,'{enabled}','false'::jsonb) ELSE reminders END WHERE id=$1 AND version=$2 AND status<> 'cancelled' AND ($3='cancelled' OR status='draft') RETURNING *",
 
           [
 
@@ -140,7 +144,7 @@ export async function POST(request: Request) {
 
           throw new OperationError(
 
-            "Event changed, cancelled or already started. Reload before continuing.",
+            "Event changed, cancelled or already published. Reload before continuing.",
 
             409,
 
@@ -148,7 +152,7 @@ export async function POST(request: Request) {
 
         row = result.rows[0];
 
-        if(raw.action === "publish") {
+        if(raw.action === "publish" && !pastPublication) {
 
           row=await syncOrganiserPayments(client,{...row,status:"draft"},actor.id);
           if(row.fee_paise>0 && row.payment_account_ids !== null && !row.payment_account_ids.length) throw new OperationError(row.organiser

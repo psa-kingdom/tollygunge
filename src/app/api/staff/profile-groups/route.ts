@@ -17,7 +17,7 @@ export async function POST(request: Request) {
       await client.query("SELECT pg_advisory_xact_lock(894212038)");
       const action = String(input.action),
         id = input.id ? uuid(input.id) : randomUUID();
-      if (!["save", "publish", "archive", "restore"].includes(action))
+      if (!["save", "publish", "archive", "restore", "move"].includes(action))
         throw new OperationError("Choose a group action.");
       const row = input.id
         ? (
@@ -36,6 +36,24 @@ export async function POST(request: Request) {
           "This group changed. Reload before continuing.",
           409,
         );
+      if (action === "move") {
+        if (!row || row.archived || !row.published || !["up", "down"].includes(String(input.direction)))
+          throw new OperationError("Choose an active published group and a direction.");
+        const peers = (await client.query(
+          "SELECT * FROM tpa.profile_groups WHERE NOT archived AND published IS NOT NULL AND parent_id IS NOT DISTINCT FROM $1::uuid AND published->>'page'=$2 ORDER BY id FOR UPDATE",
+          [row.parent_id, row.published.page],
+        )).rows.sort((a, b) => a.published.order - b.published.order || a.published.name.localeCompare(b.published.name) || a.id.localeCompare(b.id));
+        const index = peers.findIndex(group => group.id === id), target = index + (input.direction === "up" ? -1 : 1);
+        if (index < 0 || target < 0 || target >= peers.length) throw new OperationError("This group is already at the edge of its page order.");
+        if (peers.length > 1000) throw new OperationError("Too many groups to reorder.");
+        [peers[index], peers[target]] = [peers[target], peers[index]];
+        for (let n = 0; n < peers.length; n++) await client.query(
+          "UPDATE tpa.profile_groups SET draft=jsonb_set(draft,'{order}',to_jsonb($2::int)),published=jsonb_set(published,'{order}',to_jsonb($2::int)),version=version+1,updated_at=now() WHERE id=$1",
+          [peers[n].id, n],
+        );
+        await audit(client, actor.id, "group.reorder", id);
+        return { groups: (await client.query("SELECT * FROM tpa.profile_groups ORDER BY draft->>'page',(draft->>'order')::int,id")).rows };
+      }
       if (action === "save") {
         const body = groupBody(input.body),
           parent = input.parentId ? uuid(input.parentId) : null;

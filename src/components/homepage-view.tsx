@@ -1,4 +1,4 @@
-import { eventTime } from "@/domain/event-flow";
+import { EventRibbon } from "./event-ribbon";
 import type { ReactNode } from "react";
 import Image from "next/image";
 import { homeDefaults } from "@/domain/website-home";
@@ -34,19 +34,7 @@ export function HomeView({
       )}
       <HomepageMotion disabled={readOnly} />
       <section className={upcomingEvent ? `hero ${motion.heroWithRibbon}` : "hero"}>
-        {upcomingEvent && (
-          <Link className={motion.eventRibbon} href={`/events/${upcomingEvent.id}`}>
-            <strong><span className={motion.eventDot} aria-hidden="true" />Upcoming event</strong>
-            <span className={motion.ribbonDetails}>
-              <b>{upcomingEvent.title}</b>
-              <time dateTime={new Date(upcomingEvent.starts_at).toISOString()}>{eventTime(upcomingEvent.starts_at)}</time>
-              {upcomingEvent.location && <span className={motion.ribbonVenue}><small>Venue</small>{upcomingEvent.location}</span>}
-              {upcomingEvent.speakers?.length > 0 && <span className={motion.ribbonSpeakers}><small>Speakers</small>{upcomingEvent.speakers.map(speaker => speaker.name).join(", ")}</span>}
-              <span aria-hidden="true">→</span>
-            </span>
-
-          </Link>
-        )}
+        {upcomingEvent && <EventRibbon event={upcomingEvent} />}
         <div className="hero-copy">
           <div
             className="eyebrow"

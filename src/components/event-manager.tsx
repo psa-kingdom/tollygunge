@@ -1,4 +1,5 @@
 "use client";
+import { pastEventStart, pastEventNotice } from "@/domain/past-event";
 import { IstTimeInput } from "./ist-time-input";
 import { CopyValue } from "./portal-values";
 import { WorkspaceEmptyState } from "./workspace-ui";
@@ -146,6 +147,7 @@ export function EventManager({
     try {
       const row = await api<EventRow>("/api/staff/events", {
         action,
+        allowPastEvent: !!selected && pastEventStart(selected.starts_at),
         ...form,
         startsAt: istInstant(form.startsAt),
         endsAt: istInstant(form.endsAt),
@@ -162,7 +164,7 @@ export function EventManager({
       await load();
       setMessage(
         action === "publish"
-          ? "Published. Eligible members can register within the booking window."
+          ? pastEventStart(row.starts_at) ? pastEventNotice : "Published. Eligible members can register within the booking window."
           : action === "cancel"
             ? "Event cancelled. Existing registrations remain in the history."
             : row.status === "published"
@@ -258,6 +260,7 @@ export function EventManager({
           Save a draft, review the details, then publish. Paid registrations
           require manual payment verification.
         </p>
+        {form.startsAt && pastEventStart(istInstant(form.startsAt)) && <p role="status">{pastEventNotice}</p>}
         <nav className="workspace-section-nav" aria-label="Event form sections"><a href="#event-basics">Event details</a><a href="#event-booking">Booking & payment</a><a href="#event-speakers">Speakers</a><a href="#event-reminders">Reminders</a></nav>
         <form id="event-details"
           className="member-settings"
@@ -421,7 +424,7 @@ export function EventManager({
                 disabled={busy || !!unsaved}
                 onClick={() => void action("publish")}
               >
-                Publish saved event
+                {selected && pastEventStart(selected.starts_at) ? "Publish past event" : "Publish saved event"}
               </button>
             )}
             {selected && selected.status !== "cancelled" && (

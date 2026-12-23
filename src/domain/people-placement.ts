@@ -1,6 +1,25 @@
 import type { ContentBody } from "./operations";
 import type { Assignment, ProfileGroup } from "./people";
 
+type PlacedProfile = { id: string; published: { page: string; section: number; groupName: string; parentName?: string; groupOrder?: number; subgroupOrder?: number; order: number; name: string } };
+/** Published group order spans placement areas on the same page. */
+export function orderedProfileGroups<T extends PlacedProfile>(page: string, people: T[]) {
+  const groups = new Map<string, { key: string; title: string; section: number; entries: T[] }>();
+  const ordered = [...people].filter(person => person.published.page === page).sort((a, b) =>
+    (a.published.groupOrder ?? 0) - (b.published.groupOrder ?? 0) ||
+    (a.published.subgroupOrder ?? -1) - (b.published.subgroupOrder ?? -1) ||
+    a.published.groupName.localeCompare(b.published.groupName) ||
+    a.published.order - b.published.order || a.published.name.localeCompare(b.published.name));
+  for (const person of ordered) {
+    const p = person.published;
+    const key = person.id.includes(":") ? person.id.split(":")[1] : `${p.section}:${p.parentName ?? ""}:${p.groupName}`;
+    const group = groups.get(key) ?? { key, title: [p.parentName, p.groupName].filter(Boolean).join(" / "), section: p.section, entries: [] };
+    group.entries.push(person);
+    groups.set(key, group);
+  }
+  return [...groups.values()];
+}
+
 export const memberSectors = [
   { id: "founding", label: "Founding Members", page: "about", section: 2 },
   {

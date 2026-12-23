@@ -1,4 +1,5 @@
 "use client";
+import { compressWebsitePhoto, websitePhotoHelp } from "./website-photo";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { api } from "./operations-client";
@@ -469,7 +470,7 @@ export function CmsPageEditor({
                         Upload a new image
                         <input
                           type="file"
-                          accept="image/jpeg,image/png"
+                          accept="image/jpeg,image/png,image/webp"
                           disabled={busy}
                           onChange={async (e) => {
                             const file = e.target.files?.[0];
@@ -483,7 +484,7 @@ export function CmsPageEditor({
                                 .slice(0, 100)
                                 .padEnd(3, " ");
                               const form = new FormData();
-                              form.set("file", file);
+                              form.set("file", await compressWebsitePhoto(file));
                               form.set("title", title);
                               form.set(
                                 "altText",
@@ -523,7 +524,7 @@ export function CmsPageEditor({
                             }
                           }}
                         />
-                        <small>JPEG or PNG · up to 5 MB</small>
+                        <small>{websitePhotoHelp}</small>
                       </label>
                     </>
                   ) : field.type === "rich" ? (

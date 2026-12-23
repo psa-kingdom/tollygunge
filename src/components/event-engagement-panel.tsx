@@ -1,4 +1,5 @@
 'use client';
+import { compressWebsitePhoto, websitePhotoHelp } from "./website-photo";
 import { CopyValue } from "./portal-values";
 import {useEffect,useState} from 'react';
 import {api,ApiError} from './operations-client';
@@ -10,11 +11,11 @@ type Review={eligible:number;sample:{name:string;email:string}[];messages:{kind:
 const emptyAsset={title:'',description:'',type:'presentation',eligibility:'attended',selectedMembers:[] as string[],status:'draft',url:''};
 const assetPath='/api/staff/event-assets';
 
-function uploadAsset(details:object,file?:File){
+async function uploadAsset(details:Record<string,unknown> & {type?:string},file?:File){
  if(!file) return api<Asset>(assetPath,details);
  const data=new FormData();
  data.set('details',JSON.stringify(details));
- data.set('file',file);
+ data.set('file',details.type==='photos' ? await compressWebsitePhoto(file) : file);
  return api<Asset>(assetPath,data);
 }
 
@@ -54,8 +55,8 @@ export function EventEngagementPanel({eventId,canPromote=false,canManageFinance=
    <section className="event-upload-section">
     <h4>Photos <small>(optional)</small></h4>
     <label>Upload photos
-     <small>JPEG or PNG, up to 5 MB per photo.</small>
-     <input type="file" multiple accept="image/jpeg,image/png" aria-describedby="event-photo-feedback" disabled={!loaded||busy} onChange={e=>{
+     <small>{websitePhotoHelp}</small>
+     <input type="file" multiple accept="image/jpeg,image/png,image/webp" aria-describedby="event-photo-feedback" disabled={!loaded||busy} onChange={e=>{
       if(!loaded||busy) return;
       const photos=Array.from(e.currentTarget.files??[]);
       e.currentTarget.value='';
@@ -66,10 +67,6 @@ export function EventEngagementPanel({eventId,canPromote=false,canManageFinance=
        let uploaded=0;
        const errors=new Set<string>();
        for(const photo of photos){
-        if(!['image/jpeg','image/png'].includes(photo.type) || photo.size>5*1024*1024){
-         errors.add('Choose JPEG or PNG files up to 5 MB each.');
-         continue;
-        }
         const title=photo.name.replace(/\.[^.]+$/,'').trim().slice(0,120);
         try{
          await uploadAsset({...uploadDefaults,title:title.length>=2?title:'Event photo',type:'photos'},photo);
@@ -79,7 +76,7 @@ export function EventEngagementPanel({eventId,canPromote=false,canManageFinance=
           errors.add('Photo storage is unavailable. Try again.');
           break;
          }
-         errors.add(error instanceof ApiError && error.status===400 ? error.message : 'Photo upload failed. Try again.');
+         errors.add(error instanceof Error ? error.message : 'Photo upload failed. Try again.');
         }
        }
        setPhotoFeedback([`${uploaded} of ${photos.length} photos uploaded.`,...Array.from(errors).slice(0,2)].join(' '));
@@ -140,7 +137,7 @@ export function EventEngagementPanel({eventId,canPromote=false,canManageFinance=
     <label>Resource eligibility<select value={form.eligibility} onChange={e=>setForm({...form,eligibility:e.target.value})}>{[['public','Public'],['members','Active members'],['confirmed','Confirmed registrants'],['attended','Verified attendees'],['selected','Selected members'],...(canManageFinance?[['finance','Finance staff only']]:[])].filter(([value])=>!historical || !['confirmed','attended'].includes(value)).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
     {form.eligibility==='selected'&&<label>Selected members<select multiple value={form.selectedMembers} onChange={e=>setForm({...form,selectedMembers:Array.from(e.target.selectedOptions,o=>o.value)})}>{members.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>}
     <label>Resource publication<select value={form.status} onChange={e=>setForm({...form,status:e.target.value})}>{['draft','published','archived'].map(status=><option key={status}>{status}</option>)}</select></label>
-    {!asset&&<><label>HTTPS recording link<input type="url" value={form.url} onChange={e=>{setForm({...form,url:e.target.value});setFile(null);}}/></label>{!form.url&&<label>PDF, PPTX, JPEG or PNG · up to 5 MB<input required type="file" accept={form.type === "presentation" ? "application/pdf,.pptx" : form.type === "photos" ? "image/jpeg,image/png" : "application/pdf,image/jpeg,image/png"} onChange={e=>setFile(e.target.files?.[0]??null)}/></label>}</>}
+    {!asset&&<><label>HTTPS recording link<input type="url" value={form.url} onChange={e=>{setForm({...form,url:e.target.value});setFile(null);}}/></label>{!form.url&&<label>{form.type === "photos" ? websitePhotoHelp : "PDF, PPTX, JPEG or PNG · up to 5 MB"}<input required type="file" accept={form.type === "presentation" ? "application/pdf,.pptx" : form.type === "photos" ? "image/jpeg,image/png,image/webp" : "application/pdf,image/jpeg,image/png"} onChange={e=>setFile(e.target.files?.[0]??null)}/></label>}</>}
     <button className="button secondary">{asset?'Save resource':'Upload resource'}</button>
    </fieldset></form>}{asset&&<a className="text-link" href={`/api/event-assets/${asset.id}`}>{asset.url?'Open resource link':'Download resource'}</a>}
   </details>}

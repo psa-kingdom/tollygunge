@@ -1,5 +1,5 @@
 import { planTotal, defaultMembershipPlans, type MembershipPlanDetails } from "@/domain/membership-plans";
-import { showMemberSection } from "@/domain/people-placement";
+import { showMemberSection, orderedProfileGroups } from "@/domain/people-placement";
 import type { PublicHistoricalEvent } from "@/lib/public-historical-events";
 import Link from "next/link";
 import Image from "next/image";
@@ -96,27 +96,46 @@ export function PublicContentView({
       {context.allPast ? "Show recent events" : "View all past events"}
     </Link>;
   };
-  const renderSection = ({ section, i }: (typeof visibleSections)[number]) => (
+  type SectionBlock = (typeof visibleSections)[number] & { profileEntries?: PublicGovernanceEntry[]; profileTitle?: string; blockKey?: string; showCopy?: boolean };
+  let orderedSections: SectionBlock[] = visibleSections;
+  if (!readOnly && ["about", "governance"].includes(page)) {
+    const groups = orderedProfileGroups(page, people).filter(group => visibleSections.some(item => item.i === group.section));
+    const profileSections = new Set(groups.map(group => group.section));
+    const copied = new Set<number>();
+    const blocks: SectionBlock[] = groups.map(group => {
+      const showCopy = !copied.has(group.section);
+      copied.add(group.section);
+      return { section: data.sections[group.section], i: group.section, profileEntries: group.entries, profileTitle: group.title, blockKey: showCopy ? undefined : group.key, showCopy };
+    });
+    let inserted = false;
+    orderedSections = visibleSections.flatMap(item => {
+      if (!profileSections.has(item.i)) return [item];
+      if (inserted) return [];
+      inserted = true;
+      return blocks;
+    });
+  }
+  const renderSection = ({ section, i, profileEntries, profileTitle, blockKey, showCopy = true }: SectionBlock) => (
     <section
-      id={`section-${i}`}
+      id={`section-${blockKey ?? i}`}
       className="content-section"
-      aria-labelledby={`section-heading-${i}`}
-      key={i}
+      aria-labelledby={`section-heading-${blockKey ?? i}`}
+      key={blockKey ?? i}
     >
       <h2
-        hidden={!readOnly && ["about", "governance"].includes(page) && people.some(p => p.published.page === page && p.published.section === i)}
+        hidden={!profileEntries && !readOnly && ["about", "governance"].includes(page) && people.some(p => p.published.page === page && p.published.section === i)}
         data-cms-field={readOnly ? `sections.${i}.title` : undefined}
-        id={`section-heading-${i}`}
+        id={`section-heading-${blockKey ?? i}`}
         className={
           section.titleSize
             ? `content-title-${section.titleSize}`
             : undefined
         }
       >
-        {page === "resources" && i === 1 && !readOnly ? "Gallery" : section.title}
+        {profileTitle ?? (page === "resources" && i === 1 && !readOnly ? "Gallery" : section.title)}
       </h2>
       <div className="public-section-body">
-        {section.mediaId && (
+        {showCopy && section.mediaId && (
           <Image
             unoptimized
             src={`/media/${section.mediaId}`}
@@ -134,7 +153,7 @@ export function PublicContentView({
         <div
           data-cms-field={readOnly ? `sections.${i}.text` : undefined}
         >
-          {(page !== "events" || i >= 2 || readOnly) &&
+          {showCopy && (page !== "events" || i >= 2 || readOnly) &&
             <RichContent document={section.rich} text={section.text} />}
           {page === "contact" && i === 1 && !section.mediaId && (
             <Image className="contact-office-photo" src="/design/contact-collaboration.webp"
@@ -143,10 +162,10 @@ export function PublicContentView({
         </div>
         {["about", "governance"].includes(page) && (
           <PublicGovernance
-            grouped={!readOnly}
+            grouped={!readOnly && !profileEntries}
             compact={page === "governance"}
             biographyTemplate={context.biographyTemplate}
-            entries={people.filter(
+            entries={profileEntries ?? people.filter(
               (person) =>
                 person.published.page === page &&
                 person.published.section === i,
@@ -367,7 +386,7 @@ export function PublicContentView({
                 {visibleSections.filter(({ i }) => i !== 3).map(renderSection)}
               </div>
             </>
-          ) : visibleSections.map(renderSection)}
+          ) : orderedSections.map(renderSection)}
         </div>
       </div>
     </main>

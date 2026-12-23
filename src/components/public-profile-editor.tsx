@@ -1,4 +1,5 @@
 "use client";
+import { compressWebsitePhoto, websitePhotoHelp } from "./website-photo";
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { api } from "./operations-client";
@@ -412,7 +413,7 @@ export function PublicProfileEditor({
               Upload a photo
               <input
                 type="file"
-                accept="image/jpeg,image/png"
+                accept="image/jpeg,image/png,image/webp"
                 disabled={locked || (!entry ? !body.name.trim() || !!validation : !portraits.uploadEnabled)}
                 onChange={async (e) => {
                   const file = e.target.files?.[0];
@@ -420,6 +421,7 @@ export function PublicProfileEditor({
                   setBusy(true);
                   setError("");
                   try {
+                    const photo = await compressWebsitePhoto(file);
                     const owner = entry ?? await api<PersonEntry>("/api/staff/governance", {
                       action: "save", version: 0, body: publicProfilePatch(body),
                     });
@@ -427,7 +429,7 @@ export function PublicProfileEditor({
                     const form = new FormData();
                     form.set("personId", owner.id);
                     form.set("altText", `Portrait of ${body.name}`);
-                    form.set("file", file);
+                    form.set("file", photo);
                     const res = await fetch("/api/profile-portraits", {
                       method: "POST",
                       body: form,
@@ -451,8 +453,8 @@ export function PublicProfileEditor({
             </label>
             <p>
               {!entry
-                ? "Add a name, then choose a photo. A private draft is saved automatically for the upload."
-                : "JPEG or PNG, up to 5 MB. The photo appears when you publish the profile."}
+                ? `${websitePhotoHelp} Add a name, then choose a photo. A private draft is saved automatically for the upload.`
+                : `${websitePhotoHelp} The photo appears when you publish the profile.`}
             </p>
           </section>
           {!canPublishDirectly && (

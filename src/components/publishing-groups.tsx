@@ -59,6 +59,19 @@ export function PublishingGroups({
       setBusy(false);
     }
   }
+  function peers(group: ProfileGroup) {
+    return rows.filter(row => !row.archived && row.published && row.parent_id === group.parent_id && row.published.page === group.published?.page)
+      .sort((a, b) => a.published!.order - b.published!.order || a.published!.name.localeCompare(b.published!.name) || a.id.localeCompare(b.id));
+  }
+  async function move(group: ProfileGroup, direction: "up" | "down") {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await api<{ groups: ProfileGroup[] }>("/api/staff/profile-groups", { action: "move", id: group.id, version: group.version, direction });
+      setRows(result.groups);
+      setNotice("Group order updated on the website. Other draft changes remain unpublished.");
+    } catch (error) { setError((error as Error).message); }
+    finally { setBusy(false); }
+  }
   function open(row: ProfileGroup | null) {
     guard(() => {
       setEntry(row);
@@ -80,7 +93,7 @@ export function PublishingGroups({
       <header className={ui.sectionHeading}>
         <div>
           <h2>Website groups</h2>
-          <p>Each group creates a distinct heading on About or Governance. Add profiles and set their order in Edit profile.</p>
+          <p>Each group creates a distinct heading on About or Governance. Move published groups up or down to change their order on that page immediately. People are ordered separately in Edit profile.</p>
         </div>
         {!editing && (
           <button className="button gold" onClick={() => open(null)}>
@@ -254,10 +267,11 @@ export function PublishingGroups({
                 <th>Group</th>
                 <th>Page</th>
                 <th>Status</th>
+                <th>Website order</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((g) => (
+              {[...rows].sort((a, b) => a.draft.page.localeCompare(b.draft.page) || (a.published ?? a.draft).order - (b.published ?? b.draft).order || (a.published ?? a.draft).name.localeCompare((b.published ?? b.draft).name)).map((g) => (
                 <tr key={g.id}>
                   <td>
                     <button
@@ -278,6 +292,10 @@ export function PublishingGroups({
                         ? "Published"
                         : "Draft"}
                   </td>
+                  <td>{g.published && !g.archived ? <div className={ui.actions}>
+                    <button type="button" className="button secondary" aria-label={`Move ${g.published.name} up`} disabled={busy || peers(g)[0]?.id === g.id} onClick={() => void move(g, "up")}>↑ Move up</button>
+                    <button type="button" className="button secondary" aria-label={`Move ${g.published.name} down`} disabled={busy || peers(g).at(-1)?.id === g.id} onClick={() => void move(g, "down")}>↓ Move down</button>
+                  </div> : "Publish to arrange"}</td>
                 </tr>
               ))}
             </tbody>

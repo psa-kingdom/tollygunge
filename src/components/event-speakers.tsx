@@ -1,4 +1,5 @@
 "use client";
+import { compressWebsitePhoto, websitePhotoHelp } from "./website-photo";
 import { useEffect, useState } from "react";
 import { api } from "./operations-client";
 import { speakerDesignation, speakerDesignationLimit, type Speaker } from "@/domain/event-flow";
@@ -15,13 +16,9 @@ export function EventSpeakers({ speakers, onChange }: { speakers: Speaker[]; onC
   }, []);
   async function preparePhoto(file: File, index: number) {
     setPhotoError("");
-    if (!["image/jpeg", "image/png"].includes(file.type) || file.size > 5 * 1024 * 1024) {
-      setPhotoError("Choose a JPEG or PNG up to 5 MB.");
-      return;
-    }
     setProcessing(true);
     try {
-      const image = await createImageBitmap(file);
+      const image = await createImageBitmap(await compressWebsitePhoto(file));
       try {
         const canvas = document.createElement("canvas");
         canvas.width = canvas.height = 160;
@@ -33,7 +30,7 @@ export function EventSpeakers({ speakers, onChange }: { speakers: Speaker[]; onC
         context.drawImage(image, (image.width-size)/2, (image.height-size)/2, size, size, 0, 0, 160, 160);
         update(index, { ...speakers[index], photo: canvas.toDataURL("image/jpeg", 0.8) });
       } finally { image.close(); }
-    } catch { setPhotoError("Could not read the speaker photo."); }
+    } catch (error) { setPhotoError(error instanceof Error ? error.message : "Could not read the speaker photo."); }
     finally { setProcessing(false); }
   }
   function move(i: number, step: number) {
@@ -61,7 +58,7 @@ export function EventSpeakers({ speakers, onChange }: { speakers: Speaker[]; onC
         <label>Name<input required minLength={2} maxLength={60} value={speaker.name} onChange={(e) => update(i, { ...speaker, name: e.target.value })} /></label>
         <label>Designation / Organisation<input maxLength={speakerDesignationLimit} value={speakerDesignation(speaker)} onChange={(e) => update(i, { ...speaker, credentials: "", designation: undefined, organization: undefined, designationOrganisation: e.target.value })} /></label>
         <label>Description<input maxLength={500} value={speaker.description ?? ""} onChange={(e) => update(i, { ...speaker, description: e.target.value })} /></label>
-        <label>Speaker photo<input type="file" accept="image/jpeg,image/png" onChange={e => {
+        <label>Speaker photo<small>{websitePhotoHelp}</small><input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => {
           const file = e.currentTarget.files?.[0];
           e.currentTarget.value = "";
           if (file) void preparePhoto(file, i);

@@ -101,6 +101,18 @@ try {
   let privateEvent: {id:string};
   if(!browserOnly && !workerOnly) {
   await request("/api/staff/events",undefined,1,403);await request("/api/staff/events/delivery?eventId="+legacy,undefined,1,403);await request("/api/staff/registration-payments",undefined,1,403);
+  let past = await request("/api/staff/events", {action:"save",version:0,title:"Historical event acceptance",description:"Past event for the public archive",location:"Synthetic history hall",startsAt:new Date(Date.now()-60*86400000).toISOString(),endsAt:new Date(Date.now()-60*86400000+3600000).toISOString(),capacity:20,feePaise:30000,organiser:"TPA",paymentAccountIds:[]});
+  await request("/api/staff/events",{action:"publish",id:past.id,version:past.version},0,409);
+  await request("/api/staff/events",{action:"publish",id:past.id,version:past.version-1,allowPastEvent:true},0,409);
+  await request("/api/staff/events",{action:"publish",id:past.id,version:past.version,allowPastEvent:true},1,403);
+  past=await request("/api/staff/events",{action:"publish",id:past.id,version:past.version,allowPastEvent:true});
+  assert.equal(past.status,"published"); assert.equal(past.booking_closed,true); assert.equal(past.reminders.enabled,false);
+  await request("/api/member/events",{action:"register",eventId:past.id},1,409);
+  assert.equal((await db.query("SELECT count(*)::int n FROM tpa.event_registrations WHERE event_id=$1",[past.id])).rows[0].n,0);
+  assert.equal((await db.query("SELECT count(*)::int n FROM tpa.onboarding_mail WHERE event_id=$1",[past.id])).rows[0].n,0);
+  const pastHtml=await (await fetch(base+"/events/"+past.id)).text();assert.ok(pastHtml.includes(past.title));
+  const archiveHtml=await (await fetch(base+"/events?past=all&organiser=tpa")).text();assert.ok(archiveHtml.includes(past.title));
+  console.log("PASS past publication requires explicit authorized confirmation, remains public with booking/reminders closed and no mail or registrations");
   let paid=await event({title:"Paid acceptance workshop",feePaise:75000,speakers});
   assert.equal(paid.reminders.enabled,true);
   const registration=await request("/api/member/events",{action:"register",eventId:paid.id},1);

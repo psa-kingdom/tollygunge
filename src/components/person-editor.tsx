@@ -1,4 +1,5 @@
 "use client";
+import { compressWebsitePhoto, websitePhotoHelp } from "./website-photo";
 import { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -302,7 +303,7 @@ export function PersonEditor({
                   Upload / replace portrait
                   <input
                     type="file"
-                    accept="image/jpeg,image/png"
+                    accept="image/jpeg,image/png,image/webp"
                     disabled={!entry || !portraitData.uploadEnabled || busy}
                     onChange={async (e) => {
                       const file = e.target.files?.[0];
@@ -312,7 +313,7 @@ export function PersonEditor({
                         const form = new FormData();
                         form.set("personId", entry.id);
                         form.set("altText", `Portrait of ${body.name}`);
-                        form.set("file", file);
+                        form.set("file", await compressWebsitePhoto(file));
                         const res = await fetch("/api/profile-portraits", {
                           method: "POST",
                           body: form,
@@ -342,8 +343,8 @@ export function PersonEditor({
                   />
                   <small>
                     {owner
-                      ? "JPEG or PNG up to 5 MB. Your photo remains private until reviewed and published."
-                      : "Static JPEG/PNG up to 5 MB. Metadata is removed. Save a new person before uploading."}
+                      ? `${websitePhotoHelp} Your photo remains private until reviewed and published.`
+                      : `${websitePhotoHelp} Metadata is removed. Save a new person before uploading.`}
                   </small>
                 </label>
               </ProfileSection>);

@@ -129,6 +129,20 @@ test(
         ).status,
         400,
       );
+      let peer = await ok("/api/staff/profile-groups", 0, {action:"save",version:0,body:{name:label+" second area",page:"governance",section:1,order:8}});
+      groups.push(peer.id);
+      peer = await ok("/api/staff/profile-groups",0,{action:"publish",id:peer.id,version:peer.version});
+      peer = await ok("/api/staff/profile-groups",0,{action:"save",id:peer.id,version:peer.version,body:{...peer.draft,name:label+" unpublished name"}});
+      assert.equal((await req("/api/staff/profile-groups",1,{action:"move",id:peer.id,version:peer.version,direction:"up"})).status,403);
+      const moved = await ok("/api/staff/profile-groups",0,{action:"move",id:peer.id,version:peer.version,direction:"up"});
+      const reordered = moved.groups.find((group: {id:string})=>group.id===peer.id);
+      root = moved.groups.find((group: {id:string})=>group.id===root.id);
+      assert.ok(reordered.published.order < root.published.order);
+      assert.equal(reordered.published.section,1);
+      assert.equal(reordered.published.name,label+" second area");
+      assert.equal(reordered.draft.name,label+" unpublished name");
+      assert.equal((await req("/api/staff/profile-groups",0,{action:"move",id:peer.id,version:peer.version,direction:"down"})).status,409);
+      assert.equal((await req("/api/staff/profile-groups",0,{action:"move",id:child.id,version:child.version,direction:"up"})).status,400);
       const body = {
         name: label,
         phone: "+919876543210",
