@@ -47,8 +47,8 @@
   .cta { order: 4; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ribbon { flex-wrap: wrap; padding-block: .7rem; }
-  .label { padding-block: .8rem; }
+  .ribbon { flex-wrap: wrap; padding: .7rem var(--page-gutter); }
+  .label { margin-left: calc(-1 * var(--page-gutter)); padding-block: .8rem; }
   .viewport { flex-basis: 100%; order: 3; }
   .track { animation: none; width: auto; }
   .copy { flex-wrap: wrap; white-space: normal; gap: .5rem 1rem; padding: 0; overflow-wrap: anywhere; }

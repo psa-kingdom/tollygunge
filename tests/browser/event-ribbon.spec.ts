@@ -31,6 +31,7 @@ test("event ribbon flows, pauses, remains accessible and opens the correct event
     await page.emulateMedia({ reducedMotion: "reduce" });
     await expect(track).toHaveCSS("animation-name", "none");
     await expect(ribbon.locator('[aria-hidden="true"][class*="copy"]')).toBeHidden();
+    expect((await ribbon.locator('[class*="copy"]').first().boundingBox())!.x).toBeGreaterThanOrEqual(16);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await ribbon.screenshot({ path: info.outputPath("ribbon.png") });
     await link.click();
