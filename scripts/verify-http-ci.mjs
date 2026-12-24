@@ -51,6 +51,7 @@ try {
         ...process.env,
         RESEND_WEBHOOK_SECRET:"whsec_"+Buffer.from("synthetic-disposable-secret").toString("base64"),
         TPA_TEST_URL: "http://127.0.0.1:3000",
+        TPA_HTTP_DISPOSABLE_DATABASE: "true",
         TPA_PRIVATE_HEADER_TEST_URL: "http://127.0.0.1:3000",
         TPA_TEST_STORAGE: "false",
         TPA_TEST_EXPECT_STORAGE_DISABLED: "true",

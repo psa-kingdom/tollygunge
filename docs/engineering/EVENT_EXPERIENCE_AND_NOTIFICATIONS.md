@@ -111,3 +111,14 @@ support. Private verification-document limits are unchanged.
   or production media upload was used. Real provider delivery and recording
   playback with client-supplied files remain untested; synthetic transport and
   file-signature fixtures are not provider/content acceptance.
+
+## CI compatibility follow-up
+
+The first hosted run exposed a legacy HTTP fixture cleanup that hard-deleted an
+event now protected by ribbon history. Production constraints were retained.
+Operations acceptance now requires an explicitly disposable loopback test DB and
+retires its fixtures with that DB/container. Both supported HTTP harnesses set
+this contract; the native acceptance harness verifies complete DB retirement.
+The full HTTP batch passed 12/12. Ribbon/landing browser assertions now verify
+the correct Study Circle organiser and the shared Event summary region; all six
+desktop/tablet/phone cases passed. Lint and TypeScript passed for the follow-up.

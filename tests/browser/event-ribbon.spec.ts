@@ -14,7 +14,7 @@ test("event ribbon flows, pauses, remains accessible and opens the correct event
     const ribbon = page.getByRole("complementary", { name: "Upcoming event", exact: true });
     const track = ribbon.locator('[class*="track"]');
     await expect(ribbon.locator('[class*="copy"]').first()).toContainText("Ribbon acceptance event");
-    await expect(ribbon.locator('[class*="copy"]').first()).toContainText("Tollygunge Professional Association");
+    await expect(ribbon.locator('[class*="copy"]').first()).toContainText("Tollygunge CA CPE Study Circle of EIRC of ICAI");
     await expect(ribbon.getByRole("button")).toHaveCount(0);
     await page.mouse.move(0, 0);
     const initial = await track.evaluate(el => getComputedStyle(el).transform);
@@ -41,7 +41,7 @@ test("event ribbon flows, pauses, remains accessible and opens the correct event
     await preview.getByRole("link", { name: "Register now", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/events/${event}$`));
     await expect(page).toHaveTitle(/Ribbon acceptance event/);
-    await expect(page.getByRole("region", { name: "Event details", exact: true })).toContainText("Synthetic Kolkata venue");
+    await expect(page.getByRole("region", { name: "Event summary", exact: true })).toContainText("Synthetic Kolkata venue");
     // Presentation branding must not alter the stored organiser/payment owner.
     expect((await db.query("SELECT organiser FROM tpa.events WHERE id=$1", [event])).rows[0].organiser).toBe("CA CP Study Circle");
   } finally {

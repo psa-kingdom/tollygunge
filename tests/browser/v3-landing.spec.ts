@@ -22,7 +22,7 @@ test('v3 landing lists only the latest three published public events', async ({ 
     await expect(details).toBeVisible();
     await details.getByRole('link', { name: 'Register now', exact: true }).click();
     await expect(page).toHaveURL(/\/events\/[a-f0-9-]+$/);
-    await expect(page.getByRole('region', { name: 'Event details', exact: true })).toContainText(prefix + ' four');
+    await expect(page.getByRole('region', { name: 'Event summary', exact: true })).toContainText(prefix + ' four');
   } finally {
     await db.query('DELETE FROM tpa.events WHERE updated_by=$1',[actor]);
     await db.query('DELETE FROM public."user" WHERE id=$1',[actor]);await db.end();

@@ -11,13 +11,19 @@ test(
     skip: !base || !process.env.DATABASE_URL || !process.env.BETTER_AUTH_SECRET,
   },
   async () => {
+    // Immutable ribbon/invitation history is retired with its disposable database,
+    // never by disabling production retention triggers to delete fixture rows.
+    const databaseUrl = new URL(process.env.DATABASE_URL!);
+    assert.equal(process.env.TPA_HTTP_DISPOSABLE_DATABASE, "true", "Run through a disposable HTTP acceptance harness");
+    assert.equal(databaseUrl.hostname, "127.0.0.1");
+    assert.ok(!databaseUrl.search && !databaseUrl.hash, "Connection overrides are forbidden in disposable acceptance");
+    assert.ok(/^tpa_(?:ci|http_test_[a-f0-9]{32}|onboarding_test_[a-z_]*[a-f0-9]{32})$/.test(process.env.TPA_DATABASE_NAME!));
+    assert.equal(databaseUrl.pathname, "/" + process.env.TPA_DATABASE_NAME);
+    assert.equal(new URL(base!).hostname, "127.0.0.1");
     const pool = new Pool(databaseOptions()),
       people = [randomUUID(), randomUUID(), randomUUID(), randomUUID()],
       cookies: string[] = [],
-      contentIds: string[] = [],
-      eventIds: string[] = [],
-      inquiryIds: string[] = [],
-      templateIds: string[] = [];
+      eventIds: string[] = [];
     try {
       for (const id of people) {
         await pool.query(
@@ -173,7 +179,6 @@ test(
       });
       assert.equal(longSaved.status, 200);
       const longEntry = await longSaved.json();
-      contentIds.push(longEntry.id);
       assert.equal(longEntry.draft.sections[0].text.length, 20000);
       await assertPageNotFound(await request(`/resources/${longSlug}`));
       const longPublish = await request("/api/staff/content", 3, {
@@ -242,7 +247,6 @@ test(
       });
       assert.equal(saved.status, 200);
       const entry = await saved.json();
-      contentIds.push(entry.id);
       await assertPageNotFound(await request(`/resources/${slug}`));
       const deniedPreview = await request(`/admin/content/${entry.id}`, 1);
       await assertPageRedirect(deniedPreview, "/member");
@@ -504,7 +508,6 @@ test(
       });
       assert.equal(inquiry.status, 200);
       const record = await inquiry.json();
-      inquiryIds.push(record.id);
       assert.equal(
         (await (await request("/api/member/inquiries", 2)).json()).length,
         0,
@@ -551,7 +554,6 @@ test(
         body: "A synthetic message that will never be sent.",
       });
       assert.equal(template.status, 200);
-      templateIds.push((await template.json()).id);
       assert.equal(
         (await request("/api/staff/communications", 0, { action: "send" }))
           .status,
@@ -774,60 +776,8 @@ test(
         1,
       );
     } finally {
-      for (const id of templateIds)
-        await pool.query(
-          "DELETE FROM tpa.communication_templates WHERE id=$1",
-          [id],
-        );
-      for (const id of inquiryIds) {
-        await pool.query(
-          "DELETE FROM tpa.inquiry_updates WHERE inquiry_id=$1",
-          [id],
-        );
-        await pool.query("DELETE FROM tpa.inquiry_notes WHERE inquiry_id=$1", [
-          id,
-        ]);
-        await pool.query("DELETE FROM tpa.inquiries WHERE id=$1", [id]);
-      }
-      for (const id of eventIds) {
-        await pool.query("DELETE FROM tpa.event_badges WHERE registration_id IN (SELECT id FROM tpa.event_registrations WHERE event_id=$1)", [id]);
-        await pool.query("DELETE FROM tpa.event_booking_payment_configurations WHERE event_id=$1", [id]);
-        await pool.query("DELETE FROM tpa.event_operation_history WHERE event_id=$1", [id]);
-        await pool.query("DELETE FROM tpa.flyer_templates WHERE event_id=$1", [
-          id,
-        ]);
-        await pool.query(
-          "DELETE FROM tpa.event_attendance WHERE registration_id IN (SELECT id FROM tpa.event_registrations WHERE event_id=$1)",
-          [id],
-        );
-        await pool.query(
-          "DELETE FROM tpa.event_registrations WHERE event_id=$1",
-          [id],
-        );
-        await pool.query("UPDATE tpa.events SET payment_revision=NULL WHERE id=$1", [id]);
-        await pool.query("DELETE FROM tpa.event_payment_configurations WHERE event_id=$1", [id]);
-        await pool.query("DELETE FROM tpa.events WHERE id=$1", [id]);
-      }
-      for (const id of contentIds)
-        await pool.query("DELETE FROM tpa.content_entries WHERE id=$1", [id]);
-      for (const id of people) {
-        await pool.query("DELETE FROM tpa.member_profiles WHERE user_id=$1", [
-          id,
-        ]);
-        await pool.query(
-          "DELETE FROM tpa.application_drafts WHERE user_id=$1",
-          [id],
-        );
-        await pool.query(
-          "DELETE FROM tpa.private_documents WHERE owner_user_id=$1",
-          [id],
-        );
-        await pool.query(
-          "DELETE FROM tpa.audit_events WHERE actor_user_id=$1",
-          [id],
-        );
-        await pool.query('DELETE FROM public."user" WHERE id=$1', [id]);
-      }
+      // All fixture records remain scoped to this harness-owned disposable DB.
+      // The harness/container removes it after every acceptance assertion finishes.
       await pool.end();
     }
   },
