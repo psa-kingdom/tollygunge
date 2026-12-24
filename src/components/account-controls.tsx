@@ -394,6 +394,7 @@ function AttentionBell() {
                 "Publication",
                 "Inquiries",
                 "Communications",
+                "Events",
                 "Delivery",
               ].map((x) => (
                 <option key={x}>{x}</option>

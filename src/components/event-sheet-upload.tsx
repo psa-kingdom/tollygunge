@@ -175,7 +175,7 @@ async function saveRosterRows(eventKey: string, mode: "registrations" | "attenda
   await api(url, { action: "confirm", id: preview.id });
 }
 
-export function AddEventParticipant({ eventKey, saved }: { eventKey: string; saved: () => Promise<void> }) {
+export function AddEventParticipant({ eventKey, saved }: { eventKey: string; saved: (reviewNotifications?:boolean) => Promise<void> }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   return <section className={styles.panel} aria-label="Add participant">
@@ -188,7 +188,7 @@ export function AddEventParticipant({ eventKey, saved }: { eventKey: string; sav
         await saveRosterRows(eventKey, "registrations", [
           ["Name", "Email", "Mobile"], ["name", "email", "mobile"].map(key => String(form.get(key) ?? "")),
         ], true);
-        await saved();
+        await saved(form.get("reviewNotifications")==="on");
       } catch (error) {
         setMessage((error as Error).message);
       } finally {
@@ -198,6 +198,7 @@ export function AddEventParticipant({ eventKey, saved }: { eventKey: string; sav
       <label>Name<input name="name" required maxLength={120} /></label>
       <label>Email<input type="email" name="email" required /></label>
       <label>Mobile (optional)<input type="tel" name="mobile" /></label>
+      {!/^\d{4}-\d{2}-\d{2}$/.test(eventKey)&&<label><input type="checkbox" name="reviewNotifications"/>Review notification options after saving (nothing sends automatically)</label>}
       <button className="button" disabled={busy}>Save participant</button>
     </form>
     {message && <p role="status">{message}</p>}

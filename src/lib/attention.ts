@@ -1,3 +1,4 @@
+import { personalEventInvitations } from "./event-invitation-access";
 import "server-only";
 import { getDatabase } from "./database";
 import { hasPermission } from "@/domain/access";
@@ -187,6 +188,7 @@ export async function attentionFor(actor: Actor) {
       "Normal",
       [actor.id],
     );
+  for(const invite of await personalEventInvitations(db,actor.id))if(!invite.seen_at)items.push({id:"event-invite-"+invite.id,label:`${invite.name}, you’re invited to ${invite.title}`,href:"/member/invitations",category:"Events",priority:"Normal",count:1});
   return items.sort(
     (a, b) =>
       ["High", "Normal", "Low"].indexOf(a.priority) -

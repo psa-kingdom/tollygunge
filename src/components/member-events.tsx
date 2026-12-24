@@ -1,8 +1,9 @@
 "use client";
+import { EventOverview } from "./event-overview";
 import { MemberReceipts } from "./member-receipts";
 import { upcomingMemberEvents } from "@/domain/member-upcoming-events";
 import { CopyValue } from "./portal-values";
-import { eventTime, speakerDesignation, type Speaker } from "@/domain/event-flow";
+import { eventTime, type Speaker } from "@/domain/event-flow";
 import { MemberEventResources } from "./event-operations";
 import { MemberEventJourney } from "./member-event-journey";
 import { MemberPaymentDetails } from "./payment-details";
@@ -14,6 +15,8 @@ import { FallbackPanel } from "./fallback-screen";
 import { LoadingScreen } from "./loading-screen";
 type Event = {
   has_banner?: boolean;
+  organiser?:string|null;
+  cpe_hours?:string;
   id: string;
   booking_closed: boolean;
   completed_at: string | null;
@@ -119,14 +122,7 @@ export function MemberEvents() {
                 ? " · Attendance has not been finalized"
                 : ""}
             </p>
-            <p>
-              {eventTime(event.starts_at)} · {event.location}
-            </p>
-            {event.has_banner && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={"/api/event-banners/" + event.id} alt="" style={{ width: "100%", maxHeight: 320, objectFit: "contain" }} />
-            )}
-            <p>{event.description}</p>
+            <EventOverview event={event} heading={false}/>
             {event.checked_in_at && (
               <p>Attendance date: {eventTime(event.checked_in_at)}</p>
             )}
@@ -141,18 +137,7 @@ export function MemberEvents() {
             )}
             <MemberEventResources eventId={event.id} />
             {event.registration_id && <MemberReceipts eventId={event.id} registrationId={event.registration_id} amountPaise={event.registration_fee_paise??event.fee_paise} eligible={event.registration_status==='registered'&&['pending','failed'].includes(event.payment_status)&&!event.completed_at&&!event.archived_at&&event.status==='published'&&(event.registration_fee_paise??event.fee_paise)>0} onSaved={async()=>setEvents(await api<Event[]>("/api/member/events"))} />}
-            {event.speakers?.length > 0 && (
-              <details className="event-speaker-summary">
-                <summary>Speakers ({event.speakers.length})</summary>
-                {event.speakers.map((speaker, i) => (
-                  <p key={i}>
-                    <strong>{speaker.name}</strong>
-                    {speakerDesignation(speaker) && <span>{speakerDesignation(speaker)}</span>}
-                    {speaker.description && <span>{speaker.description}</span>}
-                  </p>
-                ))}
-              </details>
-            )}
+
             {event.registration_id && (
               <p>
                 Registration identifier:{" "}

@@ -1,3 +1,4 @@
+import { deliverEventInvitation } from "./event-invitation-delivery";
 import { deliverEventReminder } from "./event-reminders";
 import type { PoolClient } from "pg";
 import type { Pool } from "pg";
@@ -18,6 +19,7 @@ export async function recordOnboardingEvent(
   if (
     !e ||
     ![
+      "email.delivery_delayed",
       "email.sent",
       "email.delivered",
       "email.bounced",
@@ -64,11 +66,13 @@ export async function runOnboardingTick(
   );
   if (!sink) {
     const quota = await deps.quota(env.RESEND_RECEIVING_API_KEY!);
+    const noticePause=quotaPause(quota,"campaign");
+    if(noticePause)await pool.query("UPDATE tpa.onboarding_mail m SET reason='quota_wait',available_at=greatest(available_at,$1) WHERE m.kind='event_invitation' AND m.status='queued' AND EXISTS(SELECT 1 FROM tpa.event_invitation_recipients r JOIN tpa.event_invitation_plans p ON p.id=r.plan_id WHERE r.mail_id=m.id AND p.status='active')",[noticePause]);
     if (quotaPause(quota, "transactional")) return;
   }
   const row = (
     await pool.query(
-      "UPDATE tpa.onboarding_mail SET status='leased',lease_until=now()+interval '40 seconds',attempts=attempts+1,first_attempt_at=coalesce(first_attempt_at,now()) WHERE id=(SELECT id FROM tpa.onboarding_mail WHERE (status='queued' OR status='leased' AND lease_until<now()) AND available_at<=now() AND attempts<5 AND (kind<>'event_reminder' OR $1) ORDER BY CASE kind WHEN 'verification' THEN 0 WHEN 'invitation' THEN 1 ELSE 2 END,created_at FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING *",
+      "UPDATE tpa.onboarding_mail SET status='leased',lease_until=now()+interval '40 seconds',attempts=attempts+1,first_attempt_at=coalesce(first_attempt_at,now()) WHERE id=(SELECT id FROM tpa.onboarding_mail candidate WHERE (status='queued' OR status='leased' AND lease_until<now()) AND available_at<=now() AND attempts<5 AND (kind<>'event_reminder' OR $1) AND (kind<>'event_invitation' OR EXISTS(SELECT 1 FROM tpa.event_invitation_recipients r JOIN tpa.event_invitation_plans p ON p.id=r.plan_id WHERE r.mail_id=candidate.id AND p.status='active')) ORDER BY CASE kind WHEN 'verification' THEN 0 WHEN 'invitation' THEN 1 ELSE 2 END,created_at FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING *",
       [env.EVENT_REMINDERS_ENABLED !== "false"],
     )
   ).rows[0];
@@ -90,18 +94,23 @@ export async function runOnboardingTick(
     }
     const send = async (db: Pool | PoolClient) => {
       const payload = openMail(row.payload, env.BETTER_AUTH_SECRET);
+      if(row.kind==="event_invitation")delete payload.invitationEventVersion;
       const result = sink ? { id: "sink-" + row.id } : await deps.request(
         "/emails", env.RESEND_API_KEY!,
         { from: env.AUTH_EMAIL_FROM || "TPA <no-reply@updates.tpassociation.org>", to: [row.recipient], ...payload },
         "onboarding-" + row.id,
       );
       if (typeof result.id !== "string") throw Error("Invalid receipt");
-      await db.query("UPDATE tpa.onboarding_mail SET status='accepted',provider_id=$2,lease_until=NULL,payload='{}'::jsonb WHERE id=$1", [row.id,result.id]);
+      await db.query("UPDATE tpa.onboarding_mail SET status='accepted',provider_id=$2,lease_until=NULL,reason=NULL,payload='{}'::jsonb WHERE id=$1", [row.id,result.id]);
       await reconcile(db,result.id);
     };
     if (row.kind === "event_reminder") await deliverEventReminder(pool,row.id,send);
+    else if(row.kind === "event_invitation") await deliverEventInvitation(pool,row.id,send,env.BETTER_AUTH_SECRET);
     else await send(pool);
   } catch (e) {
+    if(row.kind==="event_invitation"&&e instanceof EmailProviderError&&e.code==="rate_limited"){
+      await pool.query("UPDATE tpa.onboarding_mail SET status='queued',reason='quota_wait',available_at=$2,attempts=greatest(attempts-1,0),first_attempt_at=CASE WHEN $3 THEN NULL ELSE first_attempt_at END,lease_until=NULL WHERE id=$1",[row.id,e.retryAt??new Date(Date.now()+5*60000),row.attempts===1]);return;
+    }
     const permanent = e instanceof EmailProviderError && !e.transient;
     await pool.query(
       "UPDATE tpa.onboarding_mail SET status=CASE WHEN attempts>=5 OR $2 THEN 'failed' ELSE 'queued' END,reason=$3,available_at=now()+interval '1 minute'*power(2,attempts),lease_until=NULL WHERE id=$1",

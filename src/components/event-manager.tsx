@@ -1,4 +1,5 @@
 "use client";
+import { EventNotificationSummary } from "./event-notification-centre";
 import { pastEventStart, pastEventNotice } from "@/domain/past-event";
 import { IstTimeInput } from "./ist-time-input";
 import { CopyValue } from "./portal-values";
@@ -618,6 +619,7 @@ export function EventManager({
             )}
           </>
         )}
+        {selected&&<EventNotificationSummary eventId={selected.id}/>}
         {selected && <section className="content-section"><h3>Email and reminder delivery</h3>
           <p>Provider acceptance and delivery are separate states. Showing the latest 100 messages and reminders.</p>
           <button type="button" className="button secondary" disabled={busy || !!selected?.completed_at || !!selected?.archived_at} onClick={async () => {try {await loadDelivery(selected.id);} catch(e) {setMessage(e instanceof Error ? e.message : "Refresh failed.");}}}>Refresh delivery</button>

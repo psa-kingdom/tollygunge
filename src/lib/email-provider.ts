@@ -4,6 +4,7 @@ export class EmailProviderError extends Error {
     public transient: boolean,
     public ambiguous: boolean,
     public code: string,
+    public retryAt?: Date,
   ) {
     super("Email provider operation unavailable.");
   }
@@ -36,6 +37,8 @@ export async function providerRequest(
       const details = await response.json();
       name = typeof details.name === "string" ? details.name : "";
     } catch {}
+    const retry=response.headers.get("retry-after");
+    const retryAt=retry ? (/^\d+$/.test(retry)?new Date(Date.now()+Number(retry)*1000):new Date(retry)):undefined;
     const suppressed = ["invalid_to_address", "invalid_email_address"].includes(
       name,
     );
@@ -49,6 +52,7 @@ export async function providerRequest(
           : response.status === 403
             ? "configuration"
             : "provider_rejected",
+      retryAt&&Number.isFinite(retryAt.getTime())?retryAt:undefined,
     );
   }
   try {

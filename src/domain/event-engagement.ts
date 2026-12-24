@@ -15,7 +15,7 @@ export type AssetEligibility = typeof assetEligibility[number];
 export function assetInput(value:unknown) {
  const v=record(value);
  if(!assetEligibility.includes(v.eligibility as AssetEligibility)) throw Error('Choose resource eligibility.');
- if(!['presentation','notes','certificate','photos','report','speaker_material','other'].includes(String(v.type))) throw Error('Choose resource type.');
+ if(!['presentation','notes','certificate','photos','report','speaker_material','other','video','audio','recording'].includes(String(v.type))) throw Error('Choose resource type.');
  if(!['draft','published','archived'].includes(String(v.status))) throw Error('Choose publication state.');
  const selected=v.selectedMembers ?? [];
  if(!Array.isArray(selected) || selected.length>500 || selected.some(id=>typeof id!=='string' || !id.length || id.length>128)) throw Error('Choose up to 500 member accounts.');

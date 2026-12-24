@@ -1,3 +1,4 @@
+import { EventResourceList } from "./event-resource-list";
 import Image from "next/image";
 import { getDatabase } from "@/lib/database";
 
@@ -33,20 +34,11 @@ export async function PublicEventPhotos({ eventId, photos: suppliedPhotos }: {
 
 export async function PublicEventResources({ eventId }: { eventId: string }) {
   const resources = (await getDatabase().query(
-    `SELECT a.id,a.title,a.description FROM tpa.event_assets a JOIN tpa.events e ON e.id=a.event_id
+    `SELECT a.id,a.title,a.description,a.type,a.content_type FROM tpa.event_assets a JOIN tpa.events e ON e.id=a.event_id
      LEFT JOIN tpa.historical_event_details h ON h.source_date=e.historical_finance_date
-     WHERE a.event_id=$1 AND a.type<>'photos' AND a.status='published' AND a.eligibility='public'
+     WHERE a.event_id=$1 AND a.status='published' AND a.eligibility='public'
        AND e.visibility='public' AND e.deleted_at IS NULL
        AND ((e.historical_finance_date IS NULL AND e.status='published') OR (h.source_date IS NOT NULL AND h.deleted_at IS NULL)) ORDER BY a.uploaded_at DESC`, [eventId],
   )).rows;
-  return <>
-    {resources.length > 0 && <section className="content-section">
-      <h2>Session resources</h2>
-      {resources.map(resource => <p key={resource.id}>
-        <a href={`/api/event-assets/${resource.id}`}>{resource.title}</a>
-        {resource.description && <> · {resource.description}</>}
-      </p>)}
-    </section>}
-    <PublicEventPhotos eventId={eventId} />
-  </>;
+  return <EventResourceList resources={resources} />;
 }

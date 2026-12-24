@@ -1,13 +1,15 @@
 "use client";
+import { EventResourceList,type EventResource } from "./event-resource-list";
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { formatCpeHours } from "@/domain/cpe-hours";
-import { bookingLabel, eventTime, speakerDesignation, type Speaker } from "@/domain/event-flow";
+import { EventOverview } from "./event-overview";
+import { bookingLabel, type Speaker } from "@/domain/event-flow";
 import { api } from "./operations-client";
 import styles from "./public-event-popup.module.css";
 
 type EventDetails = {
+  resources?:EventResource[];
   id: string; title: string; description: string; location: string;
   starts_at: string; ends_at: string; organiser: string | null; cpe_hours: string;
   speakers: Speaker[]; fee_paise: number; has_banner: boolean; status: string;
@@ -71,29 +73,8 @@ export function PublicEventPopup() {
         {!event && !error && <p role="status">Loading event details…</p>}
         {error && <p role="alert">{error}</p>}
         {event && <>
-          {event.has_banner && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img className={styles.banner} src={"/api/event-banners/" + event.id} alt="" />
-          )}
-          <h2>{event.title}</h2>
-          <dl className={styles.facts}>
-            <div><dt>Date &amp; time</dt><dd>{eventTime(event.starts_at)} – {eventTime(event.ends_at)}</dd></div>
-            <div><dt>Venue</dt><dd>{event.location}</dd></div>
-            {event.organiser && <div><dt>Organiser</dt><dd>{event.organiser}</dd></div>}
-            {event.cpe_hours && <div><dt>CPE hours</dt><dd>{formatCpeHours(event.cpe_hours)}</dd></div>}
-            <div><dt>Registration fee</dt><dd>{event.fee_paise ? "₹" + (event.fee_paise / 100).toFixed(2) : "Free"}</dd></div>
-          </dl>
-          {event.description && <p className="prose-text">{event.description}</p>}
-          {event.speakers.length > 0 && <section><h3>Speakers</h3>
-            {event.speakers.map((speaker, i) => <div className={styles.speaker} key={i}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {speaker.photo && <img className="event-speaker-photo" src={speaker.photo} alt="" />}
-              <div><strong>{speaker.name}</strong>
-                {speakerDesignation(speaker) && <p>{speakerDesignation(speaker)}</p>}
-                {speaker.description && <p>{speaker.description}</p>}
-              </div>
-            </div>)}
-          </section>}
+          <EventOverview event={event} />
+          <EventResourceList resources={event.resources??[]} />
           {bookingLabel(event) === "Registration open" ? (
             <Link className="button" href={"/events/" + event.id} onClick={() => setEventId(undefined)}>Register now</Link>
           ) : <p>{bookingLabel(event)}</p>}

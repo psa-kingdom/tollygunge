@@ -1,4 +1,8 @@
 {
+  "tpa.homepage_event_ribbons": ["SELECT", "INSERT", "UPDATE"],
+  "tpa.event_invitation_plans": ["SELECT", "INSERT", "UPDATE"],
+  "tpa.event_invitation_recipients": ["SELECT", "INSERT", "UPDATE"],
+  "tpa.event_invitation_history": ["SELECT", "INSERT"],
   "tpa.ledger_groups": ["SELECT", "INSERT", "UPDATE"],
   "tpa.ledger_account_profiles": ["SELECT", "INSERT", "UPDATE"],
   "tpa.accounting_voucher_details": ["SELECT", "INSERT", "UPDATE"],

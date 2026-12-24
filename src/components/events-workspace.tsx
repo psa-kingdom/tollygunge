@@ -1,4 +1,8 @@
 "use client";
+import { EventNotificationSummary } from "./event-notification-centre";
+import { EventOverview } from "./event-overview";
+import { EventRibbonSchedule } from "./event-ribbon-schedule";
+import { eventOrganiserName } from "@/domain/event-organiser";
 import { pastEventStart, pastEventNotice } from "@/domain/past-event";
 import { compressWebsitePhoto, websitePhotoHelp } from "./website-photo";
 import { IstTimeInput } from "./ist-time-input";
@@ -13,7 +17,6 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { formatCpeHours } from "@/domain/cpe-hours";
 import { EventEngagementPanel } from "./event-engagement-panel";
 import { PaymentReceiptActions } from "./payment-receipt-actions";
 import { AddEventParticipant, EventRollCall, EventSheetUpload } from "./event-sheet-upload";
@@ -528,6 +531,7 @@ function EventForm({
             registrationStartsAt: event?.registration_starts_at ?? null,
             registrationEndsAt: event?.registration_ends_at ?? null,
             removeBanner: data.get("removeBanner") === "on",
+            ...(!event ? { showHomepageRibbon:data.get("showHomepageRibbon")==="on" } : {}),
             ...(!event
               ? {
                   reminders: disabledReminders,
@@ -581,8 +585,8 @@ function EventForm({
           Organiser
           <select name="organiser" aria-label="Organiser" required={!event} value={organiser} onChange={event=>setOrganiser(event.target.value as "TPA"|"CA CP Study Circle")}>
             <option value="" disabled>Choose an organiser</option>
-            <option value="CA CP Study Circle">CA CP Study Circle</option>
-            <option value="TPA">TPA</option>
+            <option value="CA CP Study Circle">{eventOrganiserName("CA CP Study Circle")}</option>
+            <option value="TPA">{eventOrganiserName("TPA")}</option>
           </select>
         </label>
         <label>
@@ -633,16 +637,17 @@ function EventForm({
             disabled={!venue.trim() || venues.includes(venue.trim())} onClick={saveVenue}>Save venue</button>
         </div>
         <label>
-          <span>Display image / banner / speaker(s)</span>
+          <span>Cover image / event flyer</span>
           <input name="banner" type="file" accept="image/jpeg,image/png,image/webp" />
-          <small>{websitePhotoHelp} A wide image works best.</small>
+          <small>{websitePhotoHelp} One cover image per event. Add multiple gallery photos in Photos and session resources.</small>
         </label>
         {event?.has_banner && (
           <label>
             <span><input type="checkbox" name="removeBanner" /> Remove current banner</span>
           </label>
         )}
-        <label>
+        {!event&&<label><input name="showHomepageRibbon" type="checkbox"/>Feature this event in the homepage ribbon after publishing</label>}
+      <label>
           <span>
             Description
           </span>
@@ -831,7 +836,7 @@ function EventDetails({
             role="group"
             aria-label="Event details sections"
           >
-            {(event ? ["Details", "Registrations", "Attendance", "Announcements"] : ["Details", "Registrations", "Attendance"]).map((t) => (
+            {(event ? ["Details", "Registrations", "Attendance", "Notifications", "Announcements"] : ["Details", "Registrations", "Attendance"]).map((t) => (
               <button
                 key={t}
                 aria-pressed={tab === t}
@@ -844,9 +849,9 @@ function EventDetails({
               onClick={() => setAddingParticipant(open => !open)}>Add participant</button>}
           </div>
           <div className={styles.modalBody}>
-            {!frozen && addingParticipant && <AddEventParticipant eventKey={eventKey} saved={async () => {
+            {!frozen && addingParticipant && <AddEventParticipant eventKey={eventKey} saved={async (reviewNotifications) => {
               setAddingParticipant(false);
-              setTab("Registrations");
+              setTab(reviewNotifications&&event ? "Notifications":"Registrations");
               await load();
               await refresh();
             }} />}
@@ -856,73 +861,16 @@ function EventDetails({
                 {error} <button onClick={() => void load()}>Retry</button>
               </p>
             )}
-            {tab === "Announcements" && event ? (
+            {tab === "Notifications" && event ? <EventNotificationSummary eventId={event.id}/> : tab === "Announcements" && event ? (
               <EventAnnouncements key={event.id} eventId={event.id} version={event.version} status={event.status} title={event.title} organiser={event.organiser} />
             ) : tab === "Details" ? (
               <>
-                <div className={event?.has_banner ? styles.eventOverview : undefined}>
-                {event?.has_banner && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img className={styles.banner} src={`/api/event-banners/${event.id}?v=${event.version}`} alt={`${event.title} event flyer`} />
-                )}
-                <dl className={styles.details}>
-                  <div>
-                    <dt>Date & time</dt>
-                    <dd>
-                      {dateLabel(event?.starts_at || entry.date)}
-                      {event && (
-                        <>
-                          <br />
-                          {new Intl.DateTimeFormat("en-IN", {
-                            timeZone: "Asia/Kolkata",
-                            hour: "numeric",
-                            minute: "2-digit",
-                          }).format(new Date(event.starts_at))}{" "}
-                          –{" "}
-                          {dateLabel(event.ends_at, {
-                            hour: "numeric",
-                            minute: "2-digit",
-                          })}{" "}
-                          IST
-                        </>
-                      )}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Venue</dt>
-                    <dd>
-                      {event?.location || entry.location || "Not recorded"}
-                    </dd>
-                  </div>
-                  {event && (
-                    <>
-                      <div>
-                        <dt>Capacity</dt>
-                        <dd>
-                          {event.registrations ?? entry.count} /{" "}
-                          {event.capacity} registered
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>Registration fee</dt>
-                        <dd>
-                          {event.fee_paise
-                            ? `₹${(event.fee_paise / 100).toLocaleString("en-IN")}`
-                            : "Free"}
-                        </dd>
-                      </div>
-                    </>
-                  )}
-                  {event?.organiser && <div><dt>Organiser</dt><dd>{event.organiser}</dd></div>}
-                  {event?.cpe_hours && <div><dt>CPE hours</dt><dd>{formatCpeHours(event.cpe_hours)}</dd></div>}
-                  {entry.historical?.speakers && (
-                    <div>
-                      <dt>Speakers</dt>
-                      <dd>{entry.historical.speakers}</dd>
-                    </div>
-                  )}
-                </dl>
-                </div>
+                {event ? <EventOverview event={event} heading={false} capacity={`${event.registrations ?? entry.count} / ${event.capacity} registered`} /> : <dl className={styles.details}>
+                  <div><dt>Date &amp; time</dt><dd>{dateLabel(entry.date)}</dd></div>
+                  <div><dt>Venue</dt><dd>{entry.location || "Not recorded"}</dd></div>
+                  {entry.historical?.speakers&&<div><dt>Speakers</dt><dd>{entry.historical.speakers}</dd></div>}
+                </dl>}
+                {event&&<EventRibbonSchedule eventId={event.id}/>}
                 {event && (
                   <p className={styles.note}>
                     Event format:{" "}
@@ -930,10 +878,10 @@ function EventDetails({
                     Individual participation mode is not recorded separately.
                   </p>
                 )}
-                {(event?.description || entry.historical?.description) && (
+                {(!event && entry.historical?.description) && (
                   <section className={styles.description}>
                     <h3>About this event</h3>
-                    <p>{event?.description || entry.historical?.description}</p>
+                    <p>{entry.historical?.description}</p>
                   </section>
                 )}
                 <EventEngagementPanel key={eventKey} eventId={eventKey} eventVersion={event?.version} historical={!event} resourcesOnly />

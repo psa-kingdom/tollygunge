@@ -1,15 +1,16 @@
 "use client";
 
+import { eventOrganiserName } from "@/domain/event-organiser";
 import { useState } from "react";
 import { eventTime } from "@/domain/event-flow";
 import Link from "./navigation-link";
 import styles from "./event-ribbon.module.css";
 
-export function EventRibbon({ event }: { event: { id: string; title: string; starts_at: Date; location: string; speakers: { name: string }[] } }) {
+export function EventRibbon({ event }: { event: { id: string; title: string; starts_at: Date; location: string; organiser?: string | null; speakers: { name: string }[] } }) {
   const [stopped, setStopped] = useState(false);
   const details = <>
     <b>{event.title}</b>
-    <span className={styles.organiser}>Organised by Tollygunge Professional Association</span>
+    <span className={styles.organiser}>Organised by {eventOrganiserName(event.organiser)}</span>
     {event.speakers?.length > 0 && <span><small>Speakers</small> {event.speakers.map(speaker => speaker.name).join(", ")}</span>}
     {event.location && <span><small>Venue</small> {event.location}</span>}
   </>;

@@ -17,7 +17,7 @@ export function HomeView({
   home: typeof homeDefaults;
   media?: ReactNode;
   events?: ReactNode;
-  upcomingEvent?: { id: string; title: string; starts_at: Date; location: string; speakers: { name: string }[] };
+  upcomingEvent?: { id: string; title: string; starts_at: Date; location: string; organiser?: string | null; speakers: { name: string }[] };
   readOnly?: boolean;
   brandMark?: string;
 }) {

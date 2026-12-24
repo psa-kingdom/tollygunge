@@ -20,11 +20,12 @@ export default async function Home() {
     publishedSettings("home"),
     publishedSettings("shared"),
     process.env.DATABASE_URL
-      ? getDatabase().query<{ id: string; title: string; starts_at: Date; location: string; speakers: { name: string }[] }>(
-          `SELECT id, title, starts_at, location, speakers FROM tpa.events
+      ? getDatabase().query<{ id: string; title: string; starts_at: Date; location: string; organiser: string | null; speakers: { name: string }[] }>(
+          `SELECT e.id, title, e.starts_at, location, speakers,organiser FROM tpa.events e LEFT JOIN tpa.homepage_event_ribbons ribbon ON ribbon.event_id=e.id
            WHERE status = 'published' AND visibility = 'public'
-             AND deleted_at IS NULL AND starts_at > now() AND completed_at IS NULL AND archived_at IS NULL
-           ORDER BY starts_at, id LIMIT 1`,
+             AND deleted_at IS NULL AND e.starts_at > now() AND completed_at IS NULL AND archived_at IS NULL
+             AND coalesce(ribbon.enabled,true) AND (ribbon.starts_at IS NULL OR ribbon.starts_at<=now()) AND (ribbon.ends_at IS NULL OR ribbon.ends_at>now())
+           ORDER BY coalesce(ribbon.priority,0) DESC,e.starts_at,e.id LIMIT 1`,
         )
       : undefined,
   ]);

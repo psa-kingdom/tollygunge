@@ -1,10 +1,11 @@
 'use client';
+import Image from 'next/image';
 import { compressWebsitePhoto, websitePhotoHelp } from "./website-photo";
 import { CopyValue } from "./portal-values";
 import {useEffect,useState} from 'react';
 import {api,ApiError} from './operations-client';
 import {promotionKinds,type PromotionSettings} from '@/domain/event-engagement';
-type Asset={id:string;event_id:string;title:string;description:string;type:string;eligibility:string;selected_members:string[];status:string;version:number;url?:string|null};
+type Asset={id:string;event_id:string;title:string;description:string;type:string;eligibility:string;selected_members:string[];status:string;version:number;url?:string|null;content_type?:string|null;replaces_id?:string|null};
 type Badge={id:string;name:string;description:string;threshold:number;icon:string;enabled:boolean;version:number};
 type Promotion={version:number;settings:PromotionSettings;eligible:number;globallyEnabled:boolean;jobs:{id:string;kind:string;status:string;reason:string|null}[]};
 type Review={eligible:number;sample:{name:string;email:string}[];messages:{kind:string;subject:string;body:string}[];reviewToken:string};
@@ -22,6 +23,7 @@ async function uploadAsset(details:Record<string,unknown> & {type?:string},file?
 export function EventEngagementPanel({eventId,canPromote=false,canManageFinance=false,resourcesOnly=false,eventVersion,historical=false}:{eventId:string;canPromote?:boolean;canManageFinance?:boolean;resourcesOnly?:boolean;eventVersion?:number;historical?:boolean}) {
  const [promotion,setPromotion]=useState<Promotion|null>(null),[assets,setAssets]=useState<Asset[]>([]),[members,setMembers]=useState<{id:string;name:string}[]>([]),[badges,setBadges]=useState<Badge[]>([]),[asset,setAsset]=useState<Asset|null>(null),[form,setForm]=useState(historical ? {...emptyAsset,eligibility:"members"} : emptyAsset),[file,setFile]=useState<File|null>(null),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
  const [publicPage,setPublicPage]=useState(false);
+ const [canFinance,setCanFinance]=useState(canManageFinance);
  const [loaded,setLoaded]=useState(false);
  const [photoFeedback,setPhotoFeedback]=useState('');
  const [photosUploaded,setPhotosUploaded]=useState(false);
@@ -30,7 +32,7 @@ export function EventEngagementPanel({eventId,canPromote=false,canManageFinance=
  const [links,setLinks]=useState<{id:number;url:string}[]>([]);
  const [nextLinkId,setNextLinkId]=useState(0);
  const [review,setReview]=useState<Review|null>(null);
- useEffect(()=>{let active=true;Promise.all([resourcesOnly ? Promise.resolve(null) : api<Promotion>(`/api/staff/event-promotions?eventId=${eventId}`),api<{assets:Asset[];members:{id:string;name:string}[];publicPage:boolean}>(`${assetPath}?eventId=${eventId}`),resourcesOnly ? Promise.resolve([]) : api<Badge[]>('/api/staff/event-badges')]).then(([p,a,b])=>{if(active){setPromotion(p);setAssets(a.assets);setPublicPage(a.publicPage);setMembers(a.members);setBadges(b);setAsset(null);setForm(historical ? {...emptyAsset,eligibility:a.publicPage ? "public" : "members"} : emptyAsset);setFile(null);setReview(null);setLoaded(true);}}).catch(e=>{if(active)setMessage(e.message);});return()=>{active=false;};},[eventId,resourcesOnly,historical]);
+ useEffect(()=>{let active=true;Promise.all([resourcesOnly ? Promise.resolve(null) : api<Promotion>(`/api/staff/event-promotions?eventId=${eventId}`),api<{assets:Asset[];members:{id:string;name:string}[];publicPage:boolean;canManageFinance:boolean}>(`${assetPath}?eventId=${eventId}`),resourcesOnly ? Promise.resolve([]) : api<Badge[]>('/api/staff/event-badges')]).then(([p,a,b])=>{if(active){setPromotion(p);setAssets(a.assets);setPublicPage(a.publicPage);setCanFinance(a.canManageFinance??canManageFinance);setMembers(a.members);setBadges(b);setAsset(null);setForm(historical ? {...emptyAsset,eligibility:a.publicPage ? "public" : "members"} : emptyAsset);setFile(null);setReview(null);setLoaded(true);}}).catch(e=>{if(active)setMessage(e.message);});return()=>{active=false;};},[eventId,resourcesOnly,historical,canManageFinance]);
  async function run(work:()=>Promise<void>){setBusy(true);setMessage('');try{await work();}catch(e){setMessage(e instanceof Error?e.message:'Unable to save.');}finally{setBusy(false);}}
  async function refreshAssets(){
   setAssets((await api<{assets:Asset[]}>(`${assetPath}?eventId=${eventId}`)).assets);
@@ -53,7 +55,8 @@ export function EventEngagementPanel({eventId,canPromote=false,canManageFinance=
   {resourcesOnly && <>
    {loaded&&<p>{historical&&!publicPage ? 'Uploads are available to active members. Public access requires a published event page.' : 'Uploads appear on the website for publicly listed events.'}</p>}
    <section className="event-upload-section">
-    <h4>Photos <small>(optional)</small></h4>
+    <h4>Event gallery photos <small>(optional)</small></h4>
+    <p>Add several photos at once or return later to append more. Gallery uploads do not replace the cover image or earlier photos.</p>
     <label>Upload photos
      <small>{websitePhotoHelp}</small>
      <input type="file" multiple accept="image/jpeg,image/png,image/webp" aria-describedby="event-photo-feedback" disabled={!loaded||busy} onChange={e=>{
@@ -100,7 +103,7 @@ export function EventEngagementPanel({eventId,canPromote=false,canManageFinance=
      const urls=links.map(link=>link.url.trim()).filter(Boolean);
      void run(async()=>{
       if(!resourceFile&&!urls.length) throw Error('Choose a resource file or add an HTTPS link.');
-      await uploadAsset({...uploadDefaults,title:resourceTitle,type:resourceFile?.name.toLowerCase().endsWith('.pptx')?'presentation':'notes',links:urls},resourceFile);
+      await uploadAsset({...uploadDefaults,title:resourceTitle,type:resourceFile?.type==='video/mp4'?'video':resourceFile?.type.startsWith('audio/')?'audio':resourceFile?.name.toLowerCase().endsWith('.pptx')?'presentation':urls.length&&!resourceFile?'recording':'notes',links:urls},resourceFile);
       uploadForm.reset();
       setResourceTitle('');
       setLinks([]);
@@ -110,7 +113,7 @@ export function EventEngagementPanel({eventId,canPromote=false,canManageFinance=
     }}>
      <fieldset disabled={!loaded||busy}>
       <label>Resource title<input required minLength={2} maxLength={120} value={resourceTitle} onChange={e=>setResourceTitle(e.target.value)}/></label>
-      <label>Upload resource <small>PDF or PowerPoint (.pptx), up to 5 MB.</small><input name="resourceFile" type="file" accept="application/pdf,.pptx"/></label>
+      <label>Upload resource <small>PDF or PowerPoint up to 5 MB; MP4, MP3 or WAV up to 20 MB. Larger recordings can use an HTTPS or YouTube link.</small><input name="resourceFile" type="file" accept="application/pdf,.pptx,video/mp4,audio/mpeg,audio/wav"/></label>
       {links.map((link,index)=><div key={link.id}>
        <label>Resource link {index+1}<input type="url" maxLength={2000} placeholder="https://" value={link.url} onChange={e=>setLinks(links.map(item=>item.id===link.id?{...item,url:e.target.value}:item))}/></label>
        <button className="button secondary" type="button" aria-label={`Remove resource link ${index+1}`} onClick={()=>setLinks(links.filter(item=>item.id!==link.id))}>Remove link</button>
@@ -124,21 +127,29 @@ export function EventEngagementPanel({eventId,canPromote=false,canManageFinance=
     </form>
    </section>
   </>}
-  {(!resourcesOnly || assets.length>0) && <details><summary>{resourcesOnly?'Manage uploads':'Upload or manage photos and resources'}</summary>
+  {resourcesOnly&&assets.length>0&&<section className="event-resource-library" aria-label="Event resource library"><h4>Saved photos and resources · {assets.filter(a=>a.status!=='archived').length}</h4><p>Each item is independent. Archive hides an item while retaining its history.</p><div className="public-event-grid">{assets.filter(a=>a.status!=='archived').map(row=><article className="event-upload-section" key={row.id}>
+   {row.type==='photos'&&<Image unoptimized width={480} height={320} src={`/api/event-assets/${row.id}?view=photo`} alt={row.title} loading="lazy" style={{width:'100%',height:150,objectFit:'cover'}}/>}
+   <b>{row.title}</b><p>{row.type.replaceAll('_',' ')} · {row.status} · {row.eligibility}</p><button type="button" className="button secondary" onClick={()=>{editAsset(row);document.getElementById(`resource-management-${eventId}`)?.setAttribute('open','');}}>Edit or replace {row.title}</button>
+  </article>)}</div></section>}
+  {(!resourcesOnly || assets.length>0) && <details id={`resource-management-${eventId}`}><summary>{resourcesOnly?'Manage uploads':'Upload or manage photos and resources'}</summary>
    <label>Resource<select value={asset?.id??''} disabled={busy} onChange={e=>editAsset(assets.find(a=>a.id===e.target.value)??null)}><option value="">{resourcesOnly?'Select an upload':'New resource'}</option>{assets.map(a=><option key={a.id} value={a.id}>{a.title} · {a.status}</option>)}</select></label>
    {(!resourcesOnly || asset) && <form onSubmit={e=>{e.preventDefault();void run(async()=>{
     if(!asset&&!form.url&&!file) throw Error('Choose a file.');
-    const saved=await uploadAsset({...form,eventId,id:asset?.id,version:asset?.version},asset||form.url?undefined:file??undefined);
+    const replacing=!!asset&&(!!file||form.url!==(asset.url??''));
+    if(replacing&&!file&&!form.url)throw Error('Choose a new file or recording link for the replacement.');
+    const saved=await uploadAsset({...form,eventId,...(replacing?{replacesId:asset!.id,replacesVersion:asset!.version}:{id:asset?.id,version:asset?.version})},form.url?undefined:file??undefined);
     await refreshAssets();editAsset(saved);setMessage('Event resource saved.');
    });}}><fieldset disabled={busy}><legend>Resource details</legend>
     <label>Resource title<input required minLength={2} maxLength={120} value={form.title} onChange={e=>setForm({...form,title:e.target.value})}/></label>
     <label>Description<textarea maxLength={1000} value={form.description} onChange={e=>setForm({...form,description:e.target.value})}/></label>
-    <label>Resource type<select value={form.type} onChange={e=>setForm({...form,type:e.target.value})}>{['presentation','notes','certificate','photos','report','speaker_material','other'].map(type=><option key={type} value={type}>{type.replaceAll('_',' ')}</option>)}</select></label>
-    <label>Resource eligibility<select value={form.eligibility} onChange={e=>setForm({...form,eligibility:e.target.value})}>{[['public','Public'],['members','Active members'],['confirmed','Confirmed registrants'],['attended','Verified attendees'],['selected','Selected members'],...(canManageFinance?[['finance','Finance staff only']]:[])].filter(([value])=>!historical || !['confirmed','attended'].includes(value)).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+    <label>Resource type<select value={form.type} onChange={e=>setForm({...form,type:e.target.value})}>{['presentation','notes','certificate','photos','report','speaker_material','other','video','audio','recording'].map(type=><option key={type} value={type}>{type.replaceAll('_',' ')}</option>)}</select></label>
+    <label>Resource eligibility<select value={form.eligibility} onChange={e=>setForm({...form,eligibility:e.target.value})}>{[['public','Public'],['members','Active members'],['confirmed','Confirmed registrants'],['attended','Verified attendees'],['selected','Selected members'],...(canFinance?[['finance','Finance staff only']]:[])].filter(([value])=>!historical || !['confirmed','attended'].includes(value)).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
     {form.eligibility==='selected'&&<label>Selected members<select multiple value={form.selectedMembers} onChange={e=>setForm({...form,selectedMembers:Array.from(e.target.selectedOptions,o=>o.value)})}>{members.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>}
     <label>Resource publication<select value={form.status} onChange={e=>setForm({...form,status:e.target.value})}>{['draft','published','archived'].map(status=><option key={status}>{status}</option>)}</select></label>
-    {!asset&&<><label>HTTPS recording link<input type="url" value={form.url} onChange={e=>{setForm({...form,url:e.target.value});setFile(null);}}/></label>{!form.url&&<label>{form.type === "photos" ? websitePhotoHelp : "PDF, PPTX, JPEG or PNG · up to 5 MB"}<input required type="file" accept={form.type === "presentation" ? "application/pdf,.pptx" : form.type === "photos" ? "image/jpeg,image/png,image/webp" : "application/pdf,image/jpeg,image/png"} onChange={e=>setFile(e.target.files?.[0]??null)}/></label>}</>}
-    <button className="button secondary">{asset?'Save resource':'Upload resource'}</button>
+    <label>{asset?'Replace with a new HTTPS recording link (optional)':'HTTPS recording / YouTube link'}<input type="url" value={form.url} onChange={e=>{setForm({...form,url:e.target.value});setFile(null);}}/></label>
+    {!form.url&&<label>{form.type === "photos" ? websitePhotoHelp : "PDF/PPTX up to 5 MB; MP4/MP3/WAV up to 20 MB"}<input required={!asset} type="file" accept={form.type === "photos" ? "image/jpeg,image/png,image/webp" : "application/pdf,.pptx,image/jpeg,image/png,video/mp4,audio/mpeg,audio/wav"} onChange={e=>setFile(e.target.files?.[0]??null)}/></label>}
+    {asset&&<p>Without a new file/link, Save changes updates only the details. A replacement creates a new item and archives the original after a successful upload.</p>}
+    <button className="button secondary">{asset?'Save resource changes':'Upload resource'}</button>
    </fieldset></form>}{asset&&<a className="text-link" href={`/api/event-assets/${asset.id}`}>{asset.url?'Open resource link':'Download resource'}</a>}
   </details>}
    {resourcesOnly && eventVersion !== undefined && assets.some(item =>

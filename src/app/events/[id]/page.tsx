@@ -1,12 +1,12 @@
-import Image from "next/image";
+import { EventOverview } from "@/components/event-overview";
+import { eventOrganiserName } from "@/domain/event-organiser";
 import { PublicEventResources } from "@/components/public-event-resources";
 import { eventOrganiserUpis } from "@/lib/organiser-upi";
-import { formatCpeHours } from "@/domain/cpe-hours";
 import { Header } from "@/components/site-shell";
 import styles from "./registration.module.css";
 import { currentActor } from "@/lib/actor";
 import { EventRegistrationForm } from "./registration-form";
-import { bookingLabel, speakerDesignation, type Speaker } from "@/domain/event-flow";
+import { bookingLabel } from "@/domain/event-flow";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 
@@ -62,18 +62,7 @@ export default async function Page({
     country: "India",
   };
   const studyCircle = event.organiser === "CA CP Study Circle";
-  const organiser = studyCircle ? "Tollygunge CA CPE Study Circle" : "Tollygunge Professional Association";
-  const dateParts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Kolkata", weekday: "long", day: "numeric", month: "long", year: "numeric",
-  }).formatToParts(event.starts_at);
-  const datePart = (name: string) => dateParts.find(part => part.type === name)?.value ?? "";
-  const day = Number(datePart("day"));
-  const ordinal = day >= 11 && day <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[day % 10] ?? "th");
-  const date = `${datePart("weekday")}, ${day}${ordinal} ${datePart("month")} ${datePart("year")}`;
-  const clock = new Intl.DateTimeFormat("en-IN", {
-    timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true,
-  });
-  const time = (value: Date) => clock.format(value).replace(":", ".").toUpperCase();
+  const organiser = eventOrganiserName(event.organiser);
   return (
     <>
       <div className="public-shell"><Header /></div>
@@ -85,7 +74,6 @@ export default async function Page({
             <img className={styles.seal} src={studyCircle ? "/design/event-registration-icai.jpg" : "/design/tpa-logo.png"} alt={studyCircle ? "ICAI Logo" : "TPA Logo"} width={108} height={108} />
             <div className={styles["header-center"]}>
               <h1 className={styles.title}>{organiser}</h1>
-              {studyCircle && <h2 className={styles["sub-title"]}>of EIRC of ICAI</h2>}
               <p className={styles.motto} lang="sa">तमसो मा ज्योतिर्गमय</p>
               <p className={styles["motto-sub"]}>Knowledge &nbsp;·&nbsp; Integrity &nbsp;·&nbsp; Service</p>
             </div>
@@ -97,50 +85,7 @@ export default async function Page({
           <div className={styles.rule} />
         </header>
 
-        {event.has_banner && !open && <Image unoptimized src={`/api/event-banners/${id}`} alt=""
-          width={1000} height={500} style={{ width: "100%", height: "auto", maxHeight: 420, objectFit: "contain" }} />}
-        <section className={styles["event-card"]} aria-label="Event details">
-          <div className={styles["event-topic"]}>
-            <p className={styles["event-topic-label"]}>{studyCircle ? "Seminar On" : "Event"}</p>
-            <p className={styles["event-topic-value"]}>{studyCircle && event.description ? event.description : event.title}</p>
-          </div>
-          <div className={styles["event-divider"]} />
-          <div className={`${styles["event-facts"]} ${!event.cpe_hours ? styles["without-cpe"] : ""}`}>
-            <div className={`${styles["event-item"]} ${styles["fact-date"]}`}>
-              <span className={styles["event-label"]}>Date &amp; Time</span>
-              <span className={styles["event-value"]}>{date}<br />{time(event.starts_at)} - {time(event.ends_at)}</span>
-            </div>
-            {event.cpe_hours && (
-              <div className={`${styles["event-item"]} ${styles["fact-cpe"]}`}>
-                <span className={styles["event-label"]}>CPE Hours</span>
-                <span className={styles["event-value"]}>{formatCpeHours(event.cpe_hours)}</span>
-              </div>
-            )}
-            <div className={`${styles["event-item"]} ${styles["fact-venue"]}`}>
-              <span className={styles["event-label"]}>Venue</span>
-              <span className={styles["event-value"]}>{event.location}</span>
-            </div>
-            {event.speakers.length > 0 && (
-              <div className={`${styles["event-item"]} ${styles["fact-speakers"]}`}>
-                <span className={styles["event-label"]}>{event.speakers.length === 1 ? "Eminent Speaker" : "Eminent Speakers"}</span>
-                <ul className={styles["speaker-list"]}>{event.speakers.map((speaker: Speaker, index: number) => (
-                  <li key={index} className="event-speaker-row">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {speaker.photo && <img className="event-speaker-photo" src={speaker.photo} alt="" />}
-                    <div><strong>{speaker.name}</strong>
-                      {speakerDesignation(speaker) && <span className={styles["speaker-role"]}>{speakerDesignation(speaker)}</span>}
-                      {speaker.description && <span className={styles["speaker-role"]}>{speaker.description}</span>}
-                    </div>
-                  </li>
-                ))}</ul>
-              </div>
-            )}
-            <div className={`${styles["event-item"]} ${styles["fact-organiser"]}`}>
-              <span className={styles["event-label"]}>Organiser name</span>
-              <span className={styles["event-value"]}>{event.organiser || "Not recorded"}</span>
-            </div>
-          </div>
-        </section>
+        <section className={styles["event-card"]}><EventOverview event={event} /></section>
 
         {open && event.registration_note && <p className={styles.note}>{event.registration_note}</p>}
         {open && attendee?.booking_status !== "registered" ? (
@@ -152,7 +97,7 @@ export default async function Page({
           </div></section>
         )}
         <PublicEventResources eventId={id} />
-        <p className={styles["footer-note"]}>{organiser}{studyCircle && " · EIRC OF ICAI"} · KOLKATA</p>
+        <p className={styles["footer-note"]}>{organiser} · KOLKATA</p>
       </div>
       </main>
     </>

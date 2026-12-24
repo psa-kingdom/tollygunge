@@ -1,3 +1,4 @@
+import { PersonalEventInvitations } from "./personal-event-invitations";
 import { PublicEventPopup } from "./public-event-popup";
 import Link from "./navigation-link";
 import { currentActor } from "@/lib/actor";
@@ -164,6 +165,7 @@ export function PortalShell({
             <AccountControls actor={actor} portal />
           </div>
         </header>
+        {actor&&<PersonalEventInvitations/>}
         {children}
       </div>
     </PortalFrame>

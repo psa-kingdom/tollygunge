@@ -354,6 +354,10 @@ export async function POST(request: Request) {
         } else if(JSON.stringify([...ids].sort())!==JSON.stringify([...(row.payment_account_ids??[])].sort())) throw new OperationError('Use the audited event payment configuration action to change published instructions.',409);
       }
       if(raw.action==="save") row=await syncOrganiserPayments(client,row,actor.id);
+      if(raw.action==="save" && !raw.id) {
+        if(raw.showHomepageRibbon!==undefined && typeof raw.showHomepageRibbon!=="boolean")throw new OperationError("Choose homepage ribbon visibility.");
+        await client.query("INSERT INTO tpa.homepage_event_ribbons(event_id,enabled,updated_by) VALUES($1,$2,$3)",[row.id,raw.showHomepageRibbon===true,actor.id]);
+      }
       if (banner) {
         await client.query(
           "INSERT INTO tpa.event_banners(event_id,content_type,image) VALUES($1,$2,$3) ON CONFLICT(event_id) DO UPDATE SET content_type=excluded.content_type,image=excluded.image",
