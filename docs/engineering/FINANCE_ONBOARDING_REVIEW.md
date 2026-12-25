@@ -90,9 +90,51 @@ must approve actual policies, account codes and cutover; reconcile openings and
 a sample period; confirm access, evidence/recovery and migration arrangements;
 then review activation and duplicate-recording procedures.
 
-No commit, push, deployment, production migration or production settings change
-was performed. The pre-existing modification to `next-env.d.ts` is preserved;
+At the local-review checkpoint, no commit, push, deployment, production migration
+or production settings change had been performed. The pre-existing modification to `next-env.d.ts` is preserved;
 build runners restore both it and `tsconfig.json` to their pre-command bytes.
 No applied migrations, unrelated application features or source attachment were
 edited. Release should retain the existing review/deployment process and verify
 the actual deployed candidate before treating these local improvements as live.
+
+## Authorized production release
+
+The user subsequently authorized pushing main, deploying and updating the client
+guide. Application commit `3841d3b5f8aeea54b92181a6eb99db4c4a3247c5` was pushed
+to `origin/main`. Railway deployment `3e1b75e0-bc4a-421d-aecc-ea5896f9920f`
+reported SUCCESS for the same commit on the existing `tpa-platform` / `production`
+/ `tpa-web` service at https://tpassociation.org. The previous successful
+deployment remains the rollback reference:
+`9a6b2f33-538b-408b-8f22-79a9db71e822` at `821a805`.
+
+Post-deployment checks on 25 December:
+
+- `/api/health` returned 200, ready, with both background processes running.
+- Anonymous setup, accounting and finance-document APIs returned 401.
+- A fresh authenticated Chrome tab loaded all twelve setup panels, Accounting,
+  Documents and the daybook. No application console errors were observed.
+- Section 3 displays the missing-account explanation, class-specific empty
+  choices and inline account creation form. Blank creation is disabled.
+- An unsaved account-code field was typed but never saved. Section/tab
+  navigation required confirmation; Keep editing retained the value; Discard
+  changes removed it without creating an account.
+- Temporarily changing the saved fiscal draft's method disabled Submit. Leaving
+  the section required confirmation; the unsaved change was discarded.
+- Source activation remains disabled at 0/12 approved, as expected. The empty
+  ledger still needs real approved account/period inputs before hosted write
+  acceptance can be performed. No financial test records were saved on production.
+- Thirty existing table counts/fingerprints match the pre-release read-only
+  snapshot exactly, including finance settings, accounts, periods, journals and
+  event data. The latest migration remains `081_event_media_versions.sql`.
+
+Private evidence is retained under `.local/finance-onboarding/` as
+`production-release-before.json`, `production-release-after.json` and deployment
+metadata. Client guide version 1.1 now describes the deployed interface and
+distinguishes live smoke checks from isolated full write/review rehearsals.
+Its HTML feedback download identifies the same guide version.
+
+GitHub Actions for the application commit is
+https://github.com/psa-kingdom/tollygunge/actions/runs/51739209450 . At the initial
+live check, verify and runtime-container had passed; onboarding and launch
+operations were still running. Final hosted results and the documentation
+follow-up commit are recorded in the release handoff evidence.

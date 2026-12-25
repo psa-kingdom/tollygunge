@@ -6,6 +6,7 @@ import {chromium} from "@playwright/test";
 const output=resolve(".local/finance-onboarding/deliverables");
 await mkdir(output,{recursive:true});
 const source=await readFile("docs/TPA_FINANCE_CLIENT_ONBOARDING.md","utf8");
+const guideVersion=/^Version ([\d.]+)/m.exec(source)?.[1] || "1.0";
 const escape=value=>value.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
 const inline=value=>escape(value).replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/\[([^\]]+)\]\((https:\/\/[^)]+)\)/g,'<a href="$2">$1</a>');
 function render(part){
@@ -41,7 +42,7 @@ const html=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="vie
 document.getElementById('print').addEventListener('click',()=>window.print());
 document.getElementById('download').addEventListener('click',()=>{
  const answers=Array.from(document.querySelectorAll('[data-question]')).map(el=>el.dataset.question+'\\n'+(el.value.trim()||'Not answered')).join('\\n\\n');
- const blob=new Blob(['TPA FINANCE - FIRST FEEDBACK\\nGuide version 1.0, 25 December 2026\\n\\n'+answers],{type:'text/plain;charset=utf-8'});
+ const blob=new Blob(['TPA FINANCE - FIRST FEEDBACK\\nGuide version ${guideVersion}, 25 December 2026\\n\\n'+answers],{type:'text/plain;charset=utf-8'});
  const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='TPA-Finance-First-Feedback.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  document.getElementById('feedback-status').textContent='Feedback file downloaded. Return it through your agreed channel.';
 });</script></html>`;

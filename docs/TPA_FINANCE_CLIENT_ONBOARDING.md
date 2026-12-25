@@ -1,12 +1,12 @@
 # TPA Finance: first review guide
 
-Version 1.0 · 25 December 2026 · For the association's finance team
+Version 1.1 · Live release verified 25 December 2026 · For the association's finance team
 
 ## Start here
 
 Use this guide to review the finance platform and return your first feedback. You can give useful feedback before completing setup. Allow about 30 minutes for the first review; accountant decisions and approvals may take longer.
 
-**Current position:** the live finance page loads, but the ledger is not ready for operational onboarding. The read-only check on 25 December found zero ledger accounts, no accounting periods, 0/12 setup sections approved and source posting disabled. Some drafts have been saved; saved does not mean approved.
+**Current position:** the setup improvements are live and ready for guided setup and first feedback. The 25 December check found zero ledger accounts, no accounting periods, 0/12 setup sections approved and source posting disabled. The association must supply and approve its real configuration before routine processing. Existing saved drafts remain available; saved does not mean approved.
 
 **Are the 12 sections enough?** They record the configuration proposal. Each needs a different authorized reviewer's approval. Accounts, periods, a reconciled opening position, separate source activation and a successful transaction rehearsal are also needed. Report previews are not approved financial statements.
 
@@ -14,15 +14,15 @@ Use this guide to review the finance platform and return your first feedback. Yo
 
 Open [TPA Finance](https://tpassociation.org/admin/workspaces/payments) and sign in with your own staff account. If Finance or an action is missing, record it in the feedback form; the platform administrator must check your assigned access. Do not share passwords.
 
-For first feedback, view Overview, Setup and Accounting. On the live website, stop before creating accounts, saving settings, uploading records, approving journals or activating posting. Use a separately provided test environment for the practice tasks on page 4. If none is available, mark those tasks "Not tested" and still return feedback.
+For first feedback, view Overview, Setup and Accounting. An assigned finance administrator may enter real setup details once the accountant has approved the inputs. Use a separate test environment for fictional transactions and the practice tasks on page 4. If none is available, mark those tasks "Not tested" and still return feedback. Do not activate posting as a trial.
 
 ## 2. Resolve the empty account dropdown
 
 An account mapping connects a type of income or expense to a ledger account. The current dropdown is empty because no ledger accounts exist.
 
-The current live route is **Finance > Accounting > Chart of accounts** near the bottom of the page. An authorized administrator enters an accountant-approved code, name and class, then uses **Create account**. Return to Setup to load the new accounts. Groups and supplier names do not create ledger accounts.
+In **Setup > Account mappings**, select **Add ledger account**. Enter an accountant-approved code, name and class, then select **Create ledger account**. The choices refresh while your section edits are retained. This form is also available in Opening balances and Bank & cash. Groups and supplier names do not create ledger accounts.
 
-A local update adds **Add ledger account** directly inside Setup sections 2, 3 and 5, clearer empty-state guidance and valid-class filtering. This update is not deployed with this guide. Use the current live route until release is confirmed.
+The alternative route is **Finance > Accounting > Chart of accounts**, near the bottom of that page. Use **Create account**, then return to Setup. The live pickers show only active accounts of the required class. Empty choices explain which class is missing; create the approved account first.
 
 ## 3. Gather the decisions
 
@@ -77,7 +77,7 @@ Drafts may be incomplete. Save progress, then submit only when the information i
 4. Repeat until the counter shows **12 / 12 sections approved**. Saved and submitted sections do not count as approved.
 5. To correct an approved section, use **Revise approved section**, save and repeat review. The earlier approved version is retained for audit. Setup changes close the source-posting readiness gate.
 
-**Until the local fixes are released:** save before moving sections and save again after every edit before submitting. Report any failure when confirming zero balances or none yet; do not enter invented rows to get past it.
+**The live page protects unsaved edits:** it asks before leaving a changed section or tab, and blocks Submit until your latest edits are saved. Explicit zero/none choices and a blank optional IFSC are supported. Never enter invented balances or rows to complete setup.
 
 **If blocked:** record the section and exact message. Setup has no Return/Reject action; the preparer revises and resubmits.
 
@@ -191,4 +191,4 @@ ________________________________________________________________________
 
 Return your answers to the guide's sender through your agreed channel. In HTML, type below and select **Download feedback** before closing; nothing is sent or autosaved. In PDF, annotate or reply using these headings. Omit passwords, full bank numbers and personal records.
 
-Basis: client HTML reference dated 23 December; platform code and read-only live review on 25 December 2026. Local fixes await release. This is a product guide, not statutory sign-off.
+Basis: client HTML reference dated 23 December; deployed platform and live checks on 25 December 2026. Full write/approval journeys were tested separately with fictional data; live checks preserved financial records. This is a product guide, not statutory sign-off.
