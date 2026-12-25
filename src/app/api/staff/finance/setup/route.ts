@@ -1,5 +1,5 @@
 import { hasPermission } from "@/domain/access";
-import { financeSetupReadiness, financeSetupSections, isFinanceSetupSection, validateFinanceSetup, type FinanceSetupSection } from "@/domain/finance-setup";
+import { financeSetupAccountClass, financeSetupDraft, financeSetupReadiness, financeSetupSections, isFinanceSetupSection, validateFinanceSetup, type FinanceSetupSection } from "@/domain/finance-setup";
 import { authorized, operation, jsonBody, transaction, OperationError, audit } from "@/lib/operation-api";
 import type { PoolClient } from "pg";
 
@@ -11,7 +11,7 @@ async function checkReferences(client: PoolClient, section: FinanceSetupSection,
   if (section === "opening") for (const line of payload.lines as {accountId:string}[]) refs.push({id:line.accountId});
   if (section === "mapping") {
     for (const key of ["membershipIncome","eventIncome","otherIncome","expense","refund","settlement"]) {
-      const expected = key === "settlement" ? "asset" : key === "expense" ? "expense" : "income";
+      const expected = financeSetupAccountClass(section,key);
       refs.push({id:String(payload[key]),class:expected});
     }
   }
@@ -72,7 +72,7 @@ export async function POST(request: Request) {
             || JSON.stringify(body.payload).length > 32000) throw new OperationError("Enter section details under 32 KB.");
         if (current.status === "submitted" && current.prepared_by !== actor.id)
           throw new OperationError("Only the preparer can revise a submitted section.",403);
-        payload = body.payload as Record<string,unknown>;
+        payload = financeSetupDraft(section,body.payload as Record<string,unknown>);
         await client.query(`UPDATE tpa.finance_setup_sections SET draft_payload=$2,status='draft',prepared_by=$3,
           approved_by=NULL,approved_at=NULL,submitted_at=NULL,updated_at=now(),version=version+1 WHERE section=$1`,
           [section,JSON.stringify(payload),actor.id]);

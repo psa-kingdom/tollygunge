@@ -16,6 +16,29 @@ export type FinanceSetupSection = (typeof financeSetupSections)[number]["key"];
 export const isFinanceSetupSection = (value: unknown): value is FinanceSetupSection =>
   typeof value === "string" && financeSetupSections.some(item => item.key === value);
 
+// Keep the picker and server reference checks on the same account-class policy.
+export function financeSetupAccountClass(section: FinanceSetupSection, key: string): string | undefined {
+  if (section === "banking") return "asset";
+  if (section !== "mapping") return undefined;
+  return key === "settlement" ? "asset" : key === "expense" ? "expense" : "income";
+}
+
+// Empty optional rows must still be represented for validation. Preserve missing
+// declarations: an empty list alone never confirms zero balances or no parties.
+export function financeSetupDraft(section: FinanceSetupSection, value: Record<string, unknown>) {
+  const payload = { ...value };
+  const listKeys: Partial<Record<FinanceSetupSection, string>> = { opening: "lines", cost_centres: "centres", budgets: "budgets", parties: "parties" };
+  const listKey = listKeys[section];
+  if (listKey && payload[listKey] === undefined) payload[listKey] = [];
+  if (section === "banking" && Array.isArray(payload.accounts)) payload.accounts = payload.accounts.map(raw => {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;
+    const account = { ...raw } as Record<string, unknown>;
+    if (account.ifsc === "") delete account.ifsc;
+    return account;
+  });
+  return payload;
+}
+
 function fail(message: string): never { throw new Error(message); }
 function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) fail("Enter the section details.");

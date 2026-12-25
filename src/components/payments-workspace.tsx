@@ -130,7 +130,8 @@ const emptyLine = (): ExpenseLineDraft => ({ header: "", amountPaise: 0 });
 export function PaymentsWorkspace() {
   const [view, setView] = useState("Overview");
   const [accountingDirty, setAccountingDirty] = useState(false);
-  const { guard, dialog } = useUnsavedProfile(accountingDirty);
+  const [setupDirty, setSetupDirty] = useState(false);
+  const { guard, dialog } = useUnsavedProfile(accountingDirty || setupDirty);
   const views = ["Overview", "Events", "Memberships", "Others", "Documents", "Accounting", "Setup"];
   return (
     <section>
@@ -147,7 +148,7 @@ export function PaymentsWorkspace() {
           }}>{label === "Others" ? "Expenses" : label}</button>)}
       </nav>
       <div role="tabpanel" id="payment-category-panel" aria-labelledby={`payment-category-${views.indexOf(view)}`}>
-        {view === "Overview" ? <FinanceCommandCentre onOpen={setView} /> : view === "Events" ? <FinanceWorkspace key="events" /> : view === "Others" ? <FinanceWorkspace key="others" general /> : view === "Documents" ? <FinanceDocumentsWorkspace /> : view === "Accounting" ? <AccountingWorkspace onDirty={setAccountingDirty} /> : view === "Setup" ? <FinanceSetupWorkspace /> : <MembershipPaymentList />}
+        {view === "Overview" ? <FinanceCommandCentre onOpen={setView} /> : view === "Events" ? <FinanceWorkspace key="events" /> : view === "Others" ? <FinanceWorkspace key="others" general /> : view === "Documents" ? <FinanceDocumentsWorkspace /> : view === "Accounting" ? <AccountingWorkspace onDirty={setAccountingDirty} /> : view === "Setup" ? <FinanceSetupWorkspace onDirty={setSetupDirty} /> : <MembershipPaymentList />}
       </div>
       {dialog}
     </section>
