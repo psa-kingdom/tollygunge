@@ -168,6 +168,8 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: node scripts/verify-launch-readiness.mjs --stage build,worker-build,newsletter,website,event-flow,engagement,event-operations,event-experience,ledger-review,roles,restricted
+      - run: node --import tsx scripts/test-ledger-book-configuration.mts --slice-two --redesign --reference-flows
+      - run: node --import tsx scripts/test-ledger-book-configuration.mts --second-pass
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -178,6 +180,8 @@ jobs:
             .local/event-engagement/
             .local/event-operational/
             .local/website-control/
+            .local/ledger-release/pass-1/
+            .local/ledger-release/pass-2/
             playwright-report/
             test-results/
           if-no-files-found: error

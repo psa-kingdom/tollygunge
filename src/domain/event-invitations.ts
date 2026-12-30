@@ -2,7 +2,7 @@ import { record,text } from "./operations";
 import { escaped,emailAddress,deliveryOutcome } from "./email";
 import { eventTime } from "./event-flow";
 import { eventOrganiserName } from "./event-organiser";
-export const invitationDefaults={subject:"Your personal invitation · {eventTitle}",body:"Dear {name},\n\nWe would be delighted to welcome you to {eventTitle}, organised by {organiser}.\n\n{when}\nVenue: {venue}\n\n{registrationNote}\nView the event: {eventUrl}\n\nWe look forward to your participation."};
+export { invitationDefaults } from "./event-invitation-defaults";
 export function invitationInput(value:unknown){
  const v=record(value);if(!["registrants","accounts","everyone"].includes(String(v.audience))||typeof v.inApp!=="boolean"||typeof v.email!=="boolean"||!v.inApp&&!v.email)throw Error("Choose an audience and at least one channel.");
  if(!Array.isArray(v.selectedKeys)||v.selectedKeys.length>1000||v.selectedKeys.some(k=>typeof k!=="string"||k.length>200||!k.length))throw Error("Select up to 1,000 recipients per review.");

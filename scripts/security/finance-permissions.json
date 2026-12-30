@@ -1,0 +1,149 @@
+{
+  "public.\"user\"": [
+    "SELECT",
+    "INSERT"
+  ],
+  "tpa.finance_database_identity": [
+    "SELECT"
+  ],
+  "tpa.audit_events": [
+    "SELECT",
+    "INSERT"
+  ],
+  "tpa.finance_books": [
+    "SELECT"
+  ],
+  "tpa.finance_book_configuration": [
+    "SELECT",
+    "INSERT",
+    "UPDATE"
+  ],
+  "tpa.finance_book_configuration_history": [
+    "SELECT",
+    "INSERT"
+  ],
+  "tpa.finance_book_accounts": [
+    "SELECT",
+    "INSERT",
+    "UPDATE"
+  ],
+  "tpa.finance_book_account_revisions": [
+    "SELECT",
+    "INSERT",
+    "UPDATE"
+  ],
+  "tpa.finance_book_vouchers": [
+    "SELECT",
+    "INSERT",
+    "UPDATE"
+  ],
+  "tpa.finance_book_voucher_lines": [
+    "SELECT",
+    "INSERT",
+    "DELETE"
+  ],
+  "tpa.finance_book_sequences": [
+    "SELECT",
+    "INSERT",
+    "UPDATE"
+  ],
+  "tpa.finance_book_history": [
+    "SELECT",
+    "INSERT"
+  ],
+  "tpa.finance_book_imports": [
+    "SELECT",
+    "INSERT",
+    "UPDATE"
+  ],
+  "tpa.finance_book_periods": [
+    "SELECT",
+    "INSERT",
+    "UPDATE"
+  ],
+  "tpa.finance_book_period_history": [
+    "SELECT",
+    "INSERT"
+  ],
+  "tpa.finance_book_source_receipts": [
+    "SELECT",
+    "INSERT"
+  ],
+  "tpa.finance_book_documents": [
+    "SELECT",
+    "INSERT",
+    "UPDATE"
+  ],
+  "tpa.finance_book_document_history": [
+    "SELECT",
+    "INSERT"
+  ],
+  "tpa.finance_book_document_evidence": [
+    "SELECT",
+    "INSERT"
+  ],
+  "tpa.finance_book_voucher_documents": [
+    "SELECT",
+    "INSERT",
+    "DELETE"
+  ],
+  "tpa.finance_book_transaction_imports": [
+    "SELECT",
+    "INSERT",
+    "UPDATE"
+  ],
+  "tpa.finance_book_import_vouchers": [
+    "SELECT",
+    "INSERT",
+    "UPDATE"
+  ],
+  "tpa.finance_book_configuration_imports": [
+    "SELECT",
+    "INSERT",
+    "UPDATE"
+  ],
+  "tpa.finance_book_opening_workpapers": [
+    "SELECT",
+    "INSERT",
+    "UPDATE"
+  ],
+  "tpa.finance_book_opening_history": [
+    "SELECT",
+    "INSERT"
+  ],
+  "tpa.finance_book_tds_history_batches": [
+    "SELECT",
+    "INSERT",
+    "UPDATE"
+  ],
+  "tpa.finance_book_tds_history_audit": [
+    "SELECT",
+    "INSERT"
+  ],
+  "tpa.finance_book_tds_imports": [
+    "SELECT",
+    "INSERT"
+  ],
+  "tpa.finance_book_tds_workpapers": [
+    "SELECT",
+    "INSERT",
+    "UPDATE"
+  ],
+  "tpa.finance_book_tds_workpaper_history": [
+    "SELECT",
+    "INSERT"
+  ],
+  "tpa.finance_book_reference_cutovers": [
+    "SELECT",
+    "INSERT"
+  ],
+  "tpa.finance_book_gst_workpapers": [
+    "SELECT",
+    "INSERT",
+    "UPDATE"
+  ],
+  "tpa.finance_book_gst_workpaper_history": [
+    "SELECT",
+    "INSERT"
+  ]
+}

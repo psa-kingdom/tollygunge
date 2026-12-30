@@ -1,4 +1,7 @@
 {
+  "tpa.finance_ownership_requests": ["SELECT", "INSERT", "UPDATE"],
+  "tpa.finance_ownership_history": ["SELECT", "INSERT"],
+  "tpa.finance_source_transfers": ["SELECT", "INSERT", "UPDATE"],
   "tpa.homepage_event_ribbons": ["SELECT", "INSERT", "UPDATE"],
   "tpa.event_invitation_plans": ["SELECT", "INSERT", "UPDATE"],
   "tpa.event_invitation_recipients": ["SELECT", "INSERT", "UPDATE"],

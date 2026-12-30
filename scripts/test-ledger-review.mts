@@ -15,7 +15,8 @@ assert.equal(maintenance.hostname, "127.0.0.1"); assert.ok(["55439", "55479"].in
 assert.equal(maintenance.pathname, "/postgres"); assert.ok(["tpa_qa", "postgres"].includes(maintenance.username)); assert.ok(!maintenance.search && !maintenance.hash);
 const root = new Pool({ connectionString: maintenance.href, ssl: false });
 const name = "tpa_acceptance_ledger_" + randomUUID().replaceAll("-", ""), url = new URL(maintenance); url.pathname = "/" + name;
-const db = new Pool({ connectionString: url.href, ssl: false }), base = "http://127.0.0.1:3197";
+const db = new Pool({ connectionString: url.href, ssl: false }), port=process.env.TPA_LEDGER_QA_PORT||"3197", base = "http://127.0.0.1:"+port;
+assert.ok(["3197","3198","3199"].includes(port));
 const output = process.env.TPA_LEDGER_QA_OUTPUT || ".local/ledger-address-review";
 await mkdir(output, { recursive: true });
 const env = await syntheticEnvironment(process.env, process.cwd());
@@ -51,7 +52,7 @@ try {
     cookies.push(encodeURIComponent(token + "." + createHmac("sha256", env.BETTER_AUTH_SECRET!).update(token).digest("base64")));
   }
   const log = openSync(output + "/ledger-server.log", "w");
-  server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", "3197"], { env, stdio: ["ignore", log, log] }); closeSync(log);
+  server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", port], { env, stdio: ["ignore", log, log] }); closeSync(log);
   let ready = false;
   for (let i = 0; i < 90; i++) { if (server.exitCode !== null) throw Error("Synthetic server exited"); try { if ((await fetch(base + "/api/health")).ok) { ready = true; break; } } catch {} await new Promise(resolve => setTimeout(resolve, 500)); }
   assert.ok(ready);
@@ -139,7 +140,7 @@ try {
     browser = await chromium.launch({ headless: true }); const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: "reduce" });
     await context.addCookies([{ name: "better-auth.session_token", value: cookies[0], url: base }]); const page = await context.newPage();
     page.setDefaultTimeout(20000); const errors: string[] = []; page.on("pageerror", error => errors.push(error.message));
-    await page.goto(base + "/admin/workspaces/payments"); await page.getByRole("tab", { name: "Accounting", exact: true }).click();
+    await page.goto(base + "/admin/workspaces/payments"); await page.getByRole("button",{name:"Open existing finance records",exact:true}).click(); await page.getByRole("tab", { name: "Accounting", exact: true }).click();
     const builder = page.getByRole("region", { name: "Voucher preparation", exact: true });
     await builder.getByLabel("Accounting period", { exact: true }).selectOption(period.id); await builder.getByLabel("Voucher date", { exact: true }).fill("2026-07-03");
     await builder.getByLabel("Counterparty / cash / bank ledger", { exact: true }).selectOption(bank); await builder.getByLabel("Ledger 1", { exact: true }).selectOption(expense);
@@ -171,7 +172,7 @@ try {
     await reports.getByRole("button",{name:"Apply report filters"}).click();await expect(reports).toContainText("₹234.56");
     const downloadPromise=page.waitForEvent("download");await reports.getByRole("button",{name:"Download this report as Excel"}).click();
     const download=await downloadPromise;assert.match(download.suggestedFilename(),/^TPA-daybook-.*\.xlsx$/);await download.saveAs(output+"/browser-daybook.xlsx");assert.equal(await download.failure(),null);
-    await page.reload();await page.getByRole("tab",{name:"Accounting",exact:true}).click();
+    await page.reload();await page.getByRole("button",{name:"Open existing finance records",exact:true}).click();await page.getByRole("tab",{name:"Accounting",exact:true}).click();
     await expect(groups.getByRole("button",{name:"Edit Browser revised group",exact:true})).toBeVisible();
     await groups.getByLabel("Ledger account",{exact:true}).selectOption(printing);await expect(groups.getByLabel("Purpose / reporting label",{exact:true})).toHaveValue("Browser classified printing");
     await page.screenshot({ path: output + "/ledger-desktop.png", fullPage: true }); await page.setViewportSize({ width: 390, height: 844 });

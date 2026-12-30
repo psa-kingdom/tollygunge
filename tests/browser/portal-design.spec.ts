@@ -226,7 +226,7 @@ test("workspace subtabs and collapsible sections preserve a usable task hierarch
     await layoutFits(page);
   }
   await page.screenshot({ path: info.outputPath("communications-inbox.png"), fullPage: true });
-  await page.goto("/admin/workspaces/payments");
+  await page.goto("/admin/workspaces/payments"); await page.getByRole("button",{name:"Open existing finance records",exact:true}).click();
   await expect(page.getByRole("tab", { name: "Overview", exact: true })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("tab",{name:"Events",exact:true}).click();
   const approvals=page.getByRole("tab",{name:/^Approvals/});
@@ -311,13 +311,13 @@ test("payments and email settings keep forms and empty states aligned", async ({
   await signIn(page, "ADMIN");
   let populated = false;
   await page.route(/\/api\/staff\/finance(?:\?.*)?$/, route => route.fulfill({json:{filters:{eventId:null},events:populated?[{id:"synthetic-event",title:"Synthetic event",location:"Test venue",starts_at:"2026-11-20T10:00:00Z",participant_count:1,status:"published"}]:[],entries:[],totals:{received:0,expenses:0,refunded:0,netResult:0,pendingReceipts:0,pendingExpenses:0},registrations:[],reviewer:false,actorId:"synthetic-admin"}}));
-  await page.goto("/admin/workspaces/payments");
+  await page.goto("/admin/workspaces/payments"); await page.getByRole("button",{name:"Open existing finance records",exact:true}).click();
   await page.getByRole("tab",{name:"Events",exact:true}).click();
   await expect(page.getByText("No events yet.",{exact:true})).toBeVisible();
   await expect(page.getByRole("region",{name:"Event finance list",exact:true})).toHaveCount(0);
   await layoutFits(page);
   await page.screenshot({path:info.outputPath("finance-empty.png"),fullPage:true});
-  populated=true;await page.reload();await page.getByRole("tab",{name:"Events",exact:true}).click();await page.getByRole("button",{name:"List view",exact:true}).click();
+  populated=true;await page.reload();await page.getByRole("button",{name:"Open existing finance records",exact:true}).click();await page.getByRole("tab",{name:"Events",exact:true}).click();await page.getByRole("button",{name:"List view",exact:true}).click();
   const payments=page.getByRole("region",{name:"Event finance list",exact:true});
   await expect(payments.getByRole("table")).toBeVisible();
   const width=await payments.evaluate(el=>({region:el.clientWidth,table:el.querySelector("table")!.getBoundingClientRect().width}));
