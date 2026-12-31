@@ -15,6 +15,8 @@ export function startRuntime({ spawnProcess = spawn, exit = process.exit, schedu
   const importEnv = { ...webEnv };
   importEnv.DATABASE_URL = env.TPA_IMPORT_DATABASE_URL || env.DATABASE_URL;
   const emailEnv = { ...env, DATABASE_URL: env.TPA_EMAIL_DATABASE_URL || env.DATABASE_URL };
+  for (const key of Object.keys(importEnv)) if(key.startsWith("FINANCE_"))delete importEnv[key];
+  for (const key of Object.keys(emailEnv)) if(key.startsWith("FINANCE_"))delete emailEnv[key];
   for (const key of ["TPA_EMAIL_DATABASE_URL", "TPA_IMPORT_DATABASE_URL", "TPA_MIGRATION_DATABASE_URL"])
     delete emailEnv[key];
   for (const key of Object.keys(importEnv))

@@ -25,7 +25,7 @@ test('accounting and finance objects have reviewed web grants and stay private f
   assert.deepEqual(tablePermissions.web['tpa.'+table],verbs);
   for(const worker of ['email','import'] as const)assert.equal(tablePermissions[worker]['tpa.'+table],undefined);
  }
- assert.deepEqual(columnPermissions.web,{'tpa.ledger_accounts':{UPDATE:['created_at']}});
+ assert.deepEqual(columnPermissions.web,{'tpa.ledger_accounts':{UPDATE:['created_at']},'tpa.membership_payments':{UPDATE:['confirmed_at']}});
 });
 
 test('newsletter worker can recheck consent without changing subscribers or reading request history',()=>{

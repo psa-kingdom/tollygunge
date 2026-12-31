@@ -12,3 +12,10 @@ test('supervisor scopes database identities and strips migration and sibling cre
 test('database routing remains backward compatible when scoped inputs are absent',()=>{
  assert.deepEqual(environments({DATABASE_URL:'shared-synthetic'}).map(r=>r.env.DATABASE_URL),Array(3).fill('shared-synthetic'));
 });
+
+test('only the web process receives the two selected-book database connections',()=>{
+ const rows=environments({DATABASE_URL:'core-synthetic',FINANCE_ASSOCIATION_DATABASE_URL:'association-synthetic',FINANCE_STUDY_CIRCLE_DATABASE_URL:'study-synthetic',FINANCE_DATABASES_REQUIRED:'true'});
+ assert.equal(rows[0].env.FINANCE_ASSOCIATION_DATABASE_URL,'association-synthetic');
+ assert.equal(rows[0].env.FINANCE_STUDY_CIRCLE_DATABASE_URL,'study-synthetic');
+ for(const row of rows.slice(1))assert.equal(Object.keys(row.env).some(k=>k.startsWith('FINANCE_')),false);
+});

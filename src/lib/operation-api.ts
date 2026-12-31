@@ -20,6 +20,11 @@ export async function authorized(
     throw new OperationError("Access denied.", 403);
   if (write && !isSameOrigin(request))
     throw new OperationError("Request origin is not allowed.", 403);
+  if(write&&process.env.FINANCE_DATABASES_REQUIRED==='true'){
+    const path=new URL(request.url).pathname;
+    if(path.startsWith('/api/staff/accounting')||path==='/api/staff/finance/setup'||path.startsWith('/api/staff/finance/documents'))
+      throw new OperationError('Enter Finance, choose the Association or Study Circle, and use its dedicated ledger workspace.',410);
+  }
   return actor;
 }
 export async function jsonBody(request: Request, limit = 96000) {

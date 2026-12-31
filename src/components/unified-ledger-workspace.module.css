@@ -1,0 +1,1125 @@
+.workspace,
+.legacy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 20px;
+  color: var(--ink);
+}
+
+.workspace > *,
+.legacy > * {
+  min-width: 0;
+}
+.heading,
+.toolbar,
+.actions,
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.heading {
+  justify-content: space-between;
+}
+.heading h2 {
+  margin: 0;
+  font-size: 24px;
+}
+.heading p {
+  margin: 5px 0;
+  color: var(--muted);
+}
+.organizationBadge {
+  display: inline-block;
+  padding: 6px 10px;
+  margin-bottom: 8px;
+  border: 1px solid var(--line);
+  border-left: 4px solid #b9975b;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+.books {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.book {
+  padding: 28px !important;
+  text-align: left;
+  min-height: 150px;
+  font-size: 18px !important;
+  border-top: 4px solid #b9975b !important;
+}
+.book small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 12px;
+}
+.panel {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 22px;
+  background: var(--surface);
+  min-width: 0;
+}
+.panel h3 {
+  margin-top: 0;
+}
+.voucherLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.voucherLayout > *,
+.voucherLayout fieldset {
+  min-width: 0;
+}
+.voucherLayout fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.previewPanel {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 18px;
+  background: var(--surface);
+}
+.previewPanel h4 {
+  margin-top: 0;
+}
+.previewPanel .table table,
+.previewPanel .table table:has(th:nth-child(4)) {
+  min-width: 0;
+  table-layout: fixed;
+  font-size: 11px;
+}
+.previewPanel td {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1100px) {
+  .voucherLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.workspace button,
+.download {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--ink);
+  padding: 10px 14px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  text-decoration: none;
+}
+.workspace button[aria-pressed="true"],
+.tabs button[aria-current="page"] {
+  background: #142e40;
+  color: white;
+}
+.workspace button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.tabs {
+  border-block: 1px solid var(--line);
+  padding: 12px 0;
+  flex-wrap: nowrap;
+  overflow: auto;
+}
+.tabs button {
+  white-space: nowrap;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 18px 0;
+}
+.fields label {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  min-width: 0;
+}
+.fields :is(input, select, textarea),
+.reason {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+.table {
+  overflow: auto;
+  margin-top: 16px;
+}
+.table table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12px;
+}
+.table table:has(th:nth-child(4)) {
+  min-width: 620px;
+}
+.table th,
+.table td {
+  border-bottom: 1px solid var(--line);
+  padding: 12px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+.table th {
+  color: var(--muted);
+}
+.note {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.error {
+  padding: 12px;
+  background: #fff2f1;
+  color: #a5352b;
+  border-radius: 7px;
+}
+.success {
+  padding: 12px;
+  background: #ebf8f2;
+  color: #17694b;
+  border-radius: 7px;
+}
+.queue {
+  display: grid;
+  gap: 14px;
+}
+.queue article {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 16px;
+}
+.queueItem {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin-top: 14px;
+  padding: 16px;
+}
+.actions {
+  margin-top: 14px;
+}
+.search {
+  position: relative;
+}
+.results {
+  position: absolute;
+  z-index: 4;
+  top: 100%;
+  inset-inline: 0;
+  margin: 0;
+  padding: 5px;
+  list-style: none;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  max-height: 230px;
+  overflow: auto;
+  box-shadow: 0 8px 20px #142e4020;
+}
+.results button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+}
+.results button[aria-selected="true"] {
+  background: var(--portal-active);
+}
+.results small {
+  display: block;
+  color: var(--muted);
+}
+.line {
+  border-block-start: 1px solid var(--line);
+  padding-top: 10px;
+}
+.amount {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.reason {
+  margin-top: 10px;
+}
+.financeShell {
+  gap: 24px;
+}
+@media (min-width: 901px) {
+  .financeShell {
+    padding-inline-start: 12px;
+  }
+}
+.financeShell .contextActions button,
+.financeShell .secondaryNavigation button {
+  transition:
+    background-color var(--motion-control) ease,
+    border-color var(--motion-control) ease,
+    color var(--motion-control) ease;
+}
+.financeShell .contextActions button:active {
+  filter: brightness(0.94);
+}
+.financeShell .bookContext label select {
+  font-size: 16px !important;
+}
+.financeShell .choiceHeading h2 {
+  font-size: 26px;
+  font-weight: 500;
+}
+@media (prefers-reduced-motion: reduce) {
+  .financeShell .contextActions button,
+  .financeShell .secondaryNavigation button {
+    transition: none;
+  }
+}
+.contextHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding-bottom: 4px;
+}
+.bookContext {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+.bookMark {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 44px;
+  border-left: 3px solid var(--gold);
+  color: var(--ink);
+  flex-shrink: 0;
+}
+.bookContext label {
+  display: grid;
+  gap: 4px;
+  font-size: 10px;
+  color: var(--muted);
+  min-width: 0;
+  max-width: 620px;
+}
+.financeShell .bookContext select {
+  font: inherit;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 8px 32px 8px 12px;
+  border-radius: 6px;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  width: 100%;
+}
+.contextActions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: end;
+}
+.financeShell .organizationBadge {
+  border: 0;
+  border-left: 0;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  font-weight: 400;
+  font-size: 11px;
+  color: var(--muted);
+}
+.financeShell .primaryAction {
+  background: var(--action-bg);
+  border-color: var(--action-bg);
+  color: var(--action-text);
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+}
+.primaryAction > span {
+  font-size: 18px;
+  font-weight: 400;
+}
+.dateContext {
+  display: flex;
+  gap: 16px;
+  align-items: end;
+  flex-wrap: wrap;
+}
+.dateContext label {
+  display: grid;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.dateContext :is(input, select) {
+  font: inherit;
+  font-size: 12px;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 6px;
+  padding: 8px 12px;
+  min-height: 36px;
+  max-width: 100%;
+}
+.dateContext label:first-child {
+  min-width: 220px;
+}
+.dateContext input {
+  width: 152px;
+}
+.periodNote {
+  font-size: 11px;
+  color: var(--muted);
+  padding-bottom: 10px;
+}
+.moduleNavigation {
+  display: flex;
+  gap: 28px;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  min-width: 0;
+}
+.financeShell .moduleNavigation button {
+  position: relative;
+  white-space: nowrap;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  padding: 4px 0 16px;
+  font-size: 13px;
+  min-height: 40px;
+}
+.financeShell .moduleNavigation button[aria-current="page"] {
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: inset 0 -2px var(--gold);
+}
+.secondaryNavigation {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.financeShell .secondaryNavigation button {
+  font-size: 12px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 6px;
+  padding: 8px 12px;
+  min-height: 36px;
+}
+.financeShell .secondaryNavigation button[aria-pressed="true"] {
+  background: var(--surface-muted);
+  color: var(--ink);
+}
+.financeShell button:focus-visible,
+.financeShell select:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 3px;
+}
+.choiceHeading {
+  display: flex;
+  gap: 20px;
+  align-items: start;
+  padding: 24px 0 8px;
+}
+.choiceHeading > svg {
+  margin-top: 4px;
+  color: var(--accent-text);
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+}
+.choiceHeading h2 {
+  font-size: 28px;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  font-weight: 500;
+  margin: 0 0 12px;
+}
+.choiceHeading p {
+  max-width: 650px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--muted);
+  margin: 0;
+}
+.financeShell .book {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line) !important;
+  border-top: 1px solid var(--line) !important;
+  border-left: 3px solid var(--gold) !important;
+  border-radius: 8px;
+  min-height: 200px;
+  padding: 24px !important;
+}
+.bookIndex {
+  color: var(--muted);
+  font-size: 11px;
+}
+.book strong {
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: -0.02em;
+  max-width: 450px;
+}
+.bookEntry {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  margin-top: auto;
+}
+.bookEntry svg {
+  width: 16px;
+  height: 16px;
+}
+.choiceNote {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.7;
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+}
+.financeShell .error {
+  background: var(--status-danger-bg);
+  color: var(--status-danger);
+}
+.financeShell .success {
+  background: var(--status-success-bg);
+  color: var(--status-success);
+}
+@media (hover: hover) {
+  .financeShell .book:hover {
+    border-color: var(--accent-text) !important;
+  }
+  .moduleNavigation button:hover,
+  .secondaryNavigation button:hover {
+    color: var(--ink);
+  }
+}
+@media (max-width: 1150px) {
+  .contextHeader {
+    flex-wrap: wrap;
+  }
+  .bookContext {
+    flex-basis: 100%;
+  }
+  .contextActions {
+    justify-content: start;
+  }
+}
+@media (max-width: 600px) {
+  .financeShell {
+    gap: 20px;
+  }
+  .contextHeader {
+    gap: 16px;
+    padding-bottom: 16px;
+  }
+  .bookMark {
+    display: none;
+  }
+  .bookContext {
+    width: 100%;
+  }
+  .bookContext label {
+    width: 100%;
+  }
+  .financeShell .bookContext select {
+    font-size: 14px;
+    min-height: 44px;
+  }
+  .contextActions {
+    width: 100%;
+    gap: 8px;
+  }
+  .contextActions .organizationBadge {
+    width: 100%;
+  }
+  .dateContext {
+    gap: 12px;
+  }
+  .dateContext label:first-child {
+    width: 100%;
+  }
+  .dateContext label:not(:first-child) {
+    flex: 1;
+    min-width: 0;
+  }
+  .dateContext input {
+    width: 100%;
+    font-size: 16px;
+    min-height: 44px;
+  }
+  .dateContext select {
+    font-size: 16px;
+    min-height: 44px;
+  }
+  .periodNote {
+    display: none;
+  }
+  .moduleNavigation {
+    gap: 24px;
+  }
+  .financeShell .moduleNavigation button {
+    min-height: 44px;
+    padding-bottom: 12px;
+  }
+  .secondaryNavigation {
+    gap: 4px;
+  }
+  .financeShell .secondaryNavigation button {
+    min-height: 44px;
+  }
+  .choiceHeading {
+    gap: 12px;
+    padding-top: 8px;
+  }
+  .choiceHeading h2 {
+    font-size: 24px;
+  }
+  .financeShell .book {
+    min-height: 180px;
+  }
+}
+.toolbar label {
+  font-size: 12px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.toolbar input {
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.workspace :is(button, input, select, textarea, a):focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 3px;
+}
+@media (max-width: 650px) {
+  .books,
+  .fields {
+    grid-template-columns: 1fr;
+  }
+  .panel {
+    padding: 16px;
+  }
+  .heading h2 {
+    font-size: 20px;
+  }
+}
+
+/* The working ledger shares the overview's quiet, ruled-paper hierarchy. */
+.sectionHeading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+.eyebrow {
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin: 0 0 8px;
+}
+.recordCaption {
+  display: block;
+  color: var(--muted);
+  margin-top: 6px;
+}
+.workflowTrail {
+  display: flex;
+  flex-wrap: wrap;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 20px;
+  gap: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.workflowTrail li {
+  border-top: 2px solid var(--line);
+  padding: 10px 20px 0 0;
+  flex: 1 1 115px;
+}
+.workflowTrail li[data-complete="true"],
+.workflowTrail li[data-complete=""] {
+  border-color: var(--navy);
+  color: var(--ink);
+}
+.traceLinks {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 0;
+  margin: 12px 0;
+  border-block: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+.sourceRecord {
+  padding: 24px 0;
+  border-bottom: 1px solid var(--line);
+}
+.financeShell .panel {
+  border-radius: 6px;
+  box-shadow: none;
+}
+.financeShell .panel h3 {
+  font-size: 19px;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+}
+.financeShell .panel h4 {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.financeShell .table th {
+  color: var(--muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.055em;
+  font-weight: 600;
+}
+.financeShell .table td {
+  vertical-align: top;
+  padding-block: 16px;
+}
+.financeShell .queue > article {
+  border-radius: 4px;
+  box-shadow: none;
+}
+.financeShell .previewPanel {
+  position: sticky;
+  top: 20px;
+  border-top: 3px solid var(--navy);
+  border-radius: 4px;
+}
+.previewTotals {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  margin-top: 20px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 1100px) {
+  .financeShell .previewPanel {
+    position: static;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .financeShell * {
+    scroll-behavior: auto;
+  }
+}
+
+/* Finance controls use the portal palette in both themes. Category colours
+   describe account nature; workflow status always retains an explicit label. */
+.activeBook {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  flex: 1;
+}
+.activeBook > svg {
+  color: var(--accent-text);
+  flex-shrink: 0;
+}
+.activeBook > div {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.activeBook span {
+  color: var(--muted);
+  font-size: 11px;
+}
+.activeBook strong {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+.activeBook button {
+  flex-shrink: 0;
+}
+.switchDialog {
+  width: min(560px, calc(100% - 32px));
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: 0 24px 64px #0003;
+}
+.switchDialog::backdrop {
+  background: #07182299;
+}
+.switchDialog p {
+  font-size: 13px;
+  line-height: 1.7;
+}
+.switchChoice {
+  display: grid;
+  gap: 8px;
+  font-size: 12px;
+  margin: 24px 0;
+}
+.switchChoice select {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--surface);
+}
+.navigationRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding-block: 12px;
+  border-block: 1px solid var(--line);
+}
+.navigationRow .moduleNavigation {
+  gap: 4px;
+  border: 0;
+  padding: 4px;
+  background: var(--surface-muted);
+  border-radius: 100px;
+}
+.financeShell .navigationRow .moduleNavigation button {
+  padding: 10px 16px;
+  border-radius: 100px;
+  min-height: 40px;
+  font-size: 12px;
+  box-shadow: none;
+}
+.financeShell .navigationRow .moduleNavigation button[aria-current="page"] {
+  background: var(--action-bg);
+  color: var(--action-text);
+  box-shadow: none;
+}
+.navigationRow .dateContext {
+  gap: 10px;
+  flex-wrap: nowrap;
+  align-items: center;
+}
+.navigationRow .dateContext label:first-child {
+  min-width: 0;
+}
+.navigationRow .dateContext > label {
+  font-size: 10px;
+  gap: 4px;
+}
+.navigationRow .periodNote {
+  display: none;
+}
+.customDates {
+  position: relative;
+  font-size: 12px;
+}
+.customDates summary {
+  cursor: pointer;
+  padding: 10px;
+  white-space: nowrap;
+}
+.customDates > div {
+  position: absolute;
+  z-index: 10;
+  right: 0;
+  top: 100%;
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 12px 32px #0002;
+}
+.financeShell .backButton {
+  justify-self: start;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.backButton svg {
+  transform: rotate(180deg);
+}
+.contextActions > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.financeShell .secondaryNavigation button {
+  border: 1px solid var(--line);
+  border-radius: 100px;
+}
+.financeShell .secondaryNavigation button[aria-pressed="true"] {
+  color: var(--action-text);
+  background: var(--action-bg);
+  border-color: var(--action-bg);
+}
+.masterLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(280px, 0.7fr);
+  gap: 28px;
+  align-items: start;
+  margin-block: 8px 28px;
+}
+.financeShell form > fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.natureNavigation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.financeShell .natureNavigation button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 100px;
+  color: var(--status-info);
+  background: var(--status-info-bg);
+}
+.financeShell .natureNavigation button[data-nature="expense"] {
+  color: var(--status-success);
+  background: var(--status-success-bg);
+}
+.financeShell .natureNavigation button[data-nature="income"] {
+  color: var(--status-danger);
+  background: var(--status-danger-bg);
+}
+.financeShell .natureNavigation button[aria-pressed="true"] {
+  border-color: currentColor;
+  outline: 1px solid currentColor;
+  outline-offset: 2px;
+  font-weight: 700;
+}
+.natureNavigation svg {
+  width: 16px;
+  height: 16px;
+}
+.masterPreview {
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+.masterPreview header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.masterPreview h4 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.masterPreview p {
+  font-size: 12px;
+  line-height: 1.6;
+}
+.masterPreview dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  font-size: 12px;
+  padding-block: 16px;
+  border-block: 1px solid var(--line);
+}
+.masterPreview dt {
+  color: var(--muted);
+}
+.masterPreview dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.statutoryChoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 12px;
+}
+.statutoryChoices label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 14px;
+}
+.reportPreview {
+  margin-top: 28px;
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+}
+.reportPreview iframe {
+  width: 100%;
+  height: 760px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  color-scheme: light;
+}
+.reportPreview h4 {
+  margin: 0;
+}
+.bookSummary {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 10px 16px;
+  border-block: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--surface);
+  font-variant-numeric: tabular-nums;
+}
+.bookSummary dl {
+  display: flex;
+  gap: 28px;
+  flex-wrap: wrap;
+  margin: 0;
+}
+.bookSummary dt {
+  font-size: 10px;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.bookSummary dd {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0;
+}
+.bookSummary small {
+  display: block;
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.bookSummary p {
+  margin: 0;
+  font-size: 11px;
+  max-width: 340px;
+}
+.financeShell button {
+  transition:
+    background-color var(--motion-control) var(--portal-ease, ease-out),
+    color var(--motion-control) var(--portal-ease, ease-out),
+    border-color var(--motion-control) var(--portal-ease, ease-out);
+}
+@media (max-width: 1100px) {
+  .navigationRow {
+    align-items: start;
+    flex-wrap: wrap;
+  }
+  .navigationRow .dateContext {
+    margin-left: auto;
+  }
+  .masterLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bookSummary {
+    position: static;
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 680px) {
+  .activeBook {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .activeBook strong {
+    font-size: 16px;
+  }
+  .navigationRow {
+    display: grid;
+  }
+  .navigationRow .dateContext {
+    margin-left: 0;
+    flex-wrap: wrap;
+  }
+  .financeShell .navigationRow .moduleNavigation button {
+    padding: 8px 12px;
+  }
+  .bookSummary dl {
+    gap: 20px;
+  }
+  .reportPreview iframe {
+    height: 540px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .financeShell button {
+    transition: none;
+  }
+}
+
+.workpaperLayout { display: grid; grid-template-columns: minmax(220px, .34fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+.workpaperLayout aside { display: grid; gap: 8px; }
+.workpaperLayout aside button { text-align: left; }
+.workpaperLayout aside button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+.workpaperLayout fieldset { border: 0; padding: 0; display: grid; gap: 16px; margin-bottom: 20px; }
+.workpaperLayout label { display: grid; gap: 6px; }
+.workpaperLayout dl { display: grid; grid-template-columns: 1fr auto; gap: 8px 24px; }
+.workpaperLayout dd { margin: 0; font-variant-numeric: tabular-nums; }
+@media(max-width: 800px) { .workpaperLayout { grid-template-columns: minmax(0, 1fr); } }

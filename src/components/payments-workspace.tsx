@@ -26,6 +26,7 @@ import { AccountingWorkspace } from "./accounting-workspace";
 import { FinanceSetupWorkspace } from "./finance-setup-workspace";
 import { FinanceDocumentsWorkspace } from "./finance-documents-workspace";
 import { useUnsavedProfile } from "./use-unsaved-profile";
+import { UnifiedLedgerWorkspace } from "./unified-ledger-workspace";
 type Entry = {
   id: string;
   event_id: string | null;
@@ -128,6 +129,9 @@ type Data = {
 type ExpenseLineDraft = Pick<FinanceLine, "header" | "amountPaise"> & Partial<FinanceLine>;
 const emptyLine = (): ExpenseLineDraft => ({ header: "", amountPaise: 0 });
 export function PaymentsWorkspace() {
+  return <UnifiedLedgerWorkspace legacy={<LegacyPaymentsWorkspace />} />;
+}
+function LegacyPaymentsWorkspace() {
   const [view, setView] = useState("Overview");
   const [accountingDirty, setAccountingDirty] = useState(false);
   const [setupDirty, setSetupDirty] = useState(false);

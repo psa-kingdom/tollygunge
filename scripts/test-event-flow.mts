@@ -319,7 +319,7 @@ try {
     const card=member.locator("article").filter({has:member.getByRole("heading",{name:browserEvent.title,exact:true})});
     if(label==="desktop") {await card.getByRole("button",{name:"Reserve place"}).click();await check(card.getByText(/^Receipt pending/)).toBeVisible();}
     await check(card.getByText("TPA TEST PAYEE",{exact:false})).toBeVisible();await screenshot(member,"pending-payment");
-    await staff.goto(base+"/admin/workspaces/payments");await check(staff.getByRole("tab",{name:"Overview",exact:true})).toBeVisible();await screenshot(staff,"payments");
+    await staff.goto(base+"/admin/workspaces/payments");await staff.getByText("Website finance records · unassigned to books",{exact:true}).click();await check(staff.getByRole("tab",{name:"Overview",exact:true})).toBeVisible();await screenshot(staff,"payments");
     await staffContext.close();await memberContext.close();await publicPage.close();
     pass(`${label} event editor, public speakers, reservation/payment instructions and staff payment UI`);
   }

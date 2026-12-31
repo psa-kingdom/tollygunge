@@ -14,15 +14,15 @@ async function signIn(page: Page, role: "ADMIN" | "MEMBER") {
 }
 
 async function layoutFits(page: Page) {
-  await expect(page.locator("main#main")).toBeVisible();
-  await expect(page.locator("main h1")).toBeVisible();
+  await expect(page.locator("main#main:visible")).toBeVisible();
+  await expect(page.locator("main:visible h1")).toBeVisible();
   // Background status polling need not stop for a layout to be ready.
   await page.evaluate(async () => {
     await document.fonts.ready;
     await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
   });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBeTruthy();
-  const headingFonts = await page.locator("main h1").evaluateAll(elements =>
+  const headingFonts = await page.locator("main:visible h1").evaluateAll(elements =>
     elements.filter(element => element.getBoundingClientRect().width > 2)
       .map(element => getComputedStyle(element).fontFamily),
   );
@@ -226,7 +226,7 @@ test("workspace subtabs and collapsible sections preserve a usable task hierarch
     await layoutFits(page);
   }
   await page.screenshot({ path: info.outputPath("communications-inbox.png"), fullPage: true });
-  await page.goto("/admin/workspaces/payments");
+  await page.goto("/admin/workspaces/payments"); await page.getByText("Website finance records · unassigned to books", {exact:true}).click();
   await expect(page.getByRole("tab", { name: "Overview", exact: true })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("tab",{name:"Events",exact:true}).click();
   const approvals=page.getByRole("tab",{name:/^Approvals/});
@@ -311,13 +311,13 @@ test("payments and email settings keep forms and empty states aligned", async ({
   await signIn(page, "ADMIN");
   let populated = false;
   await page.route(/\/api\/staff\/finance(?:\?.*)?$/, route => route.fulfill({json:{filters:{eventId:null},events:populated?[{id:"synthetic-event",title:"Synthetic event",location:"Test venue",starts_at:"2026-11-20T10:00:00Z",participant_count:1,status:"published"}]:[],entries:[],totals:{received:0,expenses:0,refunded:0,netResult:0,pendingReceipts:0,pendingExpenses:0},registrations:[],reviewer:false,actorId:"synthetic-admin"}}));
-  await page.goto("/admin/workspaces/payments");
+  await page.goto("/admin/workspaces/payments"); await page.getByText("Website finance records · unassigned to books", {exact:true}).click();
   await page.getByRole("tab",{name:"Events",exact:true}).click();
   await expect(page.getByText("No events yet.",{exact:true})).toBeVisible();
   await expect(page.getByRole("region",{name:"Event finance list",exact:true})).toHaveCount(0);
   await layoutFits(page);
   await page.screenshot({path:info.outputPath("finance-empty.png"),fullPage:true});
-  populated=true;await page.reload();await page.getByRole("tab",{name:"Events",exact:true}).click();await page.getByRole("button",{name:"List view",exact:true}).click();
+  populated=true;await page.reload();await page.getByText("Website finance records · unassigned to books", {exact:true}).click();await page.getByRole("tab",{name:"Events",exact:true}).click();await page.getByRole("button",{name:"List view",exact:true}).click();
   const payments=page.getByRole("region",{name:"Event finance list",exact:true});
   await expect(payments.getByRole("table")).toBeVisible();
   const width=await payments.evaluate(el=>({region:el.clientWidth,table:el.querySelector("table")!.getBoundingClientRect().width}));
@@ -382,11 +382,11 @@ test("slow navigation retains the current page instead of replacing it with a lo
     await gate;
     await route.continue();
   });
-  const heading = await page.locator("main h1").textContent();
+  const heading = await page.locator("main:visible h1").textContent();
   try {
     await page.locator('.portal-subsections a[href="/admin/workspaces/verification"]').click();
     await expect.poll(() => requested).toBeTruthy();
-    await expect(page.locator("main h1")).toHaveText(heading!);
+    await expect(page.locator("main:visible h1")).toHaveText(heading!);
     await expect(page.locator(".tpa-loading")).toHaveCount(0);
     await expect(page.getByRole("status").filter({ hasText: "Opening page…" })).toBeVisible();
     await expect(page.getByRole("status").filter({ hasText: "Opening page…" })).toHaveCSS("opacity", "1");
@@ -396,7 +396,7 @@ test("slow navigation retains the current page instead of replacing it with a lo
   }
   await page.waitForURL("**/admin/workspaces/verification");
   await expect(page.getByRole("status").filter({ hasText: "Opening page…" })).toHaveCount(0);
-  await expect(page.locator("main h1")).toHaveText("Verification");
+  await expect(page.locator("main:visible h1")).toHaveText("Verification");
   await page.goto("/about");
   let releasePublic!: () => void;
   const publicGate = new Promise<void>(resolve => { releasePublic = resolve; });
@@ -406,17 +406,17 @@ test("slow navigation retains the current page instead of replacing it with a lo
     await publicGate;
     await route.continue();
   });
-  const publicHeading = await page.locator("main h1").textContent();
+  const publicHeading = await page.locator("main:visible h1").textContent();
   try {
     await page.locator('footer a[href="/membership"]').first().click();
     await expect.poll(() => publicRequested).toBeTruthy();
-    await expect(page.locator("main h1")).toHaveText(publicHeading!);
+    await expect(page.locator("main:visible h1")).toHaveText(publicHeading!);
     await expect(page.locator(".tpa-loading")).toHaveCount(0);
   } finally {
     releasePublic();
   }
   await page.waitForURL("**/membership");
-  await expect(page.locator("main h1")).not.toHaveText(publicHeading!);
+  await expect(page.locator("main:visible h1")).not.toHaveText(publicHeading!);
 });
 
 test("member completion links to missing form steps and keeps approval separate",async({page},info)=>{
@@ -529,7 +529,7 @@ for (const role of ["ADMIN", "MEMBER"] as const) {
     await mobileNavigation(page, "", role === "ADMIN" ? "#staff-navigation" : "#member-navigation");
     await layoutFits(page);
     await page.setViewportSize({width:1440,height:1000});
-    expect(await page.locator("main h1").evaluate(el => el.getBoundingClientRect().top)).toBeLessThanOrEqual(200);
+    expect(await page.locator("main:visible h1").evaluate(el => el.getBoundingClientRect().top)).toBeLessThanOrEqual(200);
   });
 }
 

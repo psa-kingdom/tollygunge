@@ -1,0 +1,26 @@
+/** Reviewed disclosure inputs; no legal text, share values or auditor identity is inferred. */
+export const ledgerStatementDetails = [
+  ["place", "Statement signing place"],
+  ["signingDate", "Statement signing date"],
+  ["auditorFirm", "Auditor firm"],
+  ["auditorFrn", "Auditor FRN"],
+  ["auditorName", "Auditor name"],
+  ["auditorRole", "Auditor role"],
+  ["auditorMembership", "Auditor membership number"],
+  ["auditorUdin", "Auditor UDIN"],
+  ["auditorPlace", "Auditor signing place"],
+  ["auditorDate", "Auditor signing date"],
+  ["shareFace", "Share face value INR"],
+  ["shareAuthorised", "Authorised shares"],
+  ["shareIssued", "Issued shares"],
+  ["shareLast", "Previous-year shares"],
+  ["shareAverage", "Weighted average shares"],
+  ["signatories", "Signatory names, designations and identifiers"],
+  [
+    "shareholders",
+    "Shareholder names and reviewed current / previous holdings",
+  ],
+  ["about", "About the organisation"],
+  ["contingent", "Contingent liabilities and commitments"],
+  ["ratioExplanation", "Ratio explanations and basis"],
+] as const;

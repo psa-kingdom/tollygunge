@@ -18,3 +18,9 @@ Open http://127.0.0.1:3000. Membership preview: /join. Synthetic admin preview:
 
 Project map, decisions and delivery status are maintained in docs/. Provider setup
 and confirmed association policies gate persistent operations and production launch.
+
+The local two-book finance dashboard candidate and its verification boundaries are
+documented in [Finance dashboard — Slice 1](docs/engineering/FINANCE_DASHBOARD_SLICE_1.md).
+The local event/source-to-voucher workflow and both-book browser acceptance are recorded in
+[Finance dashboard — Slice 2](docs/engineering/FINANCE_DASHBOARD_SLICE_2.md).
+The [ledger client guide](docs/TPA_LEDGER_CLIENT_REVIEW.md) describes the updated navigation.

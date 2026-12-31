@@ -15,7 +15,8 @@ assert.equal(maintenance.hostname, "127.0.0.1"); assert.ok(["55439", "55479"].in
 assert.equal(maintenance.pathname, "/postgres"); assert.ok(["tpa_qa", "postgres"].includes(maintenance.username)); assert.ok(!maintenance.search && !maintenance.hash);
 const root = new Pool({ connectionString: maintenance.href, ssl: false });
 const name = "tpa_acceptance_setup_" + randomUUID().replaceAll("-", ""), url = new URL(maintenance); url.pathname = "/" + name;
-const db = new Pool({ connectionString: url.href, ssl: false }), base = "http://127.0.0.1:3197";
+const db = new Pool({ connectionString: url.href, ssl: false }), port=process.env.TPA_LEDGER_QA_PORT||"3197", base = "http://127.0.0.1:"+port;
+assert.ok(["3197","3198","3199"].includes(port));
 const output = process.env.TPA_SETUP_QA_OUTPUT || `.local/finance-onboarding/pass-${process.argv.includes("--second-pass")?2:1}`;
 await mkdir(output, { recursive: true });
 const env = await syntheticEnvironment(process.env, process.cwd());
@@ -51,7 +52,7 @@ try {
     cookies.push(encodeURIComponent(token + "." + createHmac("sha256", env.BETTER_AUTH_SECRET!).update(token).digest("base64")));
   }
   const log = openSync(output + "/ledger-server.log", "w");
-  server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", "3197"], { env, stdio: ["ignore", log, log] }); closeSync(log);
+  server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", port], { env, stdio: ["ignore", log, log] }); closeSync(log);
   let ready = false;
   for (let i = 0; i < 90; i++) { if (server.exitCode !== null) throw Error("Synthetic server exited"); try { if ((await fetch(base + "/api/health")).ok) { ready = true; break; } } catch {} await new Promise(resolve => setTimeout(resolve, 500)); }
   assert.ok(ready);
@@ -66,7 +67,7 @@ try {
   await context.addCookies([{name:"better-auth.session_token",value:cookies[0],url:base}]);
   const page=await context.newPage(); page.setDefaultTimeout(20000);
   const errors:string[]=[];page.on("pageerror",error=>errors.push(error.message));
-  await page.goto(base+"/admin/workspaces/payments");await page.getByRole("tab",{name:"Setup",exact:true}).click();
+  await page.goto(base+"/admin/workspaces/payments");await page.getByText("Website finance records · unassigned to books", {exact:true}).click();await page.getByRole("tab",{name:"Setup",exact:true}).click();
   const setup=page.getByRole("region",{name:"Finance setup",exact:true});
   async function section(title:string){await setup.getByRole("button",{name:new RegExp(title)}).click();}
   async function save(){await setup.getByRole("button",{name:"Save draft",exact:true}).click();await expect(setup.getByRole("status").filter({hasText:"Draft saved"})).toBeVisible();}
@@ -99,7 +100,7 @@ try {
   await save();await setup.getByLabel("event Income",{exact:true}).selectOption("");await expect(setup.getByRole("button",{name:"Submit for review",exact:true})).toBeDisabled();
   await setup.getByLabel("event Income",{exact:true}).selectOption(income);
   await save();await setup.getByRole("button",{name:"Submit for review",exact:true}).click();await expect(setup).toContainText("Submitted for independent review");
-  await page.reload();await page.getByRole("tab",{name:"Setup",exact:true}).click();await section("Account mappings");
+  await page.reload();await page.getByText("Website finance records · unassigned to books", {exact:true}).click();await page.getByRole("tab",{name:"Setup",exact:true}).click();await section("Account mappings");
   await expect(setup.getByLabel("membership Income",{exact:true})).toHaveValue(income);
   await page.screenshot({path:output+"/mapping-desktop.png",fullPage:true});await page.setViewportSize({width:390,height:844});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.screenshot({path:output+"/mapping-phone.png",fullPage:true});await page.setViewportSize({width:1440,height:1000});
