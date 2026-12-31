@@ -140,7 +140,7 @@ try {
     browser = await chromium.launch({ headless: true }); const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: "reduce" });
     await context.addCookies([{ name: "better-auth.session_token", value: cookies[0], url: base }]); const page = await context.newPage();
     page.setDefaultTimeout(20000); const errors: string[] = []; page.on("pageerror", error => errors.push(error.message));
-    await page.goto(base + "/admin/workspaces/payments"); await page.getByRole("button",{name:"Open existing finance records",exact:true}).click(); await page.getByRole("tab", { name: "Accounting", exact: true }).click();
+    await page.goto(base + "/admin/workspaces/payments"); await page.getByText("Website finance records · unassigned to books", {exact:true}).click(); await page.getByRole("tab", { name: "Accounting", exact: true }).click();
     const builder = page.getByRole("region", { name: "Voucher preparation", exact: true });
     await builder.getByLabel("Accounting period", { exact: true }).selectOption(period.id); await builder.getByLabel("Voucher date", { exact: true }).fill("2026-07-03");
     await builder.getByLabel("Counterparty / cash / bank ledger", { exact: true }).selectOption(bank); await builder.getByLabel("Ledger 1", { exact: true }).selectOption(expense);
@@ -172,7 +172,7 @@ try {
     await reports.getByRole("button",{name:"Apply report filters"}).click();await expect(reports).toContainText("₹234.56");
     const downloadPromise=page.waitForEvent("download");await reports.getByRole("button",{name:"Download this report as Excel"}).click();
     const download=await downloadPromise;assert.match(download.suggestedFilename(),/^TPA-daybook-.*\.xlsx$/);await download.saveAs(output+"/browser-daybook.xlsx");assert.equal(await download.failure(),null);
-    await page.reload();await page.getByRole("button",{name:"Open existing finance records",exact:true}).click();await page.getByRole("tab",{name:"Accounting",exact:true}).click();
+    await page.reload();await page.getByText("Website finance records · unassigned to books", {exact:true}).click();await page.getByRole("tab",{name:"Accounting",exact:true}).click();
     await expect(groups.getByRole("button",{name:"Edit Browser revised group",exact:true})).toBeVisible();
     await groups.getByLabel("Ledger account",{exact:true}).selectOption(printing);await expect(groups.getByLabel("Purpose / reporting label",{exact:true})).toHaveValue("Browser classified printing");
     await page.screenshot({ path: output + "/ledger-desktop.png", fullPage: true }); await page.setViewportSize({ width: 390, height: 844 });

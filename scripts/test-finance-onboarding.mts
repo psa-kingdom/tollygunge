@@ -67,7 +67,7 @@ try {
   await context.addCookies([{name:"better-auth.session_token",value:cookies[0],url:base}]);
   const page=await context.newPage(); page.setDefaultTimeout(20000);
   const errors:string[]=[];page.on("pageerror",error=>errors.push(error.message));
-  await page.goto(base+"/admin/workspaces/payments");await page.getByRole("button",{name:"Open existing finance records",exact:true}).click();await page.getByRole("tab",{name:"Setup",exact:true}).click();
+  await page.goto(base+"/admin/workspaces/payments");await page.getByText("Website finance records · unassigned to books", {exact:true}).click();await page.getByRole("tab",{name:"Setup",exact:true}).click();
   const setup=page.getByRole("region",{name:"Finance setup",exact:true});
   async function section(title:string){await setup.getByRole("button",{name:new RegExp(title)}).click();}
   async function save(){await setup.getByRole("button",{name:"Save draft",exact:true}).click();await expect(setup.getByRole("status").filter({hasText:"Draft saved"})).toBeVisible();}
@@ -100,7 +100,7 @@ try {
   await save();await setup.getByLabel("event Income",{exact:true}).selectOption("");await expect(setup.getByRole("button",{name:"Submit for review",exact:true})).toBeDisabled();
   await setup.getByLabel("event Income",{exact:true}).selectOption(income);
   await save();await setup.getByRole("button",{name:"Submit for review",exact:true}).click();await expect(setup).toContainText("Submitted for independent review");
-  await page.reload();await page.getByRole("button",{name:"Open existing finance records",exact:true}).click();await page.getByRole("tab",{name:"Setup",exact:true}).click();await section("Account mappings");
+  await page.reload();await page.getByText("Website finance records · unassigned to books", {exact:true}).click();await page.getByRole("tab",{name:"Setup",exact:true}).click();await section("Account mappings");
   await expect(setup.getByLabel("membership Income",{exact:true})).toHaveValue(income);
   await page.screenshot({path:output+"/mapping-desktop.png",fullPage:true});await page.setViewportSize({width:390,height:844});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.screenshot({path:output+"/mapping-phone.png",fullPage:true});await page.setViewportSize({width:1440,height:1000});

@@ -364,12 +364,12 @@ test("finance event list empty states and populated tables are keyboard accessib
   const widths = info.project.name === "desktop" ? [1440,1280] : info.project.name === "tablet" ? [768] : [320,390];
   for(const width of widths){
     populated=false;
-    await page.setViewportSize({width,height:900});await page.goto("/admin/workspaces/payments"); await page.getByRole("button",{name:"Open existing finance records",exact:true}).click();
+    await page.setViewportSize({width,height:900});await page.goto("/admin/workspaces/payments"); await page.getByText("Website finance records · unassigned to books", {exact:true}).click();
     await page.getByRole("tab",{name:"Events",exact:true}).click();
     await expect(page.getByText("No events yet.",{exact:true})).toBeVisible();
     await noOverflow(page);
     await page.screenshot({path:info.outputPath(`empty-finance-${width}.png`),fullPage:true});
-    populated=true;await page.reload();await page.getByRole("button",{name:"Open existing finance records",exact:true}).click();await page.getByRole("tab",{name:"Events",exact:true}).click();await page.getByRole("button",{name:"List view",exact:true}).click();
+    populated=true;await page.reload();await page.getByText("Website finance records · unassigned to books", {exact:true}).click();await page.getByRole("tab",{name:"Events",exact:true}).click();await page.getByRole("button",{name:"List view",exact:true}).click();
     const region=page.getByRole("region",{name:"Event finance list",exact:true}),table=region.getByRole("table");
     await expect(table.getByRole("link",{name:"Synthetic event",exact:true})).toBeVisible();
     await region.focus();await expect(region).toBeFocused();
