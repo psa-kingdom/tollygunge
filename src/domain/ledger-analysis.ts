@@ -234,7 +234,7 @@ export function ratioAnalysis(
     ],
     notes: [
       "A missing classification or non-positive denominator is not reported as a zero ratio. Review the master classifications before relying on these measures.",
-      "Ratios are for the selected period and are not annualised. Debt service coverage requires a reviewed principal-repayment allocation; use category DEBT_PRINCIPAL on independently reviewed repayment journals against borrowing/loan liability masters; ordinary debit turnover does not establish principal repaid.",
+      "Ratios are for the selected period and are not annualised. Debt service coverage requires a reviewed principal-repayment allocation; use the reviewed principal-allocation declaration on independently posted cash/bank-funded repayment journals; ordinary debit turnover does not establish principal repaid.",
       `Depreciation classified in the ledger: ${amount(dep)}. Operating revenue requires an explicit sales / revenue-from-operations classification.`,
     ],
   };
@@ -250,6 +250,18 @@ export function fifoAgeing(
   ledgerDate(asOf);
   const rows: string[][] = [],
     accountIds: string[] = [];
+  const calendarGroups = {
+    receivables: new Map<string, bigint[]>(),
+    payables: new Map<string, bigint[]>(),
+  };
+  const advances = { receivables: BigInt(0), payables: BigInt(0) };
+  const addMonths = (date: string, months: number) => {
+    const [year, month, day] = date.split("-").map(Number),
+      last = new Date(Date.UTC(year, month - 1 + months + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(year, month - 1 + months, Math.min(day, last)))
+      .toISOString()
+      .slice(0, 10);
+  };
   for (const account of balances.filter((row) =>
     /sundry debtors|sundry creditors|customer|vendor/i.test(
       [row.group_name, row.details.ledgerPurpose].join(" "),
@@ -263,9 +275,24 @@ export function fifoAgeing(
     }, BigInt(0));
     const buckets = Array<bigint>(8).fill(BigInt(0));
     const creditDays = Number(
-      account.details.paymentTerms?.match(/^Net (\d+) days$/)?.[1] ??
+      account.details.paymentTerms?.match(/^Net (\d+) days$/i)?.[1] ??
         (account.details.paymentTerms === "Immediate" ? 0 : NaN),
     );
+    const nature = account.class === "liability" ? "payables" : "receivables",
+      limits = nature === "payables" ? [12, 24, 36] : [6, 12, 24, 36];
+    const assessment = account.details.dueStatus || "Assessment not reviewed";
+    const msme =
+      account.details.msmeApplicable === "true" &&
+      ["Micro", "Small"].includes(account.details.msmeType);
+    const category =
+      nature === "receivables"
+        ? assessment
+        : (/^Disputed/i.test(assessment) ? "Disputed dues: " : "") +
+          (msme ? "MSME" : "Others");
+    const calendar =
+      calendarGroups[nature].get(category) ??
+      Array<bigint>(limits.length + 3).fill(BigInt(0));
+    calendarGroups[nature].set(category, calendar);
     for (const item of items) {
       let outstanding =
         (BigInt(item.debit_paise) - BigInt(item.credit_paise)) * side;
@@ -286,6 +313,13 @@ export function fifoAgeing(
                 .toISOString()
                 .slice(0, 10)
             : "");
+      const calendarBucket = !due
+        ? calendar.length - 1
+        : due > asOf
+          ? 0
+          : 1 +
+            limits.filter((months) => addMonths(due, months) <= asOf).length;
+      calendar[calendarBucket] += outstanding;
       if (!due) {
         buckets[7] += outstanding;
         continue;
@@ -311,6 +345,7 @@ export function fifoAgeing(
       buckets[bucket] += outstanding;
     }
     const net = buckets.reduce((sum, n) => sum + n, BigInt(0)) - settlements;
+    advances[nature] += settlements;
     if (net !== BigInt(account.closing_paise) * side)
       throw Error(
         "Ageing does not reconcile with the posted account balance. Narrow the report or review imported opening coverage.",
@@ -346,11 +381,83 @@ export function fifoAgeing(
         rows,
         accountIds,
       },
+      ...(["receivables", "payables"] as const).map((nature) => {
+        const labels =
+          nature === "receivables"
+            ? [
+                "Not due",
+                "Less than 6 months",
+                "6 months to 1 year",
+                "1 to 2 years",
+                "2 to 3 years",
+                "More than 3 years",
+                "Due date unknown",
+              ]
+            : [
+                "Not due",
+                "Less than 1 year",
+                "1 to 2 years",
+                "2 to 3 years",
+                "More than 3 years",
+                "Due date unknown",
+              ];
+        const totals = Array<bigint>(labels.length).fill(BigInt(0));
+        const disclosureRows = [...calendarGroups[nature]].map(
+          ([assessment, values]) => {
+            values.forEach((n, i) => {
+              totals[i] += n;
+            });
+            return [
+              assessment,
+              ...values.map((n) => ledgerAmount(String(n), unit, decimals)),
+              ledgerAmount(
+                String(values.reduce((sum, n) => sum + n, BigInt(0))),
+                unit,
+                decimals,
+              ),
+            ];
+          },
+        );
+        disclosureRows.push([
+          "Gross outstanding",
+          ...totals.map((n) => ledgerAmount(String(n), unit, decimals)),
+          ledgerAmount(
+            String(totals.reduce((sum, n) => sum + n, BigInt(0))),
+            unit,
+            decimals,
+          ),
+        ]);
+        disclosureRows.push([
+          "Less: unallocated advances",
+          ...labels.map(() => ""),
+          ledgerAmount(String(advances[nature]), unit, decimals),
+        ]);
+        disclosureRows.push([
+          "Net after advances",
+          ...labels.map(() => ""),
+          ledgerAmount(
+            String(
+              totals.reduce((sum, n) => sum + n, BigInt(0)) - advances[nature],
+            ),
+            unit,
+            decimals,
+          ),
+        ]);
+        return {
+          title:
+            nature === "receivables"
+              ? "Trade receivables — disputed and doubtful assessments"
+              : "Trade payables — MSME and disputed dues",
+          columns: ["Reviewed classification", ...labels, "Total"],
+          rows: disclosureRows,
+        };
+      }),
     ],
     notes: [
       "Posted vouchers through report end only. Settlements are allocated to the oldest posted charges (FIFO); this is not invoice-specific settlement matching.",
       "Due dates use the posted financial date plus the reviewed payment terms. Imported opening charges require their original opening due date; absent terms or due dates remain explicitly unknown.",
       "Unallocated advances are shown separately. Net totals reconcile to each posted account; proposed and pending records are excluded.",
+      "Disclosure buckets use calendar-month anniversaries of the reviewed due date. MSME classification includes reviewed Micro/Small flags; Medium enterprises appear under Others. Missing receivable assessments and due dates remain explicit.",
     ],
   };
 }

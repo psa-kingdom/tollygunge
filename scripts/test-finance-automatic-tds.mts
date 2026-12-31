@@ -18,7 +18,9 @@ export async function financeAutomaticTdsAcceptance({
   await context.addCookies([
     { name: "better-auth.session_token", value: cookies[0], url: base },
   ]);
-  const page = await context.newPage();
+  const page = await context.newPage(),
+    errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
   for (const [book, tan, pan] of [
     ["association", "CALT12345A", "AAAAA0001A"],
     ["study-circle", "CALT12346A", "AAAAA0002A"],
@@ -430,9 +432,328 @@ export async function financeAutomaticTdsAcceptance({
       path: `${output}/tds-workpapers-${book}.png`,
       fullPage: true,
     });
+    if (process.argv.includes("--adverse-ui")) {
+      await page
+        .getByRole("button", { name: "New advance / payment", exact: true })
+        .click();
+      await page.getByLabel("Trigger date", { exact: true }).fill("2027-01-10");
+      await page
+        .getByLabel("Narration", { exact: true })
+        .fill("Synthetic browser retry allocation " + book);
+      await page.getByLabel("Gross base paid (₹)", { exact: true }).fill("500");
+      await choose("Related expense master", expense);
+      await choose("Automatic TDS payee", payee);
+      await page
+        .getByLabel("Reviewed automatic TDS rule")
+        .selectOption("professional");
+      await page
+        .getByLabel("Economic / invoice reference")
+        .fill("BROWSER-RETRY-ADVANCE");
+      let aborted = false;
+      const retryKeys: string[] = [];
+      const pattern = "**/api/staff/ledger/tds-workpapers?book=" + book;
+      await page.route(pattern, async (route) => {
+        if (route.request().method() === "POST") {
+          const body = route.request().postDataJSON();
+          if (body?.action === "create") {
+            retryKeys.push(body.voucher.automaticTds.eventKey);
+            if (!aborted) {
+              const response = await route.fetch({maxRetries:1});
+              assert.equal(response.status(), 200);
+              aborted = true;
+              await route.abort("failed");
+              return;
+            }
+          }
+        }
+        await route.continue();
+      });
+      await page
+        .getByRole("button", { name: "Calculate and retain proposal" })
+        .click();
+      await expect(page.getByRole("alert")).toBeVisible();
+      await page
+        .getByRole("button", { name: "Calculate and retain proposal" })
+        .click();
+      await expect(
+        page.getByRole("heading", {
+          name: "Synthetic browser retry allocation " + book,
+          exact: true,
+        }),
+      ).toBeVisible();
+      await page.unroute(pattern);
+      assert.equal(retryKeys.length, 2);
+      assert.ok(retryKeys[0]);
+      assert.equal(retryKeys[0], retryKeys[1]);
+      assert.equal(
+        (
+          await pool.query(
+            "SELECT count(*)::int AS n FROM tpa.finance_book_tds_workpapers WHERE proposal->>'narration'=$1",
+            ["Synthetic browser retry allocation " + book],
+          )
+        ).rows[0].n,
+        1,
+      );
+      await page
+        .getByLabel("Treatment / recovery note", { exact: true })
+        .fill(
+          "Synthetic actual advance allocation after an interrupted response; never duplicate the retained tax event.",
+        );
+      await choose("Recovery / advance / settlement account", recovery);
+      await choose("TDS payable account", tax);
+      await choose("Actual bank account", bank);
+      await page
+        .getByRole("button", { name: "Save treatment", exact: true })
+        .click();
+      await expect(page.getByRole("status")).toContainText(
+        "Tax workpaper updated",
+      );
+      await page
+        .getByRole("button", { name: "Prepare balanced journal", exact: true })
+        .click();
+      await expect(
+        page.getByRole("button", {
+          name: "Open treatment journal",
+          exact: true,
+        }),
+      ).toBeVisible();
+      const retryPaper = (
+        await pool.query(
+          "SELECT * FROM tpa.finance_book_tds_workpapers WHERE proposal->>'narration'=$1",
+          ["Synthetic browser retry allocation " + book],
+        )
+      ).rows[0];
+      await page
+        .getByRole("button", { name: "Open treatment journal", exact: true })
+        .click();
+      await expect(
+        page.getByRole("region", { name: "Pending vouchers", exact: true }),
+      ).toContainText("Synthetic browser retry allocation " + book);
+      let retryJournal = (
+        await pool.query(
+          "SELECT * FROM tpa.finance_book_vouchers WHERE id=$1",
+          [retryPaper.journal_id],
+        )
+      ).rows[0];
+      retryJournal = await request(path("vouchers"), {
+        action: "submit",
+        id: retryJournal.id,
+        version: retryJournal.version,
+      });
+      retryJournal = await request(
+        path("vouchers"),
+        {
+          action: "approve",
+          id: retryJournal.id,
+          version: retryJournal.version,
+        },
+        1,
+      );
+      await request(
+        path("vouchers"),
+        { action: "post", id: retryJournal.id, version: retryJournal.version },
+        0,
+      );
+      await assert.rejects(
+        pool.query(
+          "UPDATE tpa.finance_book_tds_workpapers SET treatment_note='changed after review',version=version+1 WHERE id=$1",
+          [retryPaper.id],
+        ),
+        /immutable/,
+      );
+      pass(
+        `${book}: real browser advance builder survives a response lost after server commit, retries with one stable event/workpaper, saves explicit treatment, prepares and opens one journal, then independently posts it; reviewed treatment is immutable in SQL`,
+      );
+    }
+    await page.goto(
+      `${base}/admin/workspaces/payments?book=${book}&ledgerView=Vouchers&ledgerArea=Entry`,
+    );
+    const composer = page.getByRole("region", {
+      name: "Book voucher preparation",
+      exact: true,
+    });
+    async function choose(label: string, id: string) {
+      const name = (
+        await pool.query(
+          "SELECT name FROM tpa.finance_book_accounts WHERE id=$1",
+          [id],
+        )
+      ).rows[0].name;
+      await page.getByRole("combobox", { name: label, exact: true }).fill(name);
+      await page.getByRole("option").filter({ hasText: name }).click();
+    }
+    await composer
+      .getByLabel("Voucher date", { exact: true })
+      .fill("2027-01-10");
+    await composer
+      .getByLabel("Narration", { exact: true })
+      .fill("Synthetic browser automatic withholding " + book);
+    await choose("Vendor / cash / bank search", payee);
+    await choose("Item ledger 1", expense);
+    await composer
+      .getByLabel("Description 1", { exact: true })
+      .fill("Synthetic browser fee");
+    await composer.getByLabel("Amount INR 1", { exact: true }).fill("1000");
+    await composer
+      .getByRole("combobox", { name: /^Withholding method/ })
+      .selectOption("automatic");
+    await choose("Automatic TDS payee", payee);
+    await page
+      .getByLabel("Reviewed automatic TDS rule")
+      .selectOption("professional");
+    await page.getByLabel("Economic / invoice reference").fill("BROWSER-FEE");
+    await choose("Withholding account", tax);
+    await composer
+      .getByRole("button", { name: "Preview voucher entries", exact: true })
+      .click();
+    await expect(
+      composer.getByLabel("Automatic TDS calculation"),
+    ).toContainText("100.00");
+    await composer
+      .getByRole("button", { name: "Save voucher draft", exact: true })
+      .click();
+    await expect(composer.getByRole("status")).toContainText(
+      "Voucher draft saved",
+    );
+    const browserDraft = (
+      await pool.query(
+        "SELECT * FROM tpa.finance_book_vouchers WHERE narration=$1",
+        ["Synthetic browser automatic withholding " + book],
+      )
+    ).rows[0];
+    assert.equal(browserDraft.payload.automaticTds.payer.tan, tan);
+    let postedUi = await request(path("vouchers"), {
+      action: "submit",
+      id: browserDraft.id,
+      version: browserDraft.version,
+    });
+    postedUi = await request(
+      path("vouchers"),
+      { action: "approve", id: postedUi.id, version: postedUi.version },
+      1,
+    );
+    await request(
+      path("vouchers"),
+      { action: "post", id: postedUi.id, version: postedUi.version },
+      0,
+    );
+    let reversal = await request(path("vouchers"), {
+      action: "reverse",
+      id: first.id,
+      version: first.version,
+      entryDate: "2027-01-11",
+      reason:
+        "Synthetic cancelled credit; actual deductions remain reviewed facts",
+    });
+    reversal = await request(path("vouchers"), {
+      action: "submit",
+      id: reversal.id,
+      version: reversal.version,
+    });
+    reversal = await request(
+      path("vouchers"),
+      { action: "approve", id: reversal.id, version: reversal.version },
+      1,
+    );
+    await request(
+      path("vouchers"),
+      { action: "post", id: reversal.id, version: reversal.version },
+      0,
+    );
+    const blocked = await request(
+      path("vouchers"),
+      body(voucher(100000, "AFTER-REVERSAL")),
+      0,
+      409,
+    );
+    assert.equal(blocked.code, "tds_reversal_reconciliation_required");
+    await page.goto(
+      `${base}/admin/workspaces/payments?book=${book}&ledgerView=Settings&ledgerSetting=tds`,
+    );
+    const historyRegion = page.getByRole("region", {
+      name: "Reviewed TDS history",
+      exact: true,
+    });
+    await expect(
+      historyRegion.getByLabel("Historical tax version"),
+    ).not.toHaveValue("");
+    const downloadPromise = page.waitForEvent("download");
+    await historyRegion
+      .getByRole("link", {
+        name: "Download retained facts and reversal proposals for CA review",
+      })
+      .click();
+    const downloaded = await downloadPromise,
+      filename = `${output}/retained-tds-${book}.xlsx`;
+    await downloaded.saveAs(filename);
+    await historyRegion
+      .getByRole("button", { name: "New historical coverage" })
+      .click();
+    await historyRegion
+      .getByLabel("Historical coverage through")
+      .fill("2027-01-11");
+    await historyRegion.getByLabel("Historical deductor TAN").fill(tan);
+    await historyRegion
+      .getByLabel("Historical source / reconciliation reference")
+      .fill(
+        "Synthetic independently reviewed reversal and retained deduction reconciliation",
+      );
+    await historyRegion
+      .getByLabel("Historical tax workbook")
+      .setInputFiles(filename);
+    await historyRegion
+      .getByRole("button", { name: "Preview historical tax rows" })
+      .click();
+    await expect(historyRegion.getByRole("table")).toBeVisible();
+    await historyRegion.getByLabel(/I confirm complete tax history/).check();
+    await historyRegion
+      .getByRole("button", { name: "Save historical tax draft" })
+      .click();
+    await expect(historyRegion.getByRole("status")).toContainText(
+      "Historical tax draft saved",
+    );
+    await historyRegion
+      .getByRole("button", { name: "Submit historical tax coverage" })
+      .click();
+    await expect(historyRegion.getByRole("status")).toContainText("submitted");
+    const batch = (
+      await pool.query(
+        "SELECT id,version FROM tpa.finance_book_tds_history_batches WHERE book_id=$1 AND status='submitted' ORDER BY created_at DESC LIMIT 1",
+        [book],
+      )
+    ).rows[0];
+    await request(
+      path("tds-history"),
+      { action: "approve", id: batch.id, version: batch.version },
+      1,
+    );
+    const v12 = voucher(100000, "RECONCILED-REVERSAL");
+    v12.automaticTds.triggerDate = "2027-01-12";
+    const after = await request(
+      path("vouchers"),
+      { ...body(v12), entryDate: "2027-01-12" },
+      0,
+      409,
+    );
+    assert.equal(after.code, "tds_adjustment_required");
+    const adjustment = JSON.parse(after.fieldErrors.tdsAdjustment);
+    assert.equal(adjustment.withholdingPaise, 0);
+    assert.ok(adjustment.overdeductedPaise > 0);
+    await page.reload();
+    await expect(
+      historyRegion.getByLabel("Historical coverage through"),
+    ).toHaveValue("2027-01-11");
+    await page.screenshot({
+      path: `${output}/tds-history-${book}.png`,
+      fullPage: true,
+    });
+    pass(
+      `${book}: browser automatic composer calculates/saves a retained deduction; posted reversal blocks further calculation until downloaded exact facts/corrections are imported, saved/submitted in browser and independently approved; historical deductions remain unchanged and no refund is invented`,
+    );
     pass(
       `${book}: reviewed automatic TDS, TAN-scoped zero history, canonical payee aliases, duplicate prevention, stale aggregate guard and posted advance-to-invoice allocation verified through API/database/browser`,
     );
   }
+  assert.deepEqual(errors, []);
   await context.close();
 }

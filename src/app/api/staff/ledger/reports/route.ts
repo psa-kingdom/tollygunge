@@ -1,3 +1,4 @@
+import { periodMovementSql } from "@/lib/ledger-reporting-sql";
 import {
   analyticalScopes,
   type AnalyticalScope,
@@ -165,6 +166,7 @@ export async function GET(request: Request) {
               details: {
                 ...row.details,
                 temporaryReportingGroup: regroup[row.id],
+                statementHead: regroup[row.id],
               },
             }
           : row,
@@ -176,8 +178,9 @@ export async function GET(request: Request) {
     FROM tpa.finance_book_vouchers v JOIN tpa.finance_book_voucher_lines l ON l.book_id=v.book_id AND l.voucher_id=v.id
 
     JOIN tpa.finance_book_accounts a ON a.book_id=l.book_id AND a.id=l.account_id
+    LEFT JOIN tpa.finance_book_vouchers opening_source ON opening_source.book_id=v.book_id AND opening_source.id=v.reversal_of
 
-    WHERE v.book_id=$1 AND v.status='posted' AND v.entry_date BETWEEN $2::date AND $3::date AND ($4='' OR a.id=nullif($4,'')::uuid)
+    WHERE v.book_id=$1 AND v.status='posted' AND ${periodMovementSql} AND v.entry_date BETWEEN $2::date AND $3::date AND ($4='' OR a.id=nullif($4,'')::uuid)
 
     ORDER BY v.entry_date,v.created_at,l.line_number LIMIT 2001`,
 
@@ -215,7 +218,7 @@ export async function GET(request: Request) {
             scope as AnalyticalScope,
             from,
             to,
-            (closed?.close_snapshot?.balances ?? balances) as Balance[],
+            originalBalances as Balance[],
             closed?.close_snapshot?.policies ?? statements?.payload ?? null,
             (requestedUnit ||
               closed?.close_snapshot?.policies?.unit ||
@@ -233,10 +236,7 @@ export async function GET(request: Request) {
         analysis,
         closedPeriod: closed?.code ?? null,
 
-        balances: ((
-          closed?.close_snapshot?.balances as Balance[] | undefined
-        )?.filter((row) => !account || row.id === account) ??
-          balances) as Balance[],
+        balances: balances as Balance[],
 
         entries: entries.slice(0, 2000),
 

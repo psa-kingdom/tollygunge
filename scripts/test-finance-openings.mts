@@ -1,3 +1,4 @@
+import { ledgerAmount } from "../src/domain/ledger-system.ts";
 import assert from "node:assert/strict";
 import ExcelJS from "exceljs";
 import { expect, type Page } from "@playwright/test";
@@ -337,14 +338,24 @@ export async function financeOpeningAcceptance({
         String(target.debitPaise - target.creditPaise),
       );
     const summary = await request(api("summary") + `&from=${date}&to=${date}`);
-    assert.equal(summary.opening.debit, "100000");
-    assert.equal(summary.opening.credit, "100000");
+    const expectedOpeningDebit = stored.target_lines.reduce(
+        (sum: bigint, row: { debitPaise: number }) =>
+          sum + BigInt(row.debitPaise),
+        BigInt(0),
+      ),
+      expectedOpeningCredit = stored.target_lines.reduce(
+        (sum: bigint, row: { creditPaise: number }) =>
+          sum + BigInt(row.creditPaise),
+        BigInt(0),
+      );
+    assert.equal(summary.opening.debit, String(expectedOpeningDebit));
+    assert.equal(summary.opening.credit, String(expectedOpeningCredit));
     await page.goto(
       `${base}/admin/workspaces/payments?book=${book}&ledgerView=Reports&ledgerFrom=${date}&ledgerTo=${date}`,
     );
     await expect(
       page.getByLabel("Book position", { exact: true }),
-    ).toContainText("₹1000.00");
+    ).toContainText("₹" + ledgerAmount(expectedOpeningDebit));
     const download = page.waitForEvent("download");
     await page
       .getByRole("link", { name: "Download Excel report", exact: true })

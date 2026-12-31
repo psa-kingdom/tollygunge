@@ -1141,6 +1141,7 @@ function VoucherPreparation({
     withholdingNote: "",
     rounding: "none",
     roundingAccountId: "",
+    principalRepaymentReviewed: false,
   };
   const loaded = editing
     ? {
@@ -1422,6 +1423,8 @@ function VoucherPreparation({
         form.kind === "journal"
           ? {
               kind: "journal",
+              principalRepaymentReviewed:
+                form.principalRepaymentReviewed === true,
               documentIds: selectedDocuments,
               category: form.category,
               lines: journal.map((line) => ({
@@ -1749,6 +1752,24 @@ function VoucherPreparation({
                     </button>
                   </div>
                 ))}
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={form.principalRepaymentReviewed}
+                    onChange={(event) =>
+                      change({
+                        principalRepaymentReviewed: event.target.checked,
+                      })
+                    }
+                  />{" "}
+                  Principal repayment allocation reviewed
+                </label>
+                <p className={styles.note}>
+                  Select this only for cash/bank-funded principal repayment
+                  against a borrowing ledger. Record interest separately.
+                  Independent review and posting are required before it enters
+                  debt-service coverage.
+                </p>
                 <MasterSearch
                   book={book}
                   label="Journal rounding account"
@@ -2830,6 +2851,7 @@ function Reports({
 }) {
   const [account, setAccount] = useState(""),
     [accounts, setAccounts] = useState<Account[]>([]);
+  const [regroupOpen, setRegroupOpen] = useState(false);
   const [regroup, setRegroup] = useState<Record<string, string>>({}),
     [regroupAccount, setRegroupAccount] = useState(""),
     [regroupName, setRegroupName] = useState("");
@@ -2968,6 +2990,87 @@ function Reports({
           </select>
         </label>
       </div>
+      <details
+        open={regroupOpen}
+        onToggle={(event) => setRegroupOpen(event.currentTarget.open)}
+      >
+        <summary>Temporary reporting groups</summary>
+        <p className={styles.note}>
+          Regroup presentation for this report only. Master classifications and
+          ledger balances remain unchanged. Preview and downloads use the same
+          selections.
+        </p>
+        <div className={styles.fields}>
+          <label>
+            Account to regroup
+            <select
+              value={regroupAccount}
+              onChange={(e) => setRegroupAccount(e.target.value)}
+            >
+              <option value="">Choose account</option>
+              {accounts.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.code} � {a.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Temporary group name
+            <input
+              value={regroupName}
+              maxLength={120}
+              onChange={(e) => setRegroupName(e.target.value)}
+            />
+          </label>
+          <button
+            disabled={!regroupAccount || !regroupName.trim()}
+            onClick={() => {
+              setRegroup({
+                ...regroup,
+                [regroupAccount]: regroupName.trim(),
+              });
+              setRegroupName("");
+            }}
+          >
+            Apply reporting group
+          </button>
+          <button
+            disabled={!Object.keys(regroup).length}
+            onClick={() => setRegroup({})}
+          >
+            Reset temporary groups
+          </button>
+        </div>
+        {Object.entries(regroup).map(([id, group]) => (
+          <p key={id}>
+            {accounts.find((a) => a.id === id)?.name}: {group}
+          </p>
+        ))}
+      </details>
+      <fieldset>
+        <legend>Print and export contents</legend>
+        {Object.entries({
+          notes: "Reviewed policies and disclosures",
+          parties: "Account notes and breakdown",
+          auditor: "Reviewed auditor details",
+          company: "Company identifiers",
+        }).map(([key, label]) => (
+          <label key={key}>
+            <input
+              type="checkbox"
+              checked={printOptions[key as keyof typeof printOptions]}
+              onChange={(e) =>
+                setPrintOptions({
+                  ...printOptions,
+                  [key]: e.target.checked,
+                })
+              }
+            />
+            {label}
+          </label>
+        ))}
+      </fieldset>
       {error && (
         <p role="alert" className={styles.error}>
           {error}
@@ -3202,84 +3305,7 @@ function Reports({
               </>
             )}
           </div>
-          <details>
-            <summary>Temporary reporting groups</summary>
-            <p className={styles.note}>
-              Regroup presentation for this report only. Master classifications
-              and ledger balances remain unchanged. Preview and downloads use
-              the same selections.
-            </p>
-            <div className={styles.fields}>
-              <label>
-                Account to regroup
-                <select
-                  value={regroupAccount}
-                  onChange={(e) => setRegroupAccount(e.target.value)}
-                >
-                  <option value="">Choose account</option>
-                  {accounts.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.code} � {a.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Temporary group name
-                <input
-                  value={regroupName}
-                  maxLength={120}
-                  onChange={(e) => setRegroupName(e.target.value)}
-                />
-              </label>
-              <button
-                disabled={!regroupAccount || !regroupName.trim()}
-                onClick={() => {
-                  setRegroup({
-                    ...regroup,
-                    [regroupAccount]: regroupName.trim(),
-                  });
-                  setRegroupName("");
-                }}
-              >
-                Apply reporting group
-              </button>
-              <button
-                disabled={!Object.keys(regroup).length}
-                onClick={() => setRegroup({})}
-              >
-                Reset temporary groups
-              </button>
-            </div>
-            {Object.entries(regroup).map(([id, group]) => (
-              <p key={id}>
-                {accounts.find((a) => a.id === id)?.name}: {group}
-              </p>
-            ))}
-          </details>
-          <fieldset>
-            <legend>Print and export contents</legend>
-            {Object.entries({
-              notes: "Reviewed policies and disclosures",
-              parties: "Account notes and breakdown",
-              auditor: "Reviewed auditor details",
-              company: "Company identifiers",
-            }).map(([key, label]) => (
-              <label key={key}>
-                <input
-                  type="checkbox"
-                  checked={printOptions[key as keyof typeof printOptions]}
-                  onChange={(e) =>
-                    setPrintOptions({
-                      ...printOptions,
-                      [key]: e.target.checked,
-                    })
-                  }
-                />
-                {label}
-              </label>
-            ))}
-          </fieldset>
+
           <div className={styles.actions}>
             <a
               className={styles.download}

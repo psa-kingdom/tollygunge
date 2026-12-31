@@ -28,9 +28,9 @@ export function LedgerCutoverImport({
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   useEffect(() => {
-    onDirty(Boolean(file));
+    onDirty(Boolean(file || from || to || date || note));
     return () => onDirty(false);
-  }, [file, onDirty]);
+  }, [file, from, to, date, note, onDirty]);
   async function run(action: string) {
     setBusy(true);
     setError("");

@@ -29,6 +29,61 @@ const entry = (changes: Partial<AgeingEntry> = {}): AgeingEntry => ({
   number: "TEST",
   ...changes,
 });
+
+test("reference ageing disclosures preserve calendar boundaries, disputed MSME classification and medium-enterprise exclusion", () => {
+  const output = fifoAgeing(
+    [
+      account({
+        class: "liability",
+        group_name: "Sundry Creditors",
+        closing_paise: "-10000",
+        details: {
+          msmeApplicable: "true",
+          msmeType: "Micro",
+          dueStatus: "Disputed, considered good",
+        },
+      }),
+      account({
+        id: "b",
+        class: "liability",
+        group_name: "Sundry Creditors",
+        closing_paise: "-20000",
+        details: {
+          msmeApplicable: "true",
+          msmeType: "Medium",
+          dueStatus: "Undisputed, considered good",
+        },
+      }),
+    ],
+    [
+      entry({
+        debit_paise: "0",
+        credit_paise: "10000",
+        entry_date: "2025-01-01",
+        due_date: "2025-02-28",
+      }),
+      entry({
+        account_id: "b",
+        debit_paise: "0",
+        credit_paise: "20000",
+        entry_date: "2025-01-01",
+        due_date: "2025-03-01",
+      }),
+    ],
+    "2026-02-28",
+    "rupees",
+    2,
+  );
+  const payables = output.tables.find((t) => t.title.includes("MSME"))!;
+  const micro = payables.rows.find((row) => row[0] === "Disputed dues: MSME")!,
+    medium = payables.rows.find((row) => row[0] === "Others")!;
+  assert.equal(micro[3], "100.00");
+  assert.equal(medium[2], "200.00");
+  assert.equal(
+    payables.rows.find((row) => row[0] === "Net after advances")?.at(-1),
+    "300.00",
+  );
+});
 test("FIFO applies settlements to oldest charges, separates advances and reconciles net balances", () => {
   const output = fifoAgeing(
     [account()],

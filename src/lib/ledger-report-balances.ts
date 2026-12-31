@@ -1,3 +1,4 @@
+import { openingPurposeSql, periodMovementSql } from "./ledger-reporting-sql";
 import "server-only";
 import type { PoolClient } from "pg";
 import type { LedgerBook } from "@/domain/ledger-system";
@@ -15,13 +16,13 @@ export async function ledgerReportBalances(
     await db.query<LedgerBalance>(
       `
     SELECT a.id,a.code,a.name,a.class,a.group_name,a.details,
-      coalesce(sum(l.debit_paise-l.credit_paise) FILTER(WHERE v.entry_date<$2::date),0)::text AS opening_paise,
-      coalesce(sum(l.debit_paise) FILTER(WHERE v.entry_date BETWEEN $2::date AND $3::date),0)::text AS debit_paise,
-      coalesce(sum(l.credit_paise) FILTER(WHERE v.entry_date BETWEEN $2::date AND $3::date),0)::text AS credit_paise,
+      coalesce(sum(l.debit_paise-l.credit_paise) FILTER(WHERE v.entry_date<$2::date OR (${openingPurposeSql} AND v.entry_date BETWEEN $2::date AND $3::date)),0)::text AS opening_paise,
+      coalesce(sum(l.debit_paise) FILTER(WHERE v.entry_date BETWEEN $2::date AND $3::date AND ${periodMovementSql}),0)::text AS debit_paise,
+      coalesce(sum(l.credit_paise) FILTER(WHERE v.entry_date BETWEEN $2::date AND $3::date AND ${periodMovementSql}),0)::text AS credit_paise,
       coalesce(sum(l.debit_paise-l.credit_paise),0)::text AS closing_paise
     FROM tpa.finance_book_accounts a
     LEFT JOIN (tpa.finance_book_voucher_lines l JOIN tpa.finance_book_vouchers v
-      ON v.book_id=l.book_id AND v.id=l.voucher_id AND v.status='posted' AND v.entry_date<=$3::date)
+      ON v.book_id=l.book_id AND v.id=l.voucher_id AND v.status='posted' AND v.entry_date<=$3::date LEFT JOIN tpa.finance_book_vouchers opening_source ON opening_source.book_id=v.book_id AND opening_source.id=v.reversal_of)
       ON l.book_id=a.book_id AND l.account_id=a.id
     WHERE a.book_id=$1 AND a.status='approved' AND ($4='' OR a.id=nullif($4,'')::uuid)
     GROUP BY a.id ORDER BY a.code`,

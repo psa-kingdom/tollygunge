@@ -1,3 +1,4 @@
+import { principalRepaymentAllocation } from "@/domain/ledger-principal";
 import { gstWorkpaperProof } from "./ledger-gst-workpaper";
 import { automaticBookTds } from "./ledger-automatic-tds";
 import { calculateVoucher } from "@/domain/accounting-voucher";
@@ -188,7 +189,7 @@ export async function calculateBookVoucher(
   const ids = [...new Set(result.lines.map((line) => line.accountId))];
   const accounts = (
     await db.query(
-      "SELECT id,code,class,name FROM tpa.finance_book_accounts WHERE book_id=$1 AND id=ANY($2::uuid[]) AND status='approved' AND (active OR $3) FOR SHARE",
+      "SELECT id,code,class,name,group_name,details FROM tpa.finance_book_accounts WHERE book_id=$1 AND id=ANY($2::uuid[]) AND status='approved' AND (active OR $3) FOR SHARE",
       [book, ids, allowArchived],
     )
   ).rows;
@@ -196,6 +197,20 @@ export async function calculateBookVoucher(
     throw new OperationError(
       "Choose reviewed accounts belonging to these books.",
     );
+  if (
+    raw.principalRepaymentReviewed !== undefined &&
+    typeof raw.principalRepaymentReviewed !== "boolean"
+  )
+    throw new OperationError(
+      "Choose whether the principal allocation was reviewed.",
+    );
+  if (raw.principalRepaymentReviewed === true) {
+    if (raw.kind !== "journal")
+      throw new OperationError(
+        "Review principal allocations on the balanced repayment journal.",
+      );
+    ledgerInput(() => principalRepaymentAllocation(result.lines, accounts));
+  }
   const accountClass = (id: string) =>
     accounts.find((row) => row.id === id)?.class;
   if (raw.kind !== "journal") {
@@ -353,6 +368,9 @@ export async function calculateBookVoucher(
       input: {
         ...result.input,
         category,
+        ...(raw.principalRepaymentReviewed === true
+          ? { principalRepaymentReviewed: true }
+          : {}),
         ...(gstWorkpaper ? { gstWorkpaper } : {}),
         documentIds: linked,
         ...(supply ? { gstSupply: supply } : {}),

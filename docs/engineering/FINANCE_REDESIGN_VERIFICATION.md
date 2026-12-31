@@ -35,3 +35,8 @@ Ratios show missing classifications and non-positive denominators explicitly. DS
 The user authorized pushes and live updates after the original local-only instruction. A clean scoped release worktree is being prepared; unrelated edits remain in the working checkout. Production currently has no separate finance database URLs. A fresh read-only production dump succeeded, but isolated restore with old local PostgreSQL 18 binaries failed on newer `pg_attver` metadata. That gate remains blocked until current verified binaries complete restoration and migration rehearsal. No live finance provisioning or deployment is claimed by this checkpoint.
 
 Private backup evidence remains outside Git under `D:/Downloads/Workspace/TPA-recovery/ledger-redesign-20261230/`. Per-run browser screenshots and downloads remain under ignored `.local/`. The original review preview on 3199 remains preserved.
+
+
+## Release candidate verification - 31 December 2026
+
+The scoped release production build passes. The final synthetic three-database run exercised both books through imports, independent review/posting, source/document vouchers, GST/RCM, automatic TDS, opening carry/reversals, period closing, report preview, workbook download and PDF generation. All 283 unit tests pass; lint passes. Existing production core and Association book restore rehearsals passed on PostgreSQL 18.7, preserving existing rows through all 14 additive finance migrations. Production provisioning and hosted deployment remain separate gates and are not established by local acceptance. Two retained navigation tests were updated and a Next.js hidden loading-main locator was scoped to visible content. Exact candidate CI must pass before release.

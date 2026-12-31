@@ -1,3 +1,4 @@
+import { periodMovementSql } from "@/lib/ledger-reporting-sql";
 import { hasPermission } from "@/domain/access";
 import { ledgerDate } from "@/domain/ledger-system";
 import {
@@ -132,7 +133,8 @@ export async function GET(request: Request) {
           sum(CASE WHEN a.class='expense' THEN l.debit_paise-l.credit_paise ELSE 0 END) AS expense
         FROM tpa.finance_book_vouchers v JOIN tpa.finance_book_voucher_lines l ON l.book_id=v.book_id AND l.voucher_id=v.id
         JOIN tpa.finance_book_accounts a ON a.book_id=l.book_id AND a.id=l.account_id AND a.status='approved'
-        WHERE v.book_id=$1 AND v.status='posted' AND v.entry_date BETWEEN $2::date AND $3::date GROUP BY 1
+        LEFT JOIN tpa.finance_book_vouchers opening_source ON opening_source.book_id=v.book_id AND opening_source.id=v.reversal_of
+        WHERE v.book_id=$1 AND v.status='posted' AND ${periodMovementSql} AND v.entry_date BETWEEN $2::date AND $3::date GROUP BY 1
       ) SELECT to_char(m.month,'YYYY-MM') AS month,coalesce(t.income,0)::text AS income_paise,
         coalesce(t.expense,0)::text AS expense_paise FROM months m LEFT JOIN movements t ON t.month=m.month ORDER BY m.month`,
           [book, trendFrom, to],

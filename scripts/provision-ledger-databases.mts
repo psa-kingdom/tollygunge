@@ -9,7 +9,15 @@ import {
   grantFinanceDatabase,
 } from "./finance-schema.mjs";
 import { quoteIdentifier as q } from "./security/database-permissions.mjs";
-const directory = ".local/ledger-release/";
+const stateIndex = process.argv.indexOf("--state-dir");
+const directory =
+  (stateIndex >= 0 ? process.argv[stateIndex + 1] : ".local/ledger-release")
+    .replace(/\\/g, "/")
+    .replace(/\/$/, "") + "/";
+assert.ok(
+  directory.startsWith(".local/") && !directory.includes(".."),
+  "Use a private task state directory.",
+);
 const json = async (name: string) =>
   JSON.parse((await readFile(directory + name, "utf8")).replace(/^\uFEFF/, ""));
 const web = await json("web-variables.private.json"),
@@ -60,14 +68,21 @@ try {
   );
   if (!process.argv.includes("--apply")) process.exitCode = 0;
   else {
+    const recoveryIndex = process.argv.indexOf("--recovery-evidence");
+    assert.ok(
+      recoveryIndex >= 0,
+      "Provide current isolated restore evidence before applying finance provisioning.",
+    );
     const backup = JSON.parse(
-      await readFile(
-        "D:/Downloads/Workspace/TPA-recovery/ledger-20261227/production-backup-4549d0be-6347-432b-9bb0-e0b293e0e42d/results.json",
-        "utf8",
-      ),
+      await readFile(process.argv[recoveryIndex + 1], "utf8"),
     );
     assert.equal(backup.passed, true);
-    assert.equal(backup.cleanup, true);
+    assert.equal(backup.isolatedRestore, true);
+    assert.equal(backup.sourceReadOnly, true);
+    assert.ok(
+      Date.now() - Date.parse(backup.completed) < 24 * 60 * 60 * 1000,
+      "Refresh recovery evidence before this release.",
+    );
     for (const name of (await readdir("migrations"))
       .filter((n) => n.endsWith(".sql"))
       .sort()) {
@@ -183,7 +198,56 @@ try {
       try {
         await finance.query(`REVOKE ALL ON DATABASE ${q(name)} FROM PUBLIC`);
         await finance.query("REVOKE ALL ON SCHEMA public FROM PUBLIC");
+        let previousRows: { name: string; hash: string }[] = [];
+        async function rowFingerprints() {
+          const tables = (
+            await finance.query(
+              "SELECT schemaname,tablename FROM pg_tables WHERE schemaname IN ('public','tpa') AND tablename<>'finance_migrations' ORDER BY schemaname,tablename",
+            )
+          ).rows;
+          const result = [];
+          for (const table of tables) {
+            const rows = (
+              await finance.query(
+                "SELECT to_jsonb(t) AS record FROM " +
+                  q(table.schemaname) +
+                  "." +
+                  q(table.tablename) +
+                  " t",
+              )
+            ).rows
+              .map((row) => JSON.stringify(row.record))
+              .sort();
+            result.push({
+              name: table.schemaname + "." + table.tablename,
+              hash: createHash("sha256")
+                .update(JSON.stringify(rows))
+                .digest("hex"),
+            });
+          }
+          return result;
+        }
         if (exists) {
+          const evidenceIndex = process.argv.indexOf(
+            "--existing-book-evidence",
+          );
+          assert.ok(
+            evidenceIndex >= 0,
+            "Back up and rehearse the existing book before migrating it.",
+          );
+          const evidence = JSON.parse(
+            await readFile(process.argv[evidenceIndex + 1], "utf8"),
+          );
+          assert.equal(evidence.passed, true);
+          assert.equal(evidence.allExistingBookRowsPreservedByMigrations, true);
+          assert.equal(
+            evidence.migrations.length,
+            (await readdir("migrations/finance")).filter((n) =>
+              n.endsWith(".sql"),
+            ).length,
+            "Rehearse every pending finance migration first.",
+          );
+          previousRows = await rowFingerprints();
           const identity = (
             await finance.query(
               "SELECT to_regclass('tpa.finance_database_identity') AS present",
@@ -196,6 +260,13 @@ try {
         }
         await migrateFinanceDatabase(finance, book);
         await grantFinanceDatabase(finance, role);
+        const afterRows = await rowFingerprints();
+        for (const previous of previousRows)
+          assert.deepEqual(
+            afterRows.find((row) => row.name === previous.name),
+            previous,
+            "An existing book row changed during migration: " + previous.name,
+          );
         await finance.query(
           `GRANT CONNECT ON DATABASE ${q(name)} TO ${q(role)}`,
         );

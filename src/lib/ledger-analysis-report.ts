@@ -1,3 +1,4 @@
+import { periodMovementSql } from "./ledger-reporting-sql";
 import "server-only";
 import type { PoolClient } from "pg";
 import ExcelJS from "exceljs";
@@ -42,7 +43,7 @@ export async function buildLedgerAnalysis(
   if (scope === "ratios") {
     const principal = (
       await db.query(
-        "SELECT sum(l.debit_paise-l.credit_paise)::text AS amount FROM tpa.finance_book_vouchers v LEFT JOIN tpa.finance_book_vouchers o ON o.book_id=v.book_id AND o.id=v.reversal_of JOIN tpa.finance_book_voucher_lines l ON l.book_id=v.book_id AND l.voucher_id=v.id JOIN tpa.finance_book_accounts a ON a.book_id=l.book_id AND a.id=l.account_id WHERE v.book_id=$1 AND v.status='posted' AND v.entry_date BETWEEN $2::date AND $3::date AND coalesce(o.payload->>'category',v.payload->>'category')='DEBT_PRINCIPAL' AND a.class='liability' AND concat_ws(' ',a.group_name,a.details->>'ledgerPurpose') ~* 'borrow|loan|overdraft'",
+        "SELECT sum(l.debit_paise-l.credit_paise)::text AS amount FROM tpa.finance_book_vouchers v LEFT JOIN tpa.finance_book_vouchers o ON o.book_id=v.book_id AND o.id=v.reversal_of JOIN tpa.finance_book_voucher_lines l ON l.book_id=v.book_id AND l.voucher_id=v.id JOIN tpa.finance_book_accounts a ON a.book_id=l.book_id AND a.id=l.account_id WHERE v.book_id=$1 AND v.status='posted' AND v.entry_date BETWEEN $2::date AND $3::date AND coalesce(o.payload->>'principalRepaymentReviewed',v.payload->>'principalRepaymentReviewed')='true' AND a.class='liability' AND concat_ws(' ',a.group_name,a.details->>'ledgerPurpose') ~* 'borrow|loan|overdraft'",
         [book, from, to],
       )
     ).rows[0]?.amount;
@@ -61,7 +62,7 @@ export async function buildLedgerAnalysis(
     ).rows;
     const cutovers = (
       await db.query(
-        "SELECT c.bills,w.entry_date::text AS cutover_date,w.voucher_id FROM tpa.finance_book_reference_cutovers c JOIN tpa.finance_book_opening_workpapers w ON w.book_id=c.book_id AND w.id=c.workpaper_id JOIN tpa.finance_book_vouchers v ON v.book_id=w.book_id AND v.id=w.voucher_id WHERE c.book_id=$1 AND v.status='posted' AND w.entry_date<=$2::date AND NOT EXISTS(SELECT 1 FROM tpa.finance_book_vouchers r WHERE r.book_id=v.book_id AND r.reversal_of=v.id AND r.status='posted') ORDER BY w.entry_date DESC",
+        "SELECT c.bills,w.entry_date::text AS cutover_date,w.voucher_id FROM tpa.finance_book_reference_cutovers c JOIN tpa.finance_book_opening_workpapers w ON w.book_id=c.book_id AND w.id=c.workpaper_id JOIN tpa.finance_book_vouchers v ON v.book_id=w.book_id AND v.id=w.voucher_id WHERE c.book_id=$1 AND v.status='posted' AND w.entry_date<=$2::date AND NOT EXISTS(SELECT 1 FROM tpa.finance_book_vouchers r WHERE r.book_id=v.book_id AND r.reversal_of=v.id AND r.status='posted' AND r.entry_date<=$2::date) ORDER BY w.entry_date DESC",
         [book, to],
       )
     ).rows;
@@ -202,7 +203,8 @@ export async function buildLedgerAnalysis(
     coalesce(sum(l.debit_paise-l.credit_paise) FILTER(WHERE a.class='expense'),0)::text AS expenditure
     FROM tpa.finance_book_vouchers v JOIN tpa.finance_book_voucher_lines l ON l.book_id=v.book_id AND l.voucher_id=v.id
     JOIN tpa.finance_book_accounts a ON a.book_id=l.book_id AND a.id=l.account_id
-    WHERE v.book_id=$1 AND v.status='posted' AND v.entry_date BETWEEN $2::date AND $3::date
+    LEFT JOIN tpa.finance_book_vouchers opening_source ON opening_source.book_id=v.book_id AND opening_source.id=v.reversal_of
+    WHERE v.book_id=$1 AND v.status='posted' AND ${periodMovementSql} AND v.entry_date BETWEEN $2::date AND $3::date
     GROUP BY to_char(v.entry_date,'YYYY-MM') ORDER BY month`,
       [book, from, to],
     )

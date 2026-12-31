@@ -41,3 +41,8 @@ Original preview: `http://127.0.0.1:3199`, `.next-finance-slice2`; do not overwr
 Current source: `D:/Downloads/Workspace/TPA/app`. Scoped release worktree: `D:/Downloads/Workspace/TPA/finance-dashboard-release`. Release manifest: `.local/finance-redesign/release-files.json`. Baseline: `.local/finance-redesign/baseline/`.
 
 Restore generated `next-env.d.ts` and `tsconfig.json` from the baseline after the final build. Related evidence: `FINANCE_REDESIGN_VERIFICATION.md`. Source reference: `C:/Users/savag/Downloads/Ledger_Review_23-12-26.html`. Canonical planning Page: https://chatgpt.com/space/page_43740dc1e87c8191a74f340d4e28d1bd.
+
+
+## Release candidate verification - 31 December 2026
+
+The scoped release production build passes. The final synthetic three-database run exercised both books through imports, independent review/posting, source/document vouchers, GST/RCM, automatic TDS, opening carry/reversals, period closing, report preview, workbook download and PDF generation. All 283 unit tests pass; lint passes. Existing production core and Association book restore rehearsals passed on PostgreSQL 18.7, preserving existing rows through all 14 additive finance migrations. Production provisioning and hosted deployment remain separate gates and are not established by local acceptance. Two retained navigation tests were updated and a Next.js hidden loading-main locator was scoped to visible content. Exact candidate CI must pass before release.

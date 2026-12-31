@@ -1,3 +1,4 @@
+import { ledgerReportBalances } from "@/lib/ledger-report-balances";
 import { ledgerContext, ledgerInput } from "@/lib/ledger-book-api";
 import { ledgerTransaction } from "@/lib/finance-database";
 import { ledgerDate } from "@/domain/ledger-system";
@@ -42,6 +43,28 @@ export async function GET(request: Request) {
           [book, from, to],
         )
       ).rows[0];
+      const position = (await ledgerReportBalances(db, book, from, to))
+        .balances;
+      opening.debit = String(
+        position.reduce(
+          (sum, row) =>
+            sum +
+            (BigInt(row.opening_paise) > BigInt(0)
+              ? BigInt(row.opening_paise)
+              : BigInt(0)),
+          BigInt(0),
+        ),
+      );
+      opening.credit = String(
+        position.reduce(
+          (sum, row) =>
+            sum +
+            (BigInt(row.opening_paise) < BigInt(0)
+              ? -BigInt(row.opening_paise)
+              : BigInt(0)),
+          BigInt(0),
+        ),
+      );
       const ledger = (
         await db.query(
           `SELECT coalesce(sum(l.debit_paise-l.credit_paise),0)::text AS difference

@@ -1,5 +1,6 @@
+import { ledgerReportBalances } from "@/lib/ledger-report-balances";
 import { hasPermission } from "@/domain/access";
-import { ledgerDate } from "@/domain/ledger-system";
+import { ledgerDate, type LedgerBook } from "@/domain/ledger-system";
 import { uuid, text } from "@/domain/operations";
 import {
   ledgerContext,
@@ -15,7 +16,7 @@ import { operation, jsonBody, OperationError } from "@/lib/operation-api";
 import type { PoolClient } from "pg";
 async function closingSnapshot(
   db: PoolClient,
-  book: string,
+  book: LedgerBook,
   period: { id: string; starts_on: string; ends_on: string },
   required: { id: string }[],
 ) {
@@ -43,17 +44,8 @@ async function closingSnapshot(
       409,
     );
   const balances = (
-    await db.query(
-      `SELECT a.id,a.code,a.name,a.class,a.group_name,a.details,
-    coalesce(sum(l.debit_paise-l.credit_paise) FILTER(WHERE v.entry_date<$2::date),0)::text AS opening_paise,
-    coalesce(sum(l.debit_paise) FILTER(WHERE v.entry_date BETWEEN $2::date AND $3::date),0)::text AS debit_paise,
-    coalesce(sum(l.credit_paise) FILTER(WHERE v.entry_date BETWEEN $2::date AND $3::date),0)::text AS credit_paise,
-    coalesce(sum(l.debit_paise-l.credit_paise),0)::text AS closing_paise,
-    coalesce(sum(l.debit_paise-l.credit_paise),0)::text AS balance_paise
-    FROM tpa.finance_book_accounts a LEFT JOIN(tpa.finance_book_voucher_lines l JOIN tpa.finance_book_vouchers v ON v.book_id=l.book_id AND v.id=l.voucher_id AND v.status='posted' AND v.entry_date<=$3::date) ON l.book_id=a.book_id AND l.account_id=a.id WHERE a.book_id=$1 GROUP BY a.id ORDER BY a.code`,
-      [book, period.starts_on, period.ends_on],
-    )
-  ).rows;
+    await ledgerReportBalances(db, book, period.starts_on, period.ends_on)
+  ).balances.map((row) => ({ ...row, balance_paise: row.closing_paise }));
   if (
     balances.reduce(
       (sum, row) => sum + BigInt(row.balance_paise),

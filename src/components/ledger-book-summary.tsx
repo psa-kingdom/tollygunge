@@ -66,11 +66,11 @@ export function LedgerBookSummary({
               </dd>
             </div>
             <div>
-              <dt>Posted opening debit</dt>
+              <dt>Opening debit</dt>
               <dd>₹{ledgerAmount(result.opening.debit, "rupees", 2)}</dd>
             </div>
             <div>
-              <dt>Posted opening credit</dt>
+              <dt>Opening credit</dt>
               <dd>₹{ledgerAmount(result.opening.credit, "rupees", 2)}</dd>
             </div>
             <div>
@@ -92,7 +92,8 @@ export function LedgerBookSummary({
               {result.difference === "0"
                 ? "Posted ledger balanced"
                 : "Review ledger difference"}
-              . Reconciliation requires separate review.
+              . Opening positions include earlier carry and reviewed
+              adjustments. Reconciliation requires separate review.
             </small>
           </p>
         </>

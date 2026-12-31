@@ -1,7 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
 import type { LedgerBook } from "@/domain/ledger-system";
-import type { LedgerDestination } from "@/domain/ledger-overview";
+import {
+  ledgerOverviewMoney,
+  type LedgerDestination,
+} from "@/domain/ledger-overview";
 import type { AutomaticTdsSnapshot } from "@/lib/ledger-automatic-tds";
 import { rupeesToPaise } from "@/domain/accounting-voucher";
 import { MasterSearch, type Account } from "./ledger-master-search";
@@ -54,6 +57,7 @@ export function LedgerTdsWorkpapers({
     [clean, setClean] = useState(
       JSON.stringify(["separate-recovery", "", "", "", ""]),
     );
+  const [advanceEventKey, setAdvanceEventKey] = useState("");
   const [allocation, setAllocation] = useState(false),
     [form, setForm] = useState({
       date: "",
@@ -137,11 +141,7 @@ export function LedgerTdsWorkpapers({
   }
   const owns = paper?.created_by === data?.actorId,
     editable = owns && paper?.status === "draft" && data?.permissions.prepare,
-    amount = (value: number) =>
-      new Intl.NumberFormat("en-IN", {
-        style: "currency",
-        currency: "INR",
-      }).format(value / 100);
+    amount = (value: number | string) => ledgerOverviewMoney(String(value));
   return (
     <section aria-label="TDS workpapers">
       <header className={styles.sectionHeading}>
@@ -158,6 +158,17 @@ export function LedgerTdsWorkpapers({
             onClick={() =>
               guard(() => {
                 load();
+                setAdvanceEventKey(crypto.randomUUID());
+                setForm({
+                  date: "",
+                  narration: "",
+                  kind: "advance",
+                  amount: "",
+                  tdsRuleId: "",
+                  tdsPayeeId: "",
+                  tdsEconomicReference: "",
+                  account: "",
+                });
                 setAllocation(true);
               })
             }
@@ -220,7 +231,7 @@ export function LedgerTdsWorkpapers({
                         ruleId: form.tdsRuleId,
                         payeeAccountId: form.tdsPayeeId,
                         economicKey: form.tdsEconomicReference,
-                        eventKey: crypto.randomUUID(),
+                        eventKey: advanceEventKey,
                         triggerDate: form.date,
                         triggerKind: form.kind,
                       },
@@ -322,7 +333,7 @@ export function LedgerTdsWorkpapers({
                 <dt>Earlier actual deductions</dt>
                 <dd>{amount(paper.calculation.previousDeductedPaise)}</dd>
                 <dt>Period tax base</dt>
-                <dd>{amount(Number(paper.calculation.periodBasePaise))}</dd>
+                <dd>{amount(paper.calculation.periodBasePaise)}</dd>
               </dl>
               <details>
                 <summary>Retained calculation and reviewed source</summary>
